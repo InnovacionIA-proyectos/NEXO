@@ -2737,6 +2737,8 @@ excluyentes**: las tarifas de contenedor traen ambos (el tipo de vehículo se
 deriva de la banda de peso), las nacionales solo `tipoVehiculo`.
 **Todo el controller**: `AdminTarifas`, `AdminBiblioteca`, `Admin`.
 
+**La `vigencia` es la fecha HASTA la que vale la tarifa** (como en SAP y como la muestra el front): el día del vencimiento todavía cuenta, medido en hora de Colombia. El motor de costeo propone solo las tarifas propias con `vigencia >= hoy`; si no hay ninguna vigente, la vencida queda como referencia (`vencida` en la propuesta, con su alerta), igual que con SAP. Crear, editar e importar guardan la fecha sin interpretarla.
+
 #### `GET /api/tarifas-plaza`
 - **→** `200 TarifaPlazaDto[]`
 

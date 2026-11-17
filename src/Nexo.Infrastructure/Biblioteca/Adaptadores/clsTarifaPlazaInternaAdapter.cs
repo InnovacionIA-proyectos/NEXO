@@ -3,6 +3,7 @@ using System.Text;
 using Nexo.Application.CasosDeUso.Biblioteca.Interfaces;
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
 using Nexo.Application.Common.Dtos;
+using Nexo.Domain.Common;
 using Nexo.Domain.Costeo.Entidades;
 using Nexo.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,31 +22,42 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
 
     internal sealed record clsFila(
         Guid? TarifaPlazaId, decimal Valor, string DetallesTarifa,
-        string LineaNegocio, string ClaseViaje, string? ClaseContenedor, int? PesoId, string? TipoVehiculo);
+        string LineaNegocio, string ClaseViaje, string? ClaseContenedor, int? PesoId, string? TipoVehiculo, DateOnly? Vigencia = null);
 
     public async Task<clsResultadoPlazaInterna> BuscarAsync(clsConsultaTarifaPlazaInterna consulta, CancellationToken ct = default)
     {
         var (origenIds, destinoIds) = await ResolverMunicipiosAsync(consulta, ct);
         if (origenIds.Count == 0 || destinoIds.Count == 0) return new clsResultadoPlazaInterna(null, null);
 
-        var hoy = DateOnly.FromDateTime(clock.GetUtcNow().Date);
-        var filas = await db.TarifasPlaza.AsNoTracking()
-            .Where(t => origenIds.Contains(t.OrigenMunicipioId) && destinoIds.Contains(t.DestinoMunicipioId) && t.Vigencia <= hoy)
-            .Select(t => new clsFila(null, t.Valor, t.DetallesTarifa, t.LineaNegocio, t.ClaseViaje, t.ClaseContenedor, t.PesoId, t.TipoVehiculo))
+        // La vigencia es la fecha HASTA la que vale la tarifa (el día del vencimiento todavía cuenta), en hora de Colombia.
+        var hoy = clsFechaColombia.Hoy(clock.GetUtcNow());
+        var todas = await db.TarifasPlaza.AsNoTracking()
+            .Where(t => origenIds.Contains(t.OrigenMunicipioId) && destinoIds.Contains(t.DestinoMunicipioId))
+            .Select(t => new clsFila(null, t.Valor, t.DetallesTarifa, t.LineaNegocio, t.ClaseViaje, t.ClaseContenedor, t.PesoId, t.TipoVehiculo, t.Vigencia))
             .ToListAsync(ct);
+        var vigentes = todas.Where(f => f.Vigencia >= hoy).ToList();
 
         var pesoId = await PesoIdAsync(consulta.Peso, ct);
-        var top = await SeleccionarAsync(filas, consulta, pesoId, ct);
+        var top = await SeleccionarAsync(vigentes, consulta, pesoId, ct);
+        if (top is not null) return new clsResultadoPlazaInterna(Candidato(top.Value, vigentes.Count, hoy), null);
 
-        // Vencida siempre es null: esta tabla no tiene el concepto SAP de "vigencia hasta" vencida.
-        return new clsResultadoPlazaInterna(
-            top is null ? null : new clsCandidatoTarifaDto(
-                "plaza", top.Value.Valor,
-                $"vigencia {hoy:yyyy-MM-dd}" + (top.Value.Fila.DetallesTarifa is { Length: > 0 } ? $" · {top.Value.Fila.DetallesTarifa}" : ""),
-                $"tbl_tarifas_plaza (propia) · {top.Value.Criterio}", filas.Count,
-                Advertencia: top.Value.VehiculoRelajado ? AdvertenciaVehiculo : null, TablaOrigen: "NEXO",
-                VehiculoRelajado: top.Value.VehiculoRelajado),
-            null);
+        // Sin vigente, la vencida queda como referencia (igual que con SAP).
+        var vencidas = todas.Where(f => f.Vigencia < hoy).ToList();
+        var referencia = await SeleccionarAsync(vencidas, consulta, pesoId, ct);
+        return new clsResultadoPlazaInterna(null, referencia is null ? null : Candidato(referencia.Value, vencidas.Count, hoy));
+    }
+
+    private static clsCandidatoTarifaDto Candidato((clsFila Fila, decimal Valor, string Criterio, bool VehiculoRelajado) top, int coincidencias, DateOnly hoy)
+    {
+        var vigencia = top.Fila.Vigencia;
+        var texto = vigencia is null ? string.Empty
+            : $"{(vigencia < hoy ? "venció el" : "vigente hasta")} {vigencia:yyyy-MM-dd}";
+        return new clsCandidatoTarifaDto(
+            "plaza", top.Valor,
+            texto + (top.Fila.DetallesTarifa is { Length: > 0 } ? (texto.Length > 0 ? " · " : "") + top.Fila.DetallesTarifa : ""),
+            $"tbl_tarifas_plaza (propia) · {top.Criterio}", coincidencias,
+            Advertencia: top.VehiculoRelajado ? AdvertenciaVehiculo : null, TablaOrigen: "NEXO",
+            VehiculoRelajado: top.VehiculoRelajado);
     }
 
     Task<clsCandidatoTarifaDto?> IHistoricoPlazaInternoPort.BuscarAsync(clsConsultaTarifaPlazaInterna consulta, CancellationToken ct) =>
