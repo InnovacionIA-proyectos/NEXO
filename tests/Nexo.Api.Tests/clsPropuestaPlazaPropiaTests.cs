@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Nexo.Api.Tests.Infra;
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
@@ -24,11 +25,29 @@ namespace Nexo.Api.Tests;
 /// vive en clsTarifaPlazaInternaE2ETests, contra el puerto directamente.
 /// </summary>
 [Collection("api")]
-public class clsPropuestaPlazaPropiaTests(clsApiFixture fx)
+public class clsPropuestaPlazaPropiaTests(clsApiFixture fx) : IDisposable
 {
+    private const string Detalle = "T-plaza-propia-vigente";
+
+    public void Dispose() => fx.WithDb(db => { db.TarifasPlaza.Where(t => t.LineaNegocio == Detalle).ExecuteDelete(); return 0; });
+
+    /// <summary>Una tarifa propia Buenaventura→Pereira 2S2 de la banda de 10.000 kg con vigencia futura (la de la carga inicial puede estar vencida); otra línea de negocio evita chocar con ella.</summary>
+    private void TarifaPropiaVigente() => fx.WithDb(db =>
+    {
+        var banda = db.RangosPeso.First(r => r.PesoMinimo <= 10_000 && (r.PesoMaximo == null || 10_000 <= r.PesoMaximo)).Id;
+        db.TarifasPlaza.Add(new Nexo.Domain.Costeo.Entidades.clsTarifaPlaza
+        {
+            LineaNegocio = Detalle, ClaseViaje = "Contenedor", OrigenMunicipioId = 1012, DestinoMunicipioId = 832,
+            ClaseContenedor = "CNT40.HC", PesoId = banda, TipoVehiculo = "2S2", Valor = 3_300_000m,
+            Vigencia = Nexo.Domain.Common.clsFechaColombia.Hoy(DateTimeOffset.UtcNow).AddDays(30), DetallesTarifa = Detalle,
+        });
+        return db.SaveChanges();
+    });
+
     [Fact]
     public async Task Linea_con_una_tarifa_SAP_vigente_para_la_zona_le_gana_a_la_tarifa_de_plaza_propia()
     {
+        TarifaPropiaVigente();
         var lineaId = fx.WithDb(db =>
         {
             var cliente = db.Clientes.First();
