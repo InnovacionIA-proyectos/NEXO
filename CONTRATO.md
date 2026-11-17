@@ -1356,11 +1356,23 @@ interface RecetaLectura {
     valores?: { columnas: string[], dimensiones: { fila: number, nombre: string }[], nombreValor: string, omitirVacios: boolean } // columnas de valores: cada una se vuelve una fila por celda, con sus títulos como dimensiones
     seccion?: { columna: string, nombre: string }         // filas que son un título de grupo, no un dato
     constantes?: { nombre: string, celda?: string, hoja: boolean }[] // un dato suelto (o el nombre de la hoja) repetido en todas las filas
+    separar?: { columna: string, separador: string, nombres: string[], aparicion?: 'todas' | 'primera' | 'ultima' }[] // una columna con varios datos juntos se parte en varias columnas (ver abajo)
   }[]
   unir: boolean                       // true = las hojas con las mismas columnas salen como una sola tabla
   notas?: string
 }
 ```
+- **Separar una columna** (`separar`, opcional: una receta sin él se lee igual que antes y el front puede reenviarlo sin tocarlo). Cuando la persona escribe en el chat «la columna RUTA trae origen y destino separados por guion, sepáralas»
+  (o la columna evidentemente trae dos datos), la IA agrega `{ columna: "A", separador: "-", nombres: ["Origen", "Destino"] }` y NEXO parte las celdas **con código**: cada parte sale como una columna normal de `tablas`, en el lugar de la original y con el nombre indicado,
+  lista para `sugerir-mapeo`. Sirve para cualquier columna, separador y número de partes (2 a 10):
+  - **Separador**: un símbolo (`-` cubre también `–` y `—`; `/`, `\`, `|`, `,`, `;`, `+`, `:`, `→` o `>`), `x` entre números (dimensiones `120x100x150`), una palabra (`a`, `hacia`, `hasta`, `y`; sin mayúsculas ni tildes), `
+` (salto de línea de la celda) o `(` (lo de adentro del paréntesis es la segunda parte; solo dos partes).
+  - **Con espacios se prefiere el separador con espacios** (`A - B`), porque el guion simple puede estar dentro de un nombre; si el separador se escribe con espacios (` - `) solo vale con espacios.
+  - **`aparicion`**: con una palabra como `y` que puede estar dentro de un nombre, `primera` o `ultima` parte solo por esa aparición; sin valor parte por todas y la celda debe dar exactamente las partes pedidas.
+  - **Lo que no se puede partir** (sin el separador, más o menos partes, una parte vacía) queda entero en la primera columna con las demás vacías, sin inventar valores, y `avisos` lo dice con el número de fila («3 celdas de la columna A no se pudieron separar… (filas 4, 9, 12)»). Una celda vacía queda vacía.
+  - Solo se parte la columna indicada (la `/` también está en las fechas). Un nombre que ya tiene otra columna se distingue con un número y se avisa. Una receta guardada con `separar` se reaplica sin IA a un archivo del mismo formato.
+  - **Errores** (`400 RECETA_INVALIDA`): columna inexistente o que no se lee en la hoja, separador vacío o que no se entiende, menos de 2 o más de 10 nombres, nombres repetidos o que chocan con otras columnas que la receta nombra, la misma columna dos veces, más de 20 separaciones por hoja.
+  - La conversión `dividir_origen_destino` de `aplicar-mapeo` se mantiene como está.
 - **Cómo usar `tablas`**: cada elemento es una hoja lista para el flujo de siempre: `sugerir-mapeo` recibe `encabezados` y `filas` de **una** tabla. `filaEncabezado` es la fila del archivo (o 0 si la receta no tiene encabezado).
 - **Cómo corregir**: la persona escribe lo que ve mal y el front llama otra vez con `instrucciones` + `receta` (la que acaba de recibir) + el mismo archivo. La IA ajusta lo mínimo. La conversación es del front: aquí no se guarda historial.
 - **Cuándo mostrar qué**: `resumen` y `dudas` solo vienen con la IA. Con `origenReceta = "guardada"` basta con mostrar la vista previa y un botón de confirmar. Si `cambios` no es null, mostrar qué cambió respecto al formato anterior.
@@ -2736,6 +2748,8 @@ Al menos uno de `pesoId`/`tipoVehiculo` es obligatorio — **no son mutuamente
 excluyentes**: las tarifas de contenedor traen ambos (el tipo de vehículo se
 deriva de la banda de peso), las nacionales solo `tipoVehiculo`.
 **Todo el controller**: `AdminTarifas`, `AdminBiblioteca`, `Admin`.
+
+**La `vigencia` es la fecha HASTA la que vale la tarifa** (como en SAP y como la muestra el front): el día del vencimiento todavía cuenta, medido en hora de Colombia. El motor de costeo propone solo las tarifas propias con `vigencia >= hoy`; si no hay ninguna vigente, la vencida queda como referencia (`vencida` en la propuesta, con su alerta), igual que con SAP. Crear, editar e importar guardan la fecha sin interpretarla.
 
 #### `GET /api/tarifas-plaza`
 - **→** `200 TarifaPlazaDto[]`

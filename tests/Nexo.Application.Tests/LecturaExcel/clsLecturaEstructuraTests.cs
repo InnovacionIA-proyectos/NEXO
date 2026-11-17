@@ -243,6 +243,83 @@ public class clsLecturaEstructuraTests
         Assert.Equal("INSTRUCCIONES_DEMASIADO_LARGAS", ex.Code);
     }
 
+    // ---------------------------------------------------------------- separar una columna
+
+    private static IReadOnlyList<clsHojaCruda> ConRutaYEquipo() =>
+    [
+        Hoja("Tarifas", [
+            "Formulario de oferta",
+            "Razón social|ACME",
+            "",
+            "RUTA|EQUIPO|TARIFA",
+            "MEDELLIN - BOGOTA|2S2 / 40HC|4500000",
+            "CALI - PASTO|3S3 / 20ST|3900000",
+        ]),
+    ];
+
+    private static clsRecetaLectura RecetaConSeparar() => new(clsRecetaLectura.VersionActual,
+    [
+        new clsRecetaHoja("Tarifas", FilasEncabezado: [4], Separar:
+        [
+            new clsRecetaSeparar("A", "-", ["Origen", "Destino"]),
+            new clsRecetaSeparar("B", "/", ["Vehículo", "Contenedor"]),
+        ]),
+    ]);
+
+    [Fact]
+    public async Task Con_la_indicacion_de_separar_la_IA_propone_la_operacion_y_las_columnas_salen_separadas()
+    {
+        _respuestas.Enqueue(RespuestaIa(RecetaConSeparar(), "RUTA trae origen y destino; EQUIPO, el vehículo y el contenedor."));
+
+        var r = await Lector(ConRutaYEquipo()).Handle(Leer(Cliente, instrucciones: "separa RUTA en origen y destino, y EQUIPO en vehículo y contenedor"));
+
+        Assert.Equal("ia", r.OrigenReceta);
+        var t = Assert.Single(r.Tablas);
+        Assert.Equal(["Origen", "Destino", "Vehículo", "Contenedor", "TARIFA"], t.Encabezados);
+        Assert.Equal(["MEDELLIN", "BOGOTA", "2S2", "40HC", "4500000"], t.Filas[0]);
+        Assert.Equal(2, r.Receta.Hojas[0].Separar!.Count);
+
+        var enviada = Assert.Single(_peticiones);
+        Assert.Contains("separa RUTA en origen y destino", enviada.Mensajes[0].Contenido);
+        Assert.Contains("\"separar\"", enviada.EsquemaSalidaJson);
+        Assert.Contains("\"separar\"", enviada.Instrucciones);
+    }
+
+    [Fact]
+    public async Task Una_receta_guardada_con_separar_se_reaplica_sin_IA_a_un_archivo_del_mismo_formato()
+    {
+        var hojas = ConRutaYEquipo();
+        GuardadaDe(hojas, RecetaConSeparar());
+
+        var r = await Lector(hojas).Handle(Leer(Cliente));
+
+        Assert.Equal("guardada", r.OrigenReceta);
+        Assert.False(r.IaUsada);
+        Assert.Empty(_peticiones);
+        Assert.Equal(["Origen", "Destino", "Vehículo", "Contenedor", "TARIFA"], Assert.Single(r.Tablas).Encabezados);
+    }
+
+    [Fact]
+    public async Task La_receta_que_la_persona_reenvia_con_separar_se_ejecuta_tal_cual_sin_IA()
+    {
+        var r = await Lector(ConRutaYEquipo()).Handle(Leer(Cliente, receta: RecetaConSeparar().ASerializado()));
+
+        Assert.Equal("manual", r.OrigenReceta);
+        Assert.Empty(_peticiones);
+        Assert.Equal(["MEDELLIN", "BOGOTA", "2S2", "40HC", "4500000"], Assert.Single(r.Tablas).Filas[0]);
+    }
+
+    [Fact]
+    public async Task Una_receta_enviada_con_una_separacion_invalida_es_RECETA_INVALIDA()
+    {
+        var invalida = new clsRecetaLectura(clsRecetaLectura.VersionActual,
+            [new clsRecetaHoja("Tarifas", FilasEncabezado: [4], Separar: [new clsRecetaSeparar("A", "", ["Origen", "Destino"])])]);
+
+        var ex = await Assert.ThrowsAsync<clsValidationFailedException>(() => Lector(ConRutaYEquipo()).Handle(Leer(Cliente, receta: invalida.ASerializado())));
+
+        Assert.Equal("RECETA_INVALIDA", ex.Code);
+    }
+
     // ---------------------------------------------------------------- la IA falla
 
     [Fact]

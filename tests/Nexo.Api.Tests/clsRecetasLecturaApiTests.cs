@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -129,6 +130,55 @@ public class clsRecetasLecturaApiTests(clsApiFixture fx)
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Equal("manual", (await resp.Json()).GetProperty("origenReceta").GetString());
         Assert.Empty(ia.Peticiones);
+    }
+
+    [Fact]
+    public async Task Una_columna_separada_por_la_receta_entra_al_mapeo_como_columnas_normales()
+    {
+        byte[] ExcelConRutaYEquipo()
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.AddWorksheet("Tarifas");
+            ws.Cell(1, 1).Value = "RUTA"; ws.Cell(1, 2).Value = "EQUIPO"; ws.Cell(1, 3).Value = "PESO";
+            ws.Cell(2, 1).Value = "MEDELLIN - BOGOTA"; ws.Cell(2, 2).Value = "2S2 / 40HC"; ws.Cell(2, 3).Value = 8500;
+            ws.Cell(3, 1).Value = "SIN SEPARADOR"; ws.Cell(3, 2).Value = "3S3 / 20ST"; ws.Cell(3, 3).Value = 9000;
+            using var ms = new MemoryStream();
+            wb.SaveAs(ms);
+            return ms.ToArray();
+        }
+        const string receta = """
+            {"version":1,"hojas":[{"hoja":"Tarifas","filasEncabezado":[1],"separar":[
+              {"columna":"A","separador":"-","nombres":["Origen","Destino"]},
+              {"columna":"B","separador":"/","nombres":["Vehículo","Contenedor"]}]}]}
+            """;
+        var ia = clsAsistenteIaFalso.Falla("IA_ERROR", clsFuncionIa.ImportacionExcel);
+        using var fabrica = FabricaConIa(ia);
+        using var c = ClienteCon(fabrica, "Comercial");
+
+        var leida = await (await c.PostAsync($"{Base}/leer-estructura", Formulario(ExcelConRutaYEquipo(), receta: receta))).Json();
+
+        Assert.Empty(ia.Peticiones);
+        var tabla = leida.GetProperty("tablas")[0];
+        Assert.Equal(["Origen", "Destino", "Vehículo", "Contenedor", "PESO"], tabla.GetProperty("encabezados").EnumerateArray().Select(x => x.GetString()));
+        Assert.Contains(leida.GetProperty("avisos").EnumerateArray().Select(x => x.GetString()), a => a!.Contains("no se pudo separar") && a.Contains("(fila 3)"));
+
+        var filas = tabla.GetProperty("filas").EnumerateArray().Select(f => f.EnumerateArray().Select(x => x.GetString()!).ToArray()).ToArray();
+        var aplicada = await c.PostAsJsonAsync($"{Base}/aplicar-mapeo", new
+        {
+            columnas = new object[]
+            {
+                new { indice = 0, campo = "origen" }, new { indice = 1, campo = "destino" }, new { indice = 2, campo = "tipoVehiculo" },
+                new { indice = 3, campo = "claseContenedor" }, new { indice = 4, campo = "peso" },
+            },
+            filas = filas.Take(1).ToArray(),
+            primeraFila = 2,
+        });
+
+        Assert.Equal(HttpStatusCode.OK, aplicada.StatusCode);
+        var linea = Assert.Single((await aplicada.Json()).GetProperty("lineas").EnumerateArray());
+        Assert.Equal(("MEDELLIN", "BOGOTA", "2S2", "40HC", 8500m),
+            (linea.GetProperty("origen").GetString(), linea.GetProperty("destino").GetString(), linea.GetProperty("tipoVehiculo").GetString(),
+             linea.GetProperty("claseContenedor").GetString(), linea.GetProperty("peso").GetDecimal()));
     }
 
     [Fact]
