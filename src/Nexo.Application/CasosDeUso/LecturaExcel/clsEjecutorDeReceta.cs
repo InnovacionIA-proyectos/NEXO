@@ -61,20 +61,26 @@ public static class clsEjecutorDeReceta
         var seccionCol = r.Seccion is null ? (int?)null : clsReferenciasA1.ColumnaANumero(r.Seccion.Columna);
         var encabezados = new List<string>();
         var filas = new List<IReadOnlyList<string>>();
+        var numerosDeFila = new List<int>();
+        // La columna de la hoja de cada una de las primeras columnas de salida (las que se pueden separar); el resto son títulos, valores, secciones y constantes.
+        IReadOnlyList<int> columnasDeSalida = [];
         var total = 0;
 
-        void Agregar(List<string> fila, string? seccion)
+        void Agregar(List<string> fila, string? seccion, int numeroFila)
         {
             if (seccionCol is not null) fila.Add(seccion ?? string.Empty);
             foreach (var c in constantes) fila.Add(c.Valor);
             total++;
-            if (filas.Count < MaxFilasPorTabla) filas.Add(fila);
+            if (filas.Count >= MaxFilasPorTabla) return;
+            filas.Add(fila);
+            numerosDeFila.Add(numeroFila);
         }
 
         if (r.Valores is null)
         {
             var cols = r.Columnas is not null ? clsReferenciasA1.Columnas(r.Columnas)! : ColumnasConContenido(g, filasEnc, primera, ultima);
             encabezados.AddRange(cols.Select(c => NombreDeColumna(g, filasEnc, c)));
+            columnasDeSalida = cols;
             var datosYSeccion = seccionCol is { } sc && !cols.Contains(sc) ? cols.Append(sc).ToList() : cols;
 
             string? seccion = null;
@@ -88,7 +94,7 @@ public static class clsEjecutorDeReceta
                 if (seccionCol is { } s && EsTituloDeSeccion(g, f, s, datosYSeccion)) { seccion = g.ValorEfectivo(f, s).Trim(); continue; }
                 var fila = cols.Select(c => g.ValorDeDato(f, c).Trim()).ToList();
                 if (fila.All(string.IsNullOrEmpty)) continue;
-                Agregar(fila, seccion);
+                Agregar(fila, seccion, f);
             }
         }
         else
@@ -104,6 +110,7 @@ public static class clsEjecutorDeReceta
                 .ToList();
             var valorCols = clsReferenciasA1.Columnas(v.Columnas)!;
             encabezados.AddRange(etiquetas.Select(e => e.Nombre));
+            columnasDeSalida = etiquetas.Select(e => e.Col).ToList();
             encabezados.AddRange(v.Dimensiones.Select(d => d.Nombre.Trim()));
             encabezados.Add(v.NombreValor.Trim());
 
@@ -136,15 +143,95 @@ public static class clsEjecutorDeReceta
                     var fila = new List<string>(etiquetasDeFila);
                     fila.AddRange(dims);
                     fila.Add(valor);
-                    Agregar(fila, seccion);
+                    Agregar(fila, seccion, f);
                 }
             }
         }
 
         if (seccionCol is not null) encabezados.Add(r.Seccion!.Nombre.Trim());
         encabezados.AddRange(constantes.Select(c => c.Nombre));
+        if (r.Separar is { Count: > 0 }) AplicarSeparaciones(r.Separar, columnasDeSalida, nombreHoja, encabezados, filas, numerosDeFila, avisos);
         if (total > MaxFilasPorTabla) avisos.Add($"La hoja «{nombreHoja}» da {total:N0} filas; se devuelven las primeras {MaxFilasPorTabla:N0}.");
         return new clsHojaExcelDto(nombreHoja, filasEnc.Count > 0 ? filasEnc[0] : 0, encabezados, filas, total);
+    }
+
+    private const int MaxFilasEnElAviso = 5;
+
+    /// <summary>
+    /// Cada columna de <paramref name="separar"/> pasa a ser sus partes (en la misma posición); la celda que no se puede partir en exactamente ese número de partes queda entera
+    /// en la primera columna y la fila se avisa con su número en la hoja, sin inventar valores.
+    /// </summary>
+    private static void AplicarSeparaciones(
+        IReadOnlyList<clsRecetaSeparar> separar, IReadOnlyList<int> columnasDeSalida, string nombreHoja,
+        List<string> encabezados, List<IReadOnlyList<string>> filas, IReadOnlyList<int> numerosDeFila, List<string> avisos)
+    {
+        var plan = new Dictionary<int, (clsRecetaSeparar Receta, clsSeparadorDeTexto Separador, List<int> Problemas)>();
+        foreach (var s in separar)
+        {
+            var columna = clsReferenciasA1.ColumnaANumero(s.Columna);
+            var posicion = columna is null ? -1 : columnasDeSalida.ToList().IndexOf(columna.Value);
+            if (posicion < 0 || clsSeparadorDeTexto.Crear(s.Separador) is not { } separador)
+            {
+                avisos.Add($"Hoja «{nombreHoja}»: la columna {s.Columna} que se iba a separar no está entre las que se leen; se dejó como está.");
+                continue;
+            }
+            plan.TryAdd(posicion, (s, separador, []));
+        }
+        if (plan.Count == 0) return;
+
+        // Un nombre nuevo que ya tiene otra columna se distingue con un número, avisándolo, para que ninguna columna se pierda.
+        var usados = new HashSet<string>(encabezados.Where((_, i) => !plan.ContainsKey(i)).Select(clsResolucionDeCatalogos.Normalizar));
+        var nuevosEncabezados = new List<string>();
+        var nombresDe = new Dictionary<int, List<string>>();
+        for (var i = 0; i < encabezados.Count; i++)
+        {
+            if (!plan.TryGetValue(i, out var p)) { nuevosEncabezados.Add(encabezados[i]); continue; }
+            var nombres = new List<string>();
+            foreach (var n in p.Receta.Nombres.Select(n => n.Trim()))
+            {
+                var nombre = n;
+                for (var k = 2; !usados.Add(clsResolucionDeCatalogos.Normalizar(nombre)); k++) nombre = $"{n} ({k})";
+                if (nombre != n) avisos.Add($"Hoja «{nombreHoja}»: la parte «{n}» de la columna {p.Receta.Columna} se llamó «{nombre}» porque ya hay otra columna con ese nombre.");
+                nombres.Add(nombre);
+            }
+            nombresDe[i] = nombres;
+            nuevosEncabezados.AddRange(nombres);
+        }
+
+        var nuevasFilas = new List<IReadOnlyList<string>>(filas.Count);
+        for (var n = 0; n < filas.Count; n++)
+        {
+            var fila = filas[n];
+            var nueva = new List<string>(nuevosEncabezados.Count);
+            for (var i = 0; i < fila.Count; i++)
+            {
+                if (!plan.TryGetValue(i, out var p)) { nueva.Add(fila[i]); continue; }
+                var partes = p.Receta.Nombres.Count;
+                var texto = fila[i];
+                if (texto.Trim().Length == 0) { nueva.AddRange(Enumerable.Repeat(string.Empty, partes)); continue; }
+                if (p.Separador.TryPartir(texto, partes, p.Receta.Aparicion, out var cortadas)) { nueva.AddRange(cortadas); continue; }
+
+                nueva.Add(texto);
+                nueva.AddRange(Enumerable.Repeat(string.Empty, partes - 1));
+                p.Problemas.Add(numerosDeFila[n]);
+            }
+            nuevasFilas.Add(nueva);
+        }
+
+        encabezados.Clear();
+        encabezados.AddRange(nuevosEncabezados);
+        filas.Clear();
+        filas.AddRange(nuevasFilas);
+
+        foreach (var (posicion, (receta, _, problemas)) in plan.OrderBy(x => x.Key))
+        {
+            if (problemas.Count == 0) continue;
+            var uno = problemas.Count == 1;
+            var filasTexto = string.Join(", ", problemas.Take(MaxFilasEnElAviso)) + (problemas.Count > MaxFilasEnElAviso ? $" y {problemas.Count - MaxFilasEnElAviso} más" : string.Empty);
+            avisos.Add($"Hoja «{nombreHoja}»: {problemas.Count} {(uno ? "celda" : "celdas")} de la columna {receta.Columna} " +
+                       $"{(uno ? "no se pudo separar" : "no se pudieron separar")} en {receta.Nombres.Count} partes con «{receta.Separador.Trim()}» y " +
+                       $"{(uno ? "quedó entera" : "quedaron enteras")} en «{nombresDe[posicion][0]}» ({(uno ? "fila" : "filas")} {filasTexto}). {(uno ? "Revísala" : "Revísalas")}.");
+        }
     }
 
     private static string ValorDeCelda(clsHojaCruda g, string? celda) =>

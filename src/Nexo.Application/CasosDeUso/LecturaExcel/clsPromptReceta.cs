@@ -53,6 +53,14 @@ public static class clsPromptReceta
         - "seccion": una fila en la que solo una columna tiene texto es un título (un tipo de viaje, un escenario) que aplica a las filas de abajo.
         - "constantes": un valor que se repite en todas las filas: el contenido de una celda fija (por ejemplo el destino que está en la celda E12 o el escenario de A2)
           o el nombre de la hoja ("hoja": true; útil cuando cada hoja es un destino o una línea de negocio).
+        - "separar": una columna que trae dos o más datos juntos en cada celda («MEDELLIN - BOGOTA», «2S2 / 40HC», «120x100x150», «RIONEGRO, ANTIOQUIA», «BOGOTÁ (CUNDINAMARCA)»)
+          se parte en varias columnas. Cada entrada lleva "columna" (la letra de esa columna en la hoja; en una tabla cruzada, una de las etiquetas), "separador", "nombres" (un nombre claro por
+          cada parte, en orden: «Origen», «Destino») y "aparicion" (null, o «primera»/«ultima» para partir solo por esa aparición del separador). NEXO parte las celdas con código; tú no escribes los valores.
+          Separadores que se entienden: un símbolo («-» cubre también – y —, «/», «\», «|», «,», «;», «+», «:», «→» o «>»), «x» entre números para dimensiones, una palabra («a», «hacia», «hasta», «y»,
+          sin importar mayúsculas ni tildes), «\n» para el salto de línea dentro de la celda y «(» para lo que va entre paréntesis (siempre dos partes: lo de afuera y lo de adentro).
+          Cuándo usarlo: cuando la persona lo pide, o cuando la columna trae evidentemente dos datos con un separador claro. Parte solo la columna indicada (la «/» también está en las fechas).
+          Prefiere el separador con espacios («-» en «A - B») porque el guion solo puede estar dentro de un nombre. Con una palabra como «y» o «a» que también puede estar dentro de un nombre, usa "aparicion".
+          Si no hay un separador claro («Tractomula 40HC»), no separes: dilo en "dudas". Una celda que no se pueda partir queda entera y NEXO avisa; no hace falta una receta distinta para esos casos.
         - "unir": true para juntar todas las hojas usadas en una sola tabla (cuando varias hojas tienen la misma estructura).
         - "notas": una frase corta para la persona sobre cómo está organizado el archivo.
 
@@ -69,7 +77,8 @@ public static class clsPromptReceta
         5. Si la persona te explicó cómo está armado el archivo, sigue esa explicación mientras sea coherente con lo que ves; si no coincide con las hojas, dilo en "dudas".
         6. "resumen": dos o tres frases en español sencillo que explican a un comercial cómo entendiste el archivo (qué hoja es qué, dónde están origen, destino y vehículo).
         7. "dudas": hasta 5 preguntas cortas sobre lo que no puedes decidir con lo que ves (puede ir vacía).
-        8. Sé compacto: la respuesta tiene un tope de longitud. Si varias hojas se leen igual, una sola entrada con "hoja": "*" en vez de una por hoja; para ignorar el resto
+        8. Si la persona pide separar una columna, usa "separar" con los nombres que ella indique (u otros claros: Origen/Destino, Vehículo/Contenedor, Largo/Ancho/Alto); no cambies el resto de la receta.
+        9. Sé compacto: la respuesta tiene un tope de longitud. Si varias hojas se leen igual, una sola entrada con "hoja": "*" en vez de una por hoja; para ignorar el resto
            de hojas basta una entrada "*" con "usar": false; "notas" y "resumen" cortos.
         """;
 
@@ -236,13 +245,14 @@ public static class clsPromptReceta
         });
         var seccion = Objeto(new() { ["columna"] = cadena, ["nombre"] = cadena });
         var constante = Objeto(new() { ["nombre"] = cadena, ["celda"] = Nullable(cadena), ["hoja"] = booleano });
+        var separar = Objeto(new() { ["columna"] = cadena, ["separador"] = cadena, ["nombres"] = Lista(cadena), ["aparicion"] = Nullable(cadena) });
         var hoja = Objeto(new()
         {
             ["hoja"] = cadena, ["usar"] = booleano, ["trasponer"] = booleano,
             ["filasEncabezado"] = Nullable(Lista(entero)), ["primeraFila"] = Nullable(entero), ["ultimaFila"] = Nullable(entero),
             ["hastaPrimeraFilaVacia"] = booleano, ["columnas"] = Nullable(Lista(cadena)),
             ["etiquetas"] = Nullable(Lista(etiqueta)), ["valores"] = Nullable(valores), ["seccion"] = Nullable(seccion),
-            ["constantes"] = Nullable(Lista(constante)),
+            ["constantes"] = Nullable(Lista(constante)), ["separar"] = Nullable(Lista(separar)),
         });
         var receta = Objeto(new() { ["version"] = entero, ["hojas"] = Lista(hoja), ["unir"] = booleano, ["notas"] = Nullable(cadena) });
         return JsonSerializer.Serialize(Objeto(new() { ["receta"] = receta, ["resumen"] = cadena, ["dudas"] = Lista(cadena) }), Opciones);
