@@ -177,6 +177,7 @@ Decidido: Cotifly **no replica** la importación; usa la de NEXO. Todas las ruta
   (texto libre) y la `receta` que devolvió la llamada anterior; la conversación la lleva Cotifly, NEXO no guarda historial. `origenReceta` dice de dónde salió la lectura (`guardada`, `ia`, `manual`, `automatica`);
   con `guardada` no se llamó a la IA. Si la IA no está disponible responde igual (`iaUsada: false`, `motivoSinIa`). `leer-estructura` solo **busca** el cliente por NIT; `PUT recetas-lectura` con un NIT sin cliente local
   lo crea como `PUT plantillas-mapeo`. Detalle completo, la forma de la receta y los errores en `CONTRATO.md` §3.3.
+  Si una columna trae varios datos juntos (`MEDELLIN - BOGOTA`, `2S2 / 40HC`), la persona lo indica en `instrucciones` («separa RUTA en origen y destino») y la receta trae `separar`: cada parte llega como una columna normal de `tablas`; lo que no se pueda partir queda entero y `avisos` dice en qué filas.
 - **Línea de negocio.** `normalizar-valores` con `campo: "lineaNegocio"` resuelve en este orden: diccionario del cliente → sinónimos inequívocos (`impo`/`importación` → Puerto a interior,
   `expo`/`exportación` → Interior a puerto) → IA con las seis líneas → `sin_resolver`. «Inbound»/«Outbound» **no** tienen regla: salen del diccionario del cliente o quedan sin resolver.
 - **Es una sugerencia.** Nada se asigna por lo que diga la IA sin que una regla lo valide; si la IA está apagada o falla, la respuesta trae lo que resolvieron las reglas (`iaUsada: false`, `motivoSinIa`).

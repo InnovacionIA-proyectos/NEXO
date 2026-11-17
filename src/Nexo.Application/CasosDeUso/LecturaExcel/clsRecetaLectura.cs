@@ -42,6 +42,7 @@ public sealed record clsRecetaLectura(
 /// <param name="Etiquetas">Solo en una tabla cruzada: las columnas que identifican cada fila (servicio, destino…).</param>
 /// <param name="Seccion">Filas que son un título que aplica a las filas de abajo (un tipo de viaje, un escenario).</param>
 /// <param name="Constantes">Valores que se repiten en todas las filas: una celda fija o el nombre de la hoja.</param>
+/// <param name="Separar">Columnas cuyo texto trae varios datos juntos y se parten en varias columnas (origen y destino, vehículo y contenedor).</param>
 public sealed record clsRecetaHoja(
     string Hoja,
     bool Usar = true,
@@ -54,7 +55,8 @@ public sealed record clsRecetaHoja(
     IReadOnlyList<clsRecetaEtiqueta>? Etiquetas = null,
     clsRecetaValores? Valores = null,
     clsRecetaSeccion? Seccion = null,
-    IReadOnlyList<clsRecetaConstante>? Constantes = null);
+    IReadOnlyList<clsRecetaConstante>? Constantes = null,
+    IReadOnlyList<clsRecetaSeparar>? Separar = null);
 
 /// <summary>Una columna que identifica la fila en una tabla cruzada. Sin <paramref name="Nombre"/> se usa el título que tenga en los encabezados.</summary>
 public sealed record clsRecetaEtiqueta(string Columna, string? Nombre = null);
@@ -74,3 +76,10 @@ public sealed record clsRecetaSeccion(string Columna, string Nombre);
 
 /// <summary>Un valor fijo para todas las filas: el de una celda (<c>E12</c>) o el nombre de la hoja.</summary>
 public sealed record clsRecetaConstante(string Nombre, string? Celda = null, bool Hoja = false);
+
+/// <summary>
+/// Parte la columna <paramref name="Columna"/> (letra de Excel) por <paramref name="Separador"/> en tantas columnas como <paramref name="Nombres"/>, en ese orden, y quita la original.
+/// <paramref name="Aparicion"/> (<c>todas</c>, <c>primera</c>, <c>ultima</c>; sin valor, <c>todas</c>) dice por cuál aparición del separador partir cuando hay más de las necesarias.
+/// Una celda que no se puede partir en exactamente ese número de partes se deja entera en la primera columna y se avisa; no se inventa ningún valor.
+/// </summary>
+public sealed record clsRecetaSeparar(string Columna, string Separador, IReadOnlyList<string> Nombres, string? Aparicion = null);
