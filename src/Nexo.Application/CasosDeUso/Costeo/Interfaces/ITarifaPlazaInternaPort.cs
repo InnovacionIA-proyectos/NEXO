@@ -13,8 +13,8 @@ public sealed record clsConsultaTarifaPlazaInterna(
     bool ClaseContenedorEstricta = false);
 
 /// <summary>
-/// <paramref name="Vencida"/> es siempre null: Vigencia es la fecha DESDE la que aplica (no HASTA, como en SAP) y una
-/// actualización sobrescribe la fila vigente y archiva la anterior en el histórico.
+/// Vigencia es la fecha HASTA la que vale la tarifa, como en SAP: el día del vencimiento todavía cuenta (hora de Colombia).
+/// <paramref name="Vencida"/> es la tarifa de referencia con la vigencia pasada y solo viene si no hay una vigente.
 /// </summary>
 public sealed record clsResultadoPlazaInterna(clsCandidatoTarifaDto? Vigente, clsCandidatoTarifaDto? Vencida);
 
