@@ -111,9 +111,11 @@ public record clsCapturaResultDto(
     int FletesCalculados, int LineasPorCostear, bool CosteoEnProceso);
 
 /// <summary>Contenido tabular de una hoja de Excel, listo para que el usuario mapee columnas.</summary>
+/// <param name="FilasOrigen">El número de fila en la hoja (o la línea del PDF) de cada fila de <paramref name="Filas"/>, en el mismo orden; null si no se conoce.</param>
 public record clsHojaExcelDto(
     string Nombre, int FilaEncabezado, IReadOnlyList<string> Encabezados,
-    IReadOnlyList<IReadOnlyList<string>> Filas, int TotalFilas);
+    IReadOnlyList<IReadOnlyList<string>> Filas, int TotalFilas,
+    IReadOnlyList<int>? FilasOrigen = null);
 
 public record clsAnalisisExcelDto(string Archivo, IReadOnlyList<clsHojaExcelDto> Hojas);
 

@@ -157,7 +157,7 @@ def negocio():
     P.append(fila("Totales del periodo", y)); y += 1
     tarjetas = [
         ("Solicitudes creadas", total(accion("api/(captura-)?solicitudes")), "Solicitudes de cotización registradas (manuales o desde Excel)."),
-        ("Excel analizados", total(accion("api/captura-solicitudes/(analizar-excel|leer-estructura)")), "Archivos de clientes leídos para capturar solicitudes."),
+        ("Excel analizados", total(accion("api/captura-solicitudes/(analizar-excel|leer-estructura|importar)")), "Archivos de clientes leídos para capturar solicitudes."),
         ("Cotizaciones entregadas", total(accion("api/cotizaciones/[^/]+/entregar")), "Cotizaciones que se enviaron al cliente."),
         ("Solicitudes rechazadas", total(accion("api/solicitudes/[^/]+/rechazar")), "Solicitudes descartadas por el equipo."),
         ("Planes de cargue calculados", f'round(sum(increase(cubicador_mensajes_total{{{JW},tipo="optimizar",resultado="ok"}}[$__range])) or vector(0))',

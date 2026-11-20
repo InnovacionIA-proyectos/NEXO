@@ -64,8 +64,9 @@ public static class clsRecetasLecturaReglas
 /// 3) en cualquier otro caso pide una receta a la IA, tomando de base la receta enviada o la guardada más parecida (≥ 50 %) y las instrucciones de la persona;
 /// 4) si la IA no está disponible o responde algo inválido, usa la base que haya o una lectura simple, y lo dice. No guarda nada: guardar es una confirmación aparte.
 /// </summary>
+/// <param name="UsarIa">false = nunca llama a la IA: sin receta guardada que sirva usa la guardada más parecida o la lectura simple (<c>MotivoSinIa = IA_NO_USADA</c>, sin avisos de fallo).</param>
 public sealed record clsLeerEstructuraCommand(
-    Stream Archivo, string NombreArchivo, Guid? ClienteId, string? ClienteNit, string? Instrucciones, string? RecetaJson)
+    Stream Archivo, string NombreArchivo, Guid? ClienteId, string? ClienteNit, string? Instrucciones, string? RecetaJson, bool UsarIa = true)
     : ICommand<clsLecturaEstructuraDto>;
 
 public sealed class clsLeerEstructuraCommandHandler(
@@ -126,7 +127,9 @@ public sealed class clsLeerEstructuraCommandHandler(
                 cambios = new clsCambiosDeFormatoDto(faltan, nuevos);
             }
 
-            var propuesta = await ProponerAsync(hojas, instrucciones, @base, enviada is null ? guardada?.Instrucciones : null, cambios, ct);
+            var propuesta = command.UsarIa
+                ? await ProponerAsync(hojas, instrucciones, @base, enviada is null ? guardada?.Instrucciones : null, cambios, ct)
+                : new Propuesta(null, null, [], clsMotivosSinIa.NoUsada, []);
             avisos.AddRange(propuesta.Avisos);
             if (propuesta.Receta is not null)
             {
@@ -139,24 +142,31 @@ public sealed class clsLeerEstructuraCommandHandler(
                 {
                     receta = @base;
                     origen = enviada is not null ? "manual" : "guardada";
-                    avisos.Add(instrucciones is not null
-                        ? "No se pudo aplicar la instrucción con la IA: se muestra la lectura anterior. Ajusta la receta a mano o inténtalo de nuevo."
-                        : "El formato cambió y la IA no está disponible: se usó el formato guardado más parecido. Revisa la vista previa.");
+                    if (command.UsarIa)
+                        avisos.Add(instrucciones is not null
+                            ? "No se pudo aplicar la instrucción con la IA: se muestra la lectura anterior. Ajusta la receta a mano o inténtalo de nuevo."
+                            : "El formato cambió y la IA no está disponible: se usó el formato guardado más parecido. Revisa la vista previa.");
                 }
                 else
                 {
                     receta = clsRecetaPorDefecto.Generar(hojas);
                     origen = "automatica";
-                    avisos.Add(motivoSinIa == clsMotivosSinIa.RespuestaTruncada
-                        ? "El archivo es muy grande o complejo para que la IA lo describa de una vez: se hizo una lectura simple (una tabla por hoja). Indica en las instrucciones qué hojas usar o envía el archivo por partes."
-                        : "La IA no está disponible: se hizo una lectura simple (una tabla por hoja, con el primer encabezado que se encontró). Revísala y ajústala.");
+                    if (command.UsarIa)
+                        avisos.Add(motivoSinIa == clsMotivosSinIa.RespuestaTruncada
+                            ? "El archivo es muy grande o complejo para que la IA lo describa de una vez: se hizo una lectura simple (una tabla por hoja). Indica en las instrucciones qué hojas usar o envía el archivo por partes."
+                            : "La IA no está disponible: se hizo una lectura simple (una tabla por hoja, con el primer encabezado que se encontró). Revísala y ajústala.");
                 }
             }
         }
 
         var validacion = clsValidadorDeReceta.Validar(receta, hojas);
         avisos.AddRange(validacion.Avisos);
-        var lectura = clsEjecutorDeReceta.Ejecutar(hojas, receta);
+        // La lectura simple puede no encontrar ninguna tabla (ninguna hoja con encabezados reconocibles): se responde sin tablas y no con un error.
+        if (origen == "automatica" && receta.Hojas.Count == 0)
+            avisos.Add("La lectura simple no reconoció ninguna tabla en el archivo.");
+        var lectura = origen == "automatica" && receta.Hojas.Count == 0
+            ? new clsLecturaResultado([], [])
+            : clsEjecutorDeReceta.Ejecutar(hojas, receta);
         avisos.AddRange(lectura.Avisos);
         if (lectura.Tablas.Count == 0) avisos.Add("La receta no dio ninguna tabla con este archivo.");
 

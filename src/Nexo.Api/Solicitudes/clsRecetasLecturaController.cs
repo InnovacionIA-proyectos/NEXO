@@ -1,17 +1,22 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Nexo.Api.Common.Errors;
+using Nexo.Application.CasosDeUso.ImportacionArchivos;
+using Nexo.Application.CasosDeUso.ImportacionArchivos.DTOs;
 using Nexo.Application.CasosDeUso.LecturaExcel;
 using Nexo.Application.CasosDeUso.LecturaExcel.DTOs;
+using Nexo.Application.CasosDeUso.MapeoExcel.DTOs;
 using Nexo.Application.Common.Abstractions;
+using Nexo.Application.Common.Exceptions;
 
 namespace Nexo.Api.Solicitudes;
 
 /// <summary>Un Excel para leer su estructura, con lo que ayuda a leerlo. Se envía como <c>multipart/form-data</c>.</summary>
 public class clsLeerEstructuraRequest
 {
-    /// <summary>El Excel (.xlsx o .xlsm, máximo 10 MB).</summary>
+    /// <summary>El Excel (.xlsx o .xlsm) o un PDF con texto, máximo 10 MB.</summary>
     [Required]
     public IFormFile Archivo { get; set; } = null!;
 
@@ -28,6 +33,34 @@ public class clsLeerEstructuraRequest
 
     /// <summary>La receta (JSON) de una lectura anterior. Sola, se ejecuta tal cual sin IA; con <c>instrucciones</c>, la IA la ajusta.</summary>
     public string? Receta { get; set; }
+}
+
+/// <summary>Un Excel o PDF para importar de una vez. Se envía como <c>multipart/form-data</c>.</summary>
+public class clsImportarArchivoRequest
+{
+    /// <summary>El Excel (.xlsx o .xlsm) o un PDF con texto, máximo 10 MB.</summary>
+    [Required]
+    public IFormFile Archivo { get; set; } = null!;
+
+    /// <summary>El cliente del archivo: con él se reutilizan sus formatos, plantillas y diccionario. Alternativa: <c>clienteNit</c>; si vienen los dos manda este.</summary>
+    public Guid? ClienteId { get; set; }
+
+    /// <summary>El NIT del cliente. Al leer solo busca; con <c>guardarFormato</c> crea el cliente local si aún no existe (con los datos del DW).</summary>
+    [MaxLength(30)]
+    public string? ClienteNit { get; set; }
+
+    /// <summary>Lo que la persona explica sobre cómo está armado el archivo (máximo 4000 caracteres). Con instrucciones se consulta siempre a la IA.</summary>
+    [MaxLength(4000)]
+    public string? Instrucciones { get; set; }
+
+    /// <summary>La receta (JSON) de una importación anterior; sola se ejecuta tal cual, sin IA.</summary>
+    public string? Receta { get; set; }
+
+    /// <summary>El mapeo confirmado como JSON: <c>[{"indice":0,"campo":"origen","transformacion":"ninguna"}]</c>. Se aplica a todas las tablas.</summary>
+    public string? Mapeo { get; set; }
+
+    /// <summary>true = guarda la receta y el mapeo como formato del cliente cuando hay filas válidas, para que el próximo archivo igual no use IA.</summary>
+    public bool GuardarFormato { get; set; }
 }
 
 /// <summary>Guarda como formato del cliente la receta confirmada. Se envía como <c>multipart/form-data</c>.</summary>
@@ -69,9 +102,43 @@ public class clsRecetasLecturaController(
     ICommandHandler<clsLeerEstructuraCommand, clsLecturaEstructuraDto> leer,
     ICommandHandler<clsGuardarRecetaLecturaCommand, clsRecetaGuardadaResultadoDto> guardar,
     IQueryHandler<clsListarRecetasLecturaQuery, IReadOnlyList<clsRecetaGuardadaDto>> listar,
-    ICommandHandler<clsEliminarRecetaLecturaCommand, Unit> eliminar)
+    ICommandHandler<clsEliminarRecetaLecturaCommand, Unit> eliminar,
+    ICommandHandler<clsImportarArchivoCommand, clsImportacionDto> importar)
     : ControllerBase
 {
+    private static readonly JsonSerializerOptions JsonDelMapeo = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Importa un Excel o un PDF en una sola llamada: lee la estructura, mapea las columnas, convierte y normaliza las filas y devuelve cada una con su estado
+    /// (<c>listo</c>, <c>revisar</c> o <c>error</c>) y su hoja y fila de origen. Primero intenta sin IA (formato guardado, plantilla, diccionario, reglas) y solo usa la IA si eso
+    /// no alcanza. <c>tiempos</c> dice cuánto tardó cada parte. No crea la solicitud: la captura sigue con <c>POST /api/captura-solicitudes</c>.
+    /// </summary>
+    [HttpPost("importar")]
+    [Authorize(Roles = "Comercial,Admin")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<clsImportacionDto>> Importar([FromForm] clsImportarArchivoRequest req, CancellationToken ct = default)
+    {
+        await using var stream = clsExcelUpload.AbrirValidado(req.Archivo, permitirPdf: true);
+        return Ok(await importar.Handle(new clsImportarArchivoCommand(
+            stream, req.Archivo.FileName, req.ClienteId, req.ClienteNit, req.Instrucciones, req.Receta, LeerMapeo(req.Mapeo), req.GuardarFormato), ct));
+    }
+
+    private static IReadOnlyList<clsColumnaAAplicar>? LeerMapeo(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            var columnas = JsonSerializer.Deserialize<List<clsColumnaAAplicar>>(json, JsonDelMapeo);
+            return columnas is { Count: > 0 } ? columnas : null;
+        }
+        catch (JsonException)
+        {
+            throw new clsValidationFailedException("MAPEO_INVALIDO", "El mapeo no es un JSON válido: se espera [{\"indice\":0,\"campo\":\"origen\",\"transformacion\":\"ninguna\"}].");
+        }
+    }
+
     /// <summary>
     /// Lee la estructura del Excel y devuelve sus tablas con la receta usada (<c>origenReceta</c>: guardada, ia, manual o automatica). Sin <c>instrucciones</c>
     /// reutiliza el formato guardado del cliente si se parece (sin IA); si el formato cambió, o la persona corrige con una instrucción, la IA propone otra receta
@@ -84,7 +151,7 @@ public class clsRecetasLecturaController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<clsLecturaEstructuraDto>> LeerEstructura([FromForm] clsLeerEstructuraRequest req, CancellationToken ct = default)
     {
-        await using var stream = clsExcelUpload.AbrirValidado(req.Archivo);
+        await using var stream = clsExcelUpload.AbrirValidado(req.Archivo, permitirPdf: true);
         return Ok(await leer.Handle(new clsLeerEstructuraCommand(
             stream, req.Archivo.FileName, req.ClienteId, req.ClienteNit, req.Instrucciones, req.Receta), ct));
     }
@@ -101,7 +168,7 @@ public class clsRecetasLecturaController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<clsRecetaGuardadaDto>> Guardar([FromForm] clsGuardarRecetaLecturaRequest req, CancellationToken ct = default)
     {
-        await using var stream = clsExcelUpload.AbrirValidado(req.Archivo);
+        await using var stream = clsExcelUpload.AbrirValidado(req.Archivo, permitirPdf: true);
         var resultado = await guardar.Handle(new clsGuardarRecetaLecturaCommand(
             stream, req.ClienteId, req.ClienteNit, req.Nombre, req.Receta, req.Instrucciones), ct);
         return resultado.Creada

@@ -17,7 +17,8 @@ namespace Nexo.Application.CasosDeUso.MapeoExcel.Normalizacion;
 
 /// <summary>Normaliza los textos libres distintos de un Excel (vehículo, carrocería, línea de negocio, ciudad) a valores oficiales de NEXO. No persiste nada.</summary>
 /// <param name="ClienteId">El cliente dueño del archivo: su diccionario manda. Sin él solo se usa el diccionario general.</param>
-public sealed record clsNormalizarValoresQuery(Guid? ClienteId, IReadOnlyList<clsValorANormalizar>? Valores)
+/// <param name="UsarIa">false = solo las reglas, sin llamar a la IA (<c>MotivoSinIa = IA_NO_USADA</c>).</param>
+public sealed record clsNormalizarValoresQuery(Guid? ClienteId, IReadOnlyList<clsValorANormalizar>? Valores, bool UsarIa = true)
     : IQuery<clsResultadoNormalizacionDto>;
 
 /// <summary>
@@ -122,6 +123,8 @@ public sealed class clsNormalizarValoresQueryHandler(
         string? motivoSinIa = null;
         if (pendientes.Count == 0)
             motivoSinIa = "SIN_PENDIENTES";
+        else if (!query.UsarIa)
+            motivoSinIa = clsMotivosSinIa.NoUsada;
         else if (!ia.Habilitada(clsFuncionIa.ImportacionExcel))
             motivoSinIa = clsMotivosSinIa.Desactivada;
         else

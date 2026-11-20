@@ -152,7 +152,7 @@ public static class clsEjecutorDeReceta
         encabezados.AddRange(constantes.Select(c => c.Nombre));
         if (r.Separar is { Count: > 0 }) AplicarSeparaciones(r.Separar, columnasDeSalida, nombreHoja, encabezados, filas, numerosDeFila, avisos);
         if (total > MaxFilasPorTabla) avisos.Add($"La hoja «{nombreHoja}» da {total:N0} filas; se devuelven las primeras {MaxFilasPorTabla:N0}.");
-        return new clsHojaExcelDto(nombreHoja, filasEnc.Count > 0 ? filasEnc[0] : 0, encabezados, filas, total);
+        return new clsHojaExcelDto(nombreHoja, filasEnc.Count > 0 ? filasEnc[0] : 0, encabezados, filas, total, numerosDeFila);
     }
 
     private const int MaxFilasEnElAviso = 5;
@@ -270,21 +270,24 @@ public static class clsEjecutorDeReceta
             }
 
         var filas = new List<IReadOnlyList<string>>();
+        var origenes = new List<int>();
         var total = 0;
         foreach (var t in tablas)
         {
             var destino = t.Encabezados.Select(e => indice[clsResolucionDeCatalogos.Normalizar(e)]).ToList();
-            foreach (var fila in t.Filas)
+            for (var n = 0; n < t.Filas.Count; n++)
             {
                 if (filas.Count >= MaxFilasPorTabla) break;
+                var fila = t.Filas[n];
                 var nueva = new string[encabezados.Count];
                 Array.Fill(nueva, string.Empty);
                 for (var i = 0; i < fila.Count && i < destino.Count; i++) nueva[destino[i]] = fila[i];
                 filas.Add(nueva);
+                origenes.Add(t.FilasOrigen is { } o && n < o.Count ? o[n] : 0);
             }
             total += t.TotalFilas;
         }
         if (total > MaxFilasPorTabla) avisos.Add($"Las hojas unidas dan {total:N0} filas; se devuelven las primeras {MaxFilasPorTabla:N0}.");
-        return new clsHojaExcelDto("Todas las hojas", tablas[0].FilaEncabezado, encabezados, filas, total);
+        return new clsHojaExcelDto("Todas las hojas", tablas[0].FilaEncabezado, encabezados, filas, total, origenes);
     }
 }

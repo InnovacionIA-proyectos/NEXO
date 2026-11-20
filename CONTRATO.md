@@ -57,6 +57,7 @@ DTOs de Application y excepciones de los casos de uso); los nombres de campo mar
 |---|---|
 | **Capturar una solicitud a mano** | `GET /api/captura-solicitudes/clientes` → `GET .../ciudades` (guardar `id` como `origenMunicipioId`/`destinoMunicipioId`) → `POST /api/cubicacion` (recomendación de flota; luego `GET /api/cubicacion/explicacion`) → `POST /api/captura-solicitudes` (una línea por camión) → `GET /api/solicitudes/{id}` |
 | **Importar un Excel de cliente** | `POST .../analizar-excel` → `POST .../sugerir-mapeo` (con `clienteId` o `clienteNit`) → el usuario confirma → `POST .../aplicar-mapeo` → `POST .../normalizar-valores` (vehículo, carrocería, línea de negocio, ciudad) → `POST /api/captura-solicitudes` → opcional: `PUT .../plantillas-mapeo` para recordar el mapeo |
+| **Importar un Excel o PDF de una vez (recomendado)** | `POST .../importar` (`archivo`, `clienteId` o `clienteNit`, `guardarFormato`) → la respuesta trae cada fila con su `estado` (`listo`, `revisar`, `error`), su hoja y su fila de origen y la línea ya normalizada → la persona revisa solo lo que no está `listo` → `POST /api/captura-solicitudes` con las líneas aceptadas. Ver `importar` en §3.3 |
 | **Importar un Excel de formato distinto o complejo** | `POST .../leer-estructura` (con `clienteId` o `clienteNit`) → el usuario revisa `tablas`, `resumen` y `dudas` → si algo está mal, otra vez `leer-estructura` con `instrucciones` y la `receta` anterior → cada tabla (`tablas[i]`) entra al flujo de arriba desde `sugerir-mapeo` → al confirmar, `PUT .../recetas-lectura` para que el próximo archivo igual se lea sin IA |
 | **Costear y cotizar** | `GET /api/solicitudes/{id}` → `GET .../propuesta-tarifa` → `POST /api/cotizaciones` → `POST .../aplicar-propuestas` (o `POST/PUT .../lineas`) → `POST .../conexos` → `POST .../entregar` → `POST .../resultado` |
 | **Mantener catálogos** | Servicios conexos (con `precioVenta`), tarifas de plaza, reglas Solo-SICETAC, rangos de peso, diccionario por cliente, alias de vehículos: cada uno en su sección de §3 |
@@ -100,6 +101,7 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 | `GET` | `/api/captura-solicitudes/municipios` | Todos |
 | `POST` | `/api/captura-solicitudes/normalizar-valores` | Comercial, Admin |
 | `POST` | `/api/captura-solicitudes/leer-estructura` | Comercial, Admin |
+| `POST` | `/api/captura-solicitudes/importar` | Comercial, Admin |
 | `GET` | `/api/captura-solicitudes/plantillas-mapeo` | Comercial, Admin |
 | `PUT` | `/api/captura-solicitudes/plantillas-mapeo` | Comercial, Admin |
 | `DELETE` | `/api/captura-solicitudes/plantillas-mapeo/{id}` | Comercial, Admin |
@@ -562,18 +564,20 @@ petición más grande la corta el servidor antes de llegar al endpoint.
 | Endpoint | Campo | Extensiones | Si falta el archivo |
 |---|---|---|---|
 | `POST /api/captura-solicitudes/analizar-excel` | `archivo` | `.xlsx`, `.xlsm` | `400 ARCHIVO_REQUERIDO` |
-| `POST /api/captura-solicitudes/leer-estructura` | `archivo` (+ campos de texto) | `.xlsx`, `.xlsm` | `400 VALIDATION_ERROR` (ver nota) |
-| `PUT /api/captura-solicitudes/recetas-lectura` | `archivo` (+ campos de texto) | `.xlsx`, `.xlsm` | `400 VALIDATION_ERROR` (ver nota) |
+| `POST /api/captura-solicitudes/leer-estructura` | `archivo` (+ campos de texto) | `.xlsx`, `.xlsm`, `.pdf` | `400 VALIDATION_ERROR` (ver nota) |
+| `POST /api/captura-solicitudes/importar` | `archivo` (+ campos de texto) | `.xlsx`, `.xlsm`, `.pdf` | `400 VALIDATION_ERROR` (ver nota) |
+| `PUT /api/captura-solicitudes/recetas-lectura` | `archivo` (+ campos de texto) | `.xlsx`, `.xlsm`, `.pdf` | `400 VALIDATION_ERROR` (ver nota) |
 | `POST /api/reglas-solo-sicetac/importar-excel` | `archivo` | `.xlsx`, `.xlsm` | `400 VALIDATION_ERROR` (ver nota) |
 | `POST /api/servicios-conexos/importar-excel` | `archivo` | `.xlsx`, `.xlsm` | `400 VALIDATION_ERROR` (ver nota) |
 | `POST /api/tarifas-plaza/importar-excel` | `archivo` | `.xlsx`, `.xlsm` | `400 VALIDATION_ERROR` (ver nota) |
 | `POST /api/cotizaciones/{id}/entregar` | `formato` (opcional) | PDF, sin validación de extensión | se entrega sin adjunto |
 
 Extensión no permitida → `400 FORMATO_NO_SOPORTADO`. Archivo vacío (0 bytes) →
-`400 ARCHIVO_REQUERIDO`.
+`400 ARCHIVO_REQUERIDO`. En los endpoints que aceptan PDF el tipo real se confirma por los primeros bytes: un `.pdf` que no empieza por `%PDF-`, o un `.xlsx` que no es un zip, responde
+`400 FORMATO_NO_SOPORTADO` (se compara el contenido, no solo el nombre).
 
 > Nota: en reglas-solo-sicetac, servicios-conexos y tarifas-plaza el parámetro
-> `archivo` está declarado no anulable, y en `leer-estructura` y `recetas-lectura`
+> `archivo` está declarado no anulable, y en `leer-estructura`, `importar` y `recetas-lectura`
 > es `[Required]`, así que si falta el campo el framework responde
 > `400 VALIDATION_ERROR` con `details.archivo` antes de llegar a la validación
 > propia. Con el campo presente pero vacío sí responde `ARCHIVO_REQUERIDO`.
@@ -1166,7 +1170,7 @@ abiertas a todos los roles):
 
 | Endpoint | Roles |
 |---|---|
-| `POST analizar-excel`, `POST leer-estructura`, `POST sugerir-mapeo`, `POST aplicar-mapeo`, `POST normalizar-valores`, `PUT/GET/DELETE plantillas-mapeo`, `PUT/GET/DELETE recetas-lectura`, `POST /` (capturar) | `Comercial`, `Admin` |
+| `POST analizar-excel`, `POST leer-estructura`, `POST importar`, `POST sugerir-mapeo`, `POST aplicar-mapeo`, `POST normalizar-valores`, `PUT/GET/DELETE plantillas-mapeo`, `PUT/GET/DELETE recetas-lectura`, `POST /` (capturar) | `Comercial`, `Admin` |
 | `GET aprovisionamiento`, `GET clientes` | `Comercial`, `Admin` |
 | `GET departamentos`, `GET ciudades`, `GET municipios` | **cualquier rol válido de Nexo** (hay que estar autenticado; sin sesión → `401`) |
 
@@ -1310,7 +1314,7 @@ La persona revisa la vista previa, corrige con una frase si hace falta y confirm
 
 | Campo | | Tipo | Descripción |
 |---|---|---|---|
-| `archivo` | **requerido** | archivo | El Excel (.xlsx/.xlsm, máx. 10 MB) |
+| `archivo` | **requerido** | archivo | El Excel (.xlsx/.xlsm) o un **PDF con texto** (ver «PDF» en `importar`), máx. 10 MB |
 | `clienteId` | *opcional* | UUID | El cliente, para reutilizar sus formatos guardados. Si vienen los dos manda este |
 | `clienteNit` | *opcional* | string | Máx. 30. Solo **busca** el cliente local: no lo crea. Sin cliente no se busca formato guardado |
 | `instrucciones` | *opcional* | string | Máx. 4000. Lo que la persona explica o corrige, en lenguaje natural («el escenario está en la celda A2», «no uses la hoja Resumen»). **Siempre consulta a la IA** |
@@ -1376,8 +1380,106 @@ interface RecetaLectura {
 - **Cómo usar `tablas`**: cada elemento es una hoja lista para el flujo de siempre: `sugerir-mapeo` recibe `encabezados` y `filas` de **una** tabla. `filaEncabezado` es la fila del archivo (o 0 si la receta no tiene encabezado).
 - **Cómo corregir**: la persona escribe lo que ve mal y el front llama otra vez con `instrucciones` + `receta` (la que acaba de recibir) + el mismo archivo. La IA ajusta lo mínimo. La conversación es del front: aquí no se guarda historial.
 - **Cuándo mostrar qué**: `resumen` y `dudas` solo vienen con la IA. Con `origenReceta = "guardada"` basta con mostrar la vista previa y un botón de confirmar. Si `cambios` no es null, mostrar qué cambió respecto al formato anterior.
-- **Errores**: `400 ARCHIVO_REQUERIDO` · `400 FORMATO_NO_SOPORTADO` · `400 EXCEL_INVALIDO` · `400 EXCEL_SIN_DATOS` · `400 INSTRUCCIONES_DEMASIADO_LARGAS` · `400 RECETA_INVALIDA` (JSON mal formado o una receta que no se puede ejecutar; el mensaje dice qué).
-  La falta de IA **no** es un error.
+- **Errores**: `400 ARCHIVO_REQUERIDO` · `400 FORMATO_NO_SOPORTADO` · `400 EXCEL_INVALIDO` · `400 EXCEL_SIN_DATOS` · `400 PDF_INVALIDO` · `400 PDF_SIN_TEXTO` · `400 PDF_DEMASIADAS_PAGINAS` · `400 INSTRUCCIONES_DEMASIADO_LARGAS` · `400 RECETA_INVALIDA` (JSON mal formado o una receta que no se puede ejecutar; el mensaje dice qué).
+  La falta de IA **no** es un error. Si la lectura simple no reconoce ninguna tabla responde `200` con `tablas: []` y un aviso (antes era `400 RECETA_INVALIDA`).
+
+#### `POST /api/captura-solicitudes/importar` — importar un Excel o un PDF en una sola llamada
+Junta en una llamada lo que antes eran cuatro (`leer-estructura` → `sugerir-mapeo` → `aplicar-mapeo` → `normalizar-valores`) y devuelve **cada fila con su estado**, para que la persona revise solo las excepciones.
+**No crea la solicitud ni guarda nada** (salvo con `guardarFormato`): la captura sigue siendo `POST /api/captura-solicitudes` con las líneas que la persona acepte. Los endpoints sueltos siguen disponibles para corregir un paso.
+
+- **Body**: `multipart/form-data` (§1.9). Roles: `Comercial`, `Admin`.
+
+| Campo | | Tipo | Descripción |
+|---|---|---|---|
+| `archivo` | **requerido** | archivo | `.xlsx`, `.xlsm` o `.pdf` con texto, máx. 10 MB |
+| `clienteId` | *opcional* | UUID | El cliente: con él se reutilizan su formato guardado, su plantilla de mapeo y su diccionario. Si vienen los dos manda este |
+| `clienteNit` | *opcional* | string | Máx. 30. Al leer solo **busca** el cliente local; con `guardarFormato` lo crea si no existe (con los datos del DW) |
+| `instrucciones` | *opcional* | string | Máx. 4000. Lo que la persona explica sobre el archivo. Va **directo a la IA** (`escalera = "ia_directa"`) |
+| `receta` | *opcional* | string (JSON) | La `lectura.receta` de una importación anterior; sola se ejecuta tal cual, sin IA |
+| `mapeo` | *opcional* | string (JSON) | El mapeo ya confirmado: `[{"indice":0,"campo":"origen","transformacion":"ninguna"}]`. Se aplica a **todas** las tablas; sin él se usa plantilla, diccionario y, si hace falta, la IA. JSON inválido → `400 MAPEO_INVALIDO` |
+| `guardarFormato` | *opcional* | bool | `true` = si hay filas válidas guarda la receta (si no era ya una guardada) y la plantilla de mapeo de cada tabla para el cliente: el siguiente archivo igual no usa IA. Sin cliente no guarda y lo avisa (`formatoGuardado = false`) |
+
+**Escalera de costo** (de la más barata a la más cara; la IA solo entra si lo anterior no alcanza):
+1. **`sin_ia`** — la receta guardada del cliente (o la lectura simple), la plantilla de mapeo de esos encabezados, el diccionario del cliente y las reglas exactas. Una pasada es *suficiente* si convierte al menos el **60 %** de las filas con datos y ninguna tabla queda sin mapeo.
+2. **`ia_en_mapeo`** — si no alcanzó y la lectura sí ubicó tablas con filas: la IA mapea las columnas, **reutilizando la lectura** del paso 1 (no se vuelve a pedir la receta).
+3. **`ia_en_receta_y_mapeo`** — si tampoco alcanzó: la IA entiende también la estructura del archivo (receta) y mapea. Se queda con la pasada que da más filas.
+4. La **normalización** de textos libres (vehículo, carrocería, línea de negocio, ciudad) usa reglas y, solo para los valores distintos que quedan pendientes, **una** llamada a la IA para todo el archivo.
+
+Si la IA falla, está apagada o llega al **tope diario**, ese paso se hace sin ella y se avisa en `avisos`: **la importación no se pierde**. Con `instrucciones` se salta el paso 1 y va directo a la IA.
+
+**PDF.** Un PDF con texto se lee **localmente** (nada del archivo sale del servidor): cada línea es una fila y las columnas salen de los espacios que se repiten; el resultado es una hoja llamada `PDF` que sigue el mismo camino que un Excel. Se quitan los números de página y los títulos o encabezados de tabla
+repetidos en cada página. Un PDF **escaneado** (solo imagen) responde `400 PDF_SIN_TEXTO`: hay que subirlo como Excel o con texto seleccionable (no hay OCR ni se envía el PDF a un proveedor). Máx. 150 páginas y 10 000 líneas. Los valores son los caracteres del PDF, nunca los reescribe un modelo.
+
+```ts
+interface ImportacionDto {
+  archivo: string
+  formato: 'excel' | 'pdf'
+  clienteId: string | null            // el cliente local que se reconoció (null si no había)
+  lectura: {
+    origenReceta: 'guardada' | 'ia' | 'manual' | 'automatica'
+    similitud: number | null; recetaGuardadaId: string | null
+    iaUsada: boolean; motivoSinIa: string | null   // 'IA_NO_USADA' cuando se resolvió sin llamarla
+    receta: RecetaLectura               // la que se ejecutó: se reenvía en `receta` para repetir o ajustar la lectura
+    resumen: string | null; dudas: string[]
+    cambios: { faltan: string[], nuevos: string[] } | null
+  }
+  tablas: TablaImportadaDto[]           // una por hoja (o una sola si la receta une las hojas)
+  totales: { filasLeidas: number, listas: number, porRevisar: number, conError: number, vacias: number, erroresOmitidos: number }
+  avisos: string[]
+  tiempos: {
+    totalMs: number, lecturaMs: number, mapeoMs: number, aplicacionMs: number, normalizacionMs: number, guardadoMs: number
+    llamadasIa: number                  // pasos en los que participó la IA (receta, mapeo, normalización)
+    escalera: 'sin_ia' | 'ia_en_mapeo' | 'ia_en_receta_y_mapeo' | 'ia_directa'
+  }
+  formatoGuardado: boolean | null       // null si no se pidió guardarlo
+}
+interface TablaImportadaDto {
+  hoja: string; filaEncabezado: number; totalFilas: number
+  origenMapeo: 'enviado' | 'plantilla' | 'diccionario' | 'ia' | 'ninguno'
+  plantillaId: string | null
+  columnas: ColumnaMapeadaDto[]         // lo mismo que `sugerir-mapeo`: qué campo de NEXO recibió cada columna
+  dudas: string[]
+  error: string | null; mensajeDeError: string | null   // CAMPO_REQUERIDO, CAMPO_DUPLICADO…: el mapeo de ESTA tabla no sirve; las demás siguen
+  filas: LineaDeImportacionDto[]        // ordenadas por fila de origen; las vacías no salen
+}
+interface LineaDeImportacionDto {
+  hoja: string                          // la hoja del Excel, o 'PDF'; con hojas unidas, 'Todas las hojas'
+  fila: number                          // la fila en esa hoja (la línea del PDF); 0 si no se conoce
+  estado: 'listo' | 'revisar' | 'error'
+  motivos: { gravedad: 'error' | 'revisar' | 'info', codigo: string, campo: string | null, mensaje: string,
+             candidatos: { municipioId: number, codigoDane: string, municipio: string, departamento: string }[] | null }[]
+  linea: LineaParaCapturaDto | null     // null cuando estado = 'error'
+}
+// El cuerpo de una línea de POST /api/captura-solicitudes, con los valores ya normalizados:
+interface LineaParaCapturaDto {
+  origen: string; destino: string; origenMunicipioId: number | null; destinoMunicipioId: number | null
+  tipoVehiculo: string | null; carroceria: string | null; tipologia: string | null; lineaNegocio: string | null
+  claseViaje: string | null; claseContenedor: string | null; exclusivo: boolean | null; consolidado: boolean | null
+  retornaContenedor: boolean | null; ciudadDevolucionContenedor: string | null; levanteContenedorDiferente: boolean | null; ciudadLevanteContenedor: string | null
+  horasCargue: number | null; horasDescargue: number | null; peso: number | null; valorMercancia: number | null
+  posiciones: PosicionCargaDto[] | null; referencia: string | null; deadline: string | null   // referencia y deadline son de la solicitud, no de la línea
+}
+```
+
+**Estados de una fila**
+
+| Estado | Cuándo | Qué hace el front |
+|---|---|---|
+| `listo` | Todo se resolvió con certeza (reglas, diccionario o IA con confianza ≥ 0.85) | Se captura tal cual; sin pedir revisión |
+| `revisar` | La fila se puede capturar, pero algo quedó sin resolver o lo propuso la IA con confianza < 0.85 | Mostrarla marcada, con los `motivos` |
+| `error` | La fila no se entendió (`NUMERO_INVALIDO`, `FECHA_INVALIDA`, `SI_NO_INVALIDO`, `POSICION_INCOMPLETA`, `FUERA_DE_RANGO`… los de `aplicar-mapeo`, o las reglas de la captura); `linea = null` | No se captura; mostrar el motivo con la hoja y la fila |
+
+Motivos de `revisar` / `info` (`motivos[].codigo`): `CIUDAD_AMBIGUA` (varios municipios con ese nombre; trae `candidatos`) · `CIUDAD_SIN_RESOLVER` (se envía como texto) · `VEHICULO_SIN_RESOLVER` (al capturar queda en la cuarentena de §3.19) · `CARROCERIA_SIN_RESOLVER` ·
+`LINEA_NEGOCIO_SIN_RESOLVER` (**se deja vacía**: un texto que no sea una de las seis líneas haría fallar la captura entera con `400 LINEA_NEGOCIO_INVALIDO`) · `RESUELTO_POR_IA` (gravedad `info` si la confianza es ≥ 0.85; `revisar` si es menor).
+Una ciudad resuelta trae `origenMunicipioId` / `destinoMunicipioId`, y el vehículo, la carrocería y la línea de negocio salen con su valor oficial (`codigo`), listos para capturar.
+
+- **Trazabilidad**: `hoja` + `fila` son las del archivo de origen, incluso con tablas cruzadas, secciones o columnas separadas (la lectura conserva el número de fila de cada dato); una fila `error` también las trae.
+- **Un mapeo inválido no tumba el archivo**: esa tabla vuelve con `error` y sin filas, y las demás se importan.
+- **Archivos grandes**: cada tabla da hasta 5 000 filas (`avisos` lo dice si se corta; `totales.filasLeidas` es el total real) y se normalizan los textos **distintos**, no fila por fila: 5 000 filas con 40 ciudades distintas son una sola llamada a la IA.
+- **Sensibles**: lo que sale hacia la IA es lo mismo que en los pasos sueltos (encabezados, una muestra enmascarada de filas y textos distintos sin datos sensibles; los números de las celdas no se envían). El PDF nunca sale del servidor.
+- **Dónde se va el tiempo**: `tiempos` mide cada parte y `llamadasIa` cuenta las llamadas; sirve para decidir si conviene guardar el formato (`guardarFormato`) o agregar términos al diccionario del cliente.
+- **Errores**: `400 ARCHIVO_REQUERIDO` · `400 FORMATO_NO_SOPORTADO` · `400 EXCEL_INVALIDO` · `400 EXCEL_SIN_DATOS` · `400 PDF_INVALIDO` · `400 PDF_SIN_TEXTO` · `400 PDF_DEMASIADAS_PAGINAS` · `400 INSTRUCCIONES_DEMASIADO_LARGAS` · `400 RECETA_INVALIDA` · `400 MAPEO_INVALIDO` · `400 CLIENTE_NIT_INVALIDO` (solo con `guardarFormato`).
+  La falta de IA **no** es un error; un tope diario superado tampoco: esa parte se hace sin IA y se avisa.
 
 #### `/api/captura-solicitudes/recetas-lectura` — formatos de Excel guardados por cliente
 La receta que la persona **confirmó** se guarda como el formato del cliente (`tbl_recetas_lectura_cliente`). El siguiente archivo del cliente con el mismo formato se lee con ella **sin llamar a la IA** (más barato y siempre igual);
@@ -3077,7 +3179,7 @@ no aparecen aquí están abiertos a los 6 roles. `GET /health` es anónimo y
 
 | Operación | Com | AdmBib | AdmTar | ServLog | Líder | Admin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `POST /api/captura-solicitudes/analizar-excel` · `POST .../leer-estructura` · `PUT/GET/DELETE .../recetas-lectura` · `POST .../sugerir-mapeo` · `POST .../aplicar-mapeo` · `POST .../normalizar-valores` · `PUT/GET/DELETE .../plantillas-mapeo` · `POST /api/captura-solicitudes` · `GET aprovisionamiento` · `GET clientes` | ✅ | | | | | ✅ |
+| `POST /api/captura-solicitudes/analizar-excel` · `POST .../leer-estructura` · `POST .../importar` · `PUT/GET/DELETE .../recetas-lectura` · `POST .../sugerir-mapeo` · `POST .../aplicar-mapeo` · `POST .../normalizar-valores` · `PUT/GET/DELETE .../plantillas-mapeo` · `POST /api/captura-solicitudes` · `GET aprovisionamiento` · `GET clientes` | ✅ | | | | | ✅ |
 | `GET /api/captura-solicitudes/ciudades` · `departamentos` · `municipios` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Bandeja y Mesa**: `GET /api/solicitudes` · `GET /api/solicitudes/{id}` · `GET .../propuesta-tarifa` · `/hubs/bandeja` | ✅ | | ✅ | ✅ | ✅ | ✅ |
 | `POST /api/solicitudes` | | | | | | ✅ |
@@ -3159,7 +3261,7 @@ comportamiento real del código.
 | 1 | Header de identidad | `X-Portal-clsUsuario-Id` | `X-Portal-Usuario-Id` | Frontend, e2e y scripts de QA reciben `401` en todo |
 | 2 | `CatalogoLineaResueltoDto` | `clsVehiculoCreado` | `vehiculoCreado` | Nombre de campo JSON en `resolver-catalogos` |
 | 3 | Ítem de plan de cargue | `clsCliente` | `cliente` | Nombre de campo JSON en `items` e `items/importar` y en los ítems que devuelven `GET .../resultado` y `.../exportar` |
-| 4 | `importar-excel` de reglas, servicios y tarifas de plaza; `leer-estructura` y `PUT recetas-lectura` | sin el campo `archivo` → `400 VALIDATION_ERROR` | `400 ARCHIVO_REQUERIDO` | Código de error distinto al de `analizar-excel` (§1.9) |
+| 4 | `importar-excel` de reglas, servicios y tarifas de plaza; `leer-estructura`, `importar` y `PUT recetas-lectura` | sin el campo `archivo` → `400 VALIDATION_ERROR` | `400 ARCHIVO_REQUERIDO` | Código de error distinto al de `analizar-excel` (§1.9) |
 | 5 | `BandejaItemDto` (`GET /api/solicitudes`) | `clsCliente` | `cliente` | Nombre de campo JSON de cada fila de la bandeja. Verificado contra la respuesta real (2026-11-04) |
 | 6 | `LineaCosteoDto` (`GET /api/solicitudes/{id}`) y `PropuestaLineaDto` (`.../propuesta-tarifa`) | `clsRuta` | `ruta` | Nombre de campo JSON del texto de la ruta. Verificado contra la respuesta real (2026-11-04) |
 

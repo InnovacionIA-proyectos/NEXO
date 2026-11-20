@@ -160,6 +160,7 @@ Decidido: Cotifly **no replica** la importación; usa la de NEXO. Todas las ruta
 
 | Paso | Endpoint | Qué hace |
 |---|---|---|
+| **recomendado** | `POST importar` (`multipart`: `archivo` `.xlsx`/`.xlsm`/`.pdf`, `clienteId` \| `clienteNit`, `instrucciones?`, `receta?`, `mapeo?`, `guardarFormato?`) | **Los pasos 1 a 4 en una sola llamada**: lee el archivo (Excel o PDF con texto), mapea las columnas, convierte y normaliza, y devuelve **cada fila con su `estado`** (`listo` · `revisar` · `error`), su hoja y fila de origen y la línea lista para capturar. Primero intenta sin IA (formato guardado, plantilla, diccionario, reglas) y solo sube a la IA si no alcanza (`tiempos.escalera`). No crea nada |
 | 1 | `POST analizar-excel` (`multipart`, campo `archivo`, máx. 10 MB, `.xlsx`/`.xlsm`) | Lee el archivo: hojas, encabezados y filas. No guarda nada |
 | 2 | `POST sugerir-mapeo` `{ clienteId \| clienteNit, encabezados, filas }` | Propone a qué campo de NEXO va cada columna (plantilla guardada → diccionario del cliente → IA). **Solo sugiere** |
 | 3 | `POST aplicar-mapeo` `{ clienteId \| clienteNit, columnas, filas, primeraFila }` | Aplica el mapeo confirmado a todas las filas: devuelve las líneas listas para capturar y los errores por fila |
@@ -170,6 +171,10 @@ Decidido: Cotifly **no replica** la importación; usa la de NEXO. Todas las ruta
 | alt. al 1 | `POST leer-estructura` (`multipart`: `archivo`, `clienteId` \| `clienteNit`, `instrucciones?`, `receta?`) | Para Excel de formato complejo (tabla que no empieza en la fila 1, encabezados de varias filas, origen o vehículo en las columnas, datos sueltos). La IA propone una receta de lectura y NEXO devuelve `tablas` (igual que `analizar-excel`, una por hoja o unidas), `resumen` y `dudas`. No guarda nada |
 | opc. | `PUT recetas-lectura` (`multipart`: `archivo`, `receta`, `clienteId` \| `clienteNit`, `nombre?`, `instrucciones?`) · `GET recetas-lectura?clienteNit=` · `DELETE recetas-lectura/{id}` | Guardar la receta confirmada: el siguiente archivo del cliente con el mismo formato se lee sin IA |
 
+- **Importar de una vez (`importar`).** Cotifly muestra solo lo que no está `listo`: `revisar` (se puede capturar, pero hay una ciudad ambigua, un vehículo sin resolver o algo que propuso la IA con poca seguridad) y `error` (la fila no se entendió; trae la hoja y la fila). Las filas `listo` y las `revisar` aceptadas
+  se capturan con `POST /api/captura-solicitudes` usando `linea` tal cual (ya trae `origenMunicipioId` / `destinoMunicipioId` y los valores oficiales de vehículo, carrocería y línea de negocio). Con `guardarFormato=true` y un cliente, la receta y el mapeo quedan guardados:
+  el siguiente archivo del mismo cliente y formato se importa **sin IA**. Si la IA falla o llega al tope diario esa parte se hace sin ella y se avisa en `avisos`; la importación no se pierde. Un **PDF** se lee localmente (nunca sale del servidor); un PDF escaneado
+  (solo imagen) responde `400 PDF_SIN_TEXTO`. `tiempos` dice cuánto tardó cada parte y cuántas llamadas a la IA hizo. Detalle y forma completa de la respuesta en `CONTRATO.md` §3.3.
 - **Identificar al cliente por NIT.** Todos aceptan **`clienteNit`** como alternativa a `clienteId` (con los dos manda `clienteId`). El NIT se compara sin puntos, espacios ni dígito de verificación:
   `900.123.456-7` y `900123456` son el mismo cliente. Las **lecturas** no crean nada (sin cliente local se comportan como «sin cliente»: solo diccionario general, sin plantilla). `PUT plantillas-mapeo`
   con un NIT sin cliente local **lo crea** con los datos del DW (también prospectos); un NIT desconocido da `400 CLIENTE_NIT_INVALIDO`.
@@ -249,8 +254,10 @@ Cada conexo de la cotización trae **dos valores**, y no son lo mismo:
 | `RECOMENDACION_NO_ENCONTRADA` (404) | reconsulta | El Cubicador no tiene recomendación para esa línea: «todavía no hay», no una caída |
 | `SOLICITUD_NO_ENCONTRADA` (404), `SOLICITUD_AJENA` (403), `SOLICITUD_DESCARTADA` (409) | lectura | La solicitud no existe, es de otro Comercial o fue descartada |
 | `IA_TOPE_DIARIO` (429) | importación | La persona agotó su cupo diario de IA |
-| `ARCHIVO_REQUERIDO`, `FORMATO_NO_SOPORTADO`, `EXCEL_INVALIDO`, `EXCEL_SIN_DATOS` | `analizar-excel`, `leer-estructura` | Problemas con el archivo |
-| `RECETA_INVALIDA`, `RECETA_REQUERIDA`, `RECETA_SIN_FILAS`, `INSTRUCCIONES_DEMASIADO_LARGAS` | `leer-estructura`, `PUT recetas-lectura` | La receta o las instrucciones no sirven; el mensaje dice qué |
+| `ARCHIVO_REQUERIDO`, `FORMATO_NO_SOPORTADO`, `EXCEL_INVALIDO`, `EXCEL_SIN_DATOS` | `analizar-excel`, `leer-estructura`, `importar` | Problemas con el archivo (`FORMATO_NO_SOPORTADO` también cuando el contenido no corresponde a la extensión) |
+| `PDF_INVALIDO`, `PDF_SIN_TEXTO`, `PDF_DEMASIADAS_PAGINAS` | `leer-estructura`, `importar`, `PUT recetas-lectura` | El PDF está dañado o protegido, es una imagen escaneada (sin texto) o pasa de 150 páginas |
+| `MAPEO_INVALIDO` | `importar` | El campo `mapeo` no es un JSON válido |
+| `RECETA_INVALIDA`, `RECETA_REQUERIDA`, `RECETA_SIN_FILAS`, `INSTRUCCIONES_DEMASIADO_LARGAS` | `leer-estructura`, `importar`, `PUT recetas-lectura` | La receta o las instrucciones no sirven; el mensaje dice qué |
 
 ## 10. Discrepancias conocidas que afectan a Cotifly
 

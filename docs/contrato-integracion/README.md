@@ -243,7 +243,7 @@ aparece el resultado. Es la referencia contra la que el frontend decide qué mos
 
 | Operación | Roles admitidos |
 |---|---|
-| **Captura:** `POST /api/captura-solicitudes` · `analizar-excel` · `leer-estructura` · `recetas-lectura` (`PUT`, `GET`, `DELETE`) · `plantillas-mapeo` (`PUT`, `GET`, `DELETE`) · `sugerir-mapeo` · `aplicar-mapeo` · `normalizar-valores` · `GET aprovisionamiento` · `GET clientes` | `Comercial`, `Admin` |
+| **Captura:** `POST /api/captura-solicitudes` · `analizar-excel` · `leer-estructura` · `importar` · `recetas-lectura` (`PUT`, `GET`, `DELETE`) · `plantillas-mapeo` (`PUT`, `GET`, `DELETE`) · `sugerir-mapeo` · `aplicar-mapeo` · `normalizar-valores` · `GET aprovisionamiento` · `GET clientes` | `Comercial`, `Admin` |
 | `GET /api/captura-solicitudes/departamentos` · `ciudades` · `municipios` | Cualquier persona autenticada |
 | **Bandeja y Mesa:** `GET /api/solicitudes` · `GET /api/solicitudes/{id}` · `GET /api/solicitudes/{id}/propuesta-tarifa` | `Comercial`, `AdminTarifas`, `ServiciosLogisticos`, `LiderProceso`, `Admin`. `AdminBiblioteca` no entra. En la bandeja, `Comercial` solo ve las solicitudes que creó |
 | `POST /api/solicitudes/resolver-catalogos` | `Comercial`, `Admin` |

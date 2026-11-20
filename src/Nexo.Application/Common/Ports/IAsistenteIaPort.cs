@@ -16,6 +16,9 @@ public static class clsMotivosSinIa
 
     /// <summary>El modelo llegó al límite de tokens de salida antes de terminar.</summary>
     public const string RespuestaTruncada = "IA_RESPUESTA_TRUNCADA";
+
+    /// <summary>El llamador pidió resolver sin IA (lectura barata primero): no hubo llamada al proveedor.</summary>
+    public const string NoUsada = "IA_NO_USADA";
 }
 
 /// <summary>Un turno de la conversación. <paramref name="Rol"/> es <c>user</c> o <c>assistant</c>.</summary>

@@ -5,13 +5,26 @@ using Nexo.Application.Common.Exceptions;
 
 namespace Nexo.Infrastructure.Solicitudes.Adaptadores;
 
-/// <summary>Lee todas las hojas de un .xlsx (visibles y ocultas) con el texto formateado de cada celda y sus celdas combinadas.</summary>
+/// <summary>Lee todas las hojas de un .xlsx (visibles y ocultas) con el texto formateado de cada celda y sus celdas combinadas; un PDF con texto se lee como una hoja.</summary>
 public sealed class clsLectorDeHojasAdapter : ILectorDeHojasPort
 {
     private const int MaxFilas = 10_000;
     private const int MaxColumnas = 200;
 
-    public Task<IReadOnlyList<clsHojaCruda>> LeerAsync(Stream archivo, CancellationToken ct = default)
+    public async Task<IReadOnlyList<clsHojaCruda>> LeerAsync(Stream archivo, CancellationToken ct = default)
+    {
+        // El tipo se decide por el contenido (un .xlsx es un zip y un PDF empieza por %PDF-), no por el nombre.
+        var memoria = new MemoryStream();
+        await archivo.CopyToAsync(memoria, ct);
+        memoria.Position = 0;
+
+        if (clsLectorDePdf.EsPdf(memoria.GetBuffer().AsSpan(0, (int)Math.Min(memoria.Length, 8))))
+            return clsLectorDePdf.Leer(memoria);
+
+        return LeerExcel(memoria);
+    }
+
+    private static IReadOnlyList<clsHojaCruda> LeerExcel(Stream archivo)
     {
         XLWorkbook wb;
         try
@@ -59,7 +72,7 @@ public sealed class clsLectorDeHojasAdapter : ILectorDeHojasPort
 
             if (hojas.Count == 0)
                 throw new clsValidationFailedException("EXCEL_SIN_DATOS", "El archivo no contiene hojas con datos.");
-            return Task.FromResult<IReadOnlyList<clsHojaCruda>>(hojas);
+            return hojas;
         }
     }
 }

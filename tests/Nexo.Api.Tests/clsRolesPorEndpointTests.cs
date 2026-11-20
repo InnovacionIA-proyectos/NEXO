@@ -53,6 +53,7 @@ public class clsRolesPorEndpointTests(clsApiFixture fx)
 
             // ---- lectura de Excel por receta: la usa quien importa archivos
             new("POST leer-estructura", HttpMethod.Post, "/api/captura-solicitudes/leer-estructura", ["Comercial", "Admin"], new { }),
+            new("POST importar", HttpMethod.Post, "/api/captura-solicitudes/importar", ["Comercial", "Admin"], new { }),
             new("PUT recetas-lectura", HttpMethod.Put, "/api/captura-solicitudes/recetas-lectura", ["Comercial", "Admin"], new { }),
             new("GET recetas-lectura", HttpMethod.Get, "/api/captura-solicitudes/recetas-lectura", ["Comercial", "Admin"]),
             new("DELETE recetas-lectura", HttpMethod.Delete, $"/api/captura-solicitudes/recetas-lectura/{Inexistente}", ["Comercial", "Admin"]),

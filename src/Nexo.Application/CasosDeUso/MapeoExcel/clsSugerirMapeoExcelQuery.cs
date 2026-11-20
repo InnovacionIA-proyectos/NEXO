@@ -17,7 +17,8 @@ namespace Nexo.Application.CasosDeUso.MapeoExcel;
 
 /// <summary>Propone a qué campo de NEXO corresponde cada columna del Excel de un cliente. No relee el archivo ni guarda nada.</summary>
 /// <param name="ClienteId">El cliente dueño del archivo: su diccionario es la mejor pista. Sin él solo se usa el diccionario general.</param>
-public sealed record clsSugerirMapeoExcelQuery(Guid? ClienteId, IReadOnlyList<string>? Encabezados, IReadOnlyList<IReadOnlyList<string>>? Filas)
+/// <param name="UsarIa">false = solo plantilla y diccionario, sin llamar a la IA (<c>MotivoSinIa = IA_NO_USADA</c>).</param>
+public sealed record clsSugerirMapeoExcelQuery(Guid? ClienteId, IReadOnlyList<string>? Encabezados, IReadOnlyList<IReadOnlyList<string>>? Filas, bool UsarIa = true)
     : IQuery<clsSugerenciaMapeoDto>;
 
 /// <summary>
@@ -34,6 +35,7 @@ public sealed class clsSugerirMapeoExcelQueryHandler(
     public const int MaxTerminosDelDiccionario = 150;
     public const int MaxDudas = 10;
     public const int MaxCaracteresDuda = 300;
+    public const string MotivoIaNoUsada = clsMotivosSinIa.NoUsada;
     private const string Ignorar = "ignorar";
 
     public async Task<clsSugerenciaMapeoDto> Handle(clsSugerirMapeoExcelQuery query, CancellationToken ct = default)
@@ -72,6 +74,8 @@ public sealed class clsSugerirMapeoExcelQueryHandler(
 
         if (resueltas.Count == encabezados.Count)
             motivoSinIa = "DICCIONARIO_COMPLETO";
+        else if (!query.UsarIa)
+            motivoSinIa = MotivoIaNoUsada;
         else if (!ia.Habilitada(clsFuncionIa.ImportacionExcel))
             motivoSinIa = clsMotivosSinIa.Desactivada;
         else
