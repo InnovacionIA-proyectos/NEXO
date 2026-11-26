@@ -92,7 +92,7 @@ public class clsServicioConexo : IAuditable
     [Range(typeof(decimal), "0", "9999999999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal? PrecioVenta { get; set; }
 
-    /// <summary>Unidad de cobro ("Por estiba" en Almacenamiento/ITR, "Por unidad" en el resto).</summary>
+    /// <summary>Unidad de cobro ("Por estiba" en Almacenamiento, "Por contenedor" en ITR, "Por unidad" en el resto).</summary>
     [Required, MaxLength(30)]
     public string Unidad { get; set; } = null!;
 
