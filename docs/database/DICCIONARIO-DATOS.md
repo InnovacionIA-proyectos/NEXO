@@ -633,8 +633,8 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `CiudadDevolucionContenedor` | `nvarchar(150)` | Sí |  | Dónde se devuelve el contenedor |
 | `RetornaContenedor` | `bit` | No | `0` | Incluye devolver el contenedor vacío |
 | `ValorAprovisionamiento` | `decimal(18,2)` | Sí |  | Costo de traer el contenedor vacío hasta el origen |
-| `HorasCargue` | `decimal(6,2)` | Sí |  | horas de cargue efectivas de la línea |
-| `HorasDescargue` | `decimal(6,2)` | Sí |  | Horas de descargue efectivas |
+| `HorasCargue` | `decimal(6,2)` | Sí |  | horas de cargue efectivas de la línea, del viaje con la carga. Con retorno de contenedor siguen siendo las de ese viaje: el regreso vacío se calcula aparte con 1 + 1. Las líneas abiertas que habían quedado con 1 + 1 por el retorno se corrigieron a 4 + 4 con `database/scripts/S9-HU-14.5_horas_retorno_contenedor.sql` |
+| `HorasDescargue` | `decimal(6,2)` | Sí |  | Horas de descargue efectivas; misma regla que `HorasCargue` |
 | `EstadoLinea` | `nvarchar(20)` | No | `'PorCostear'` | `EstadoLinea`: `PorCostear`, `AutoResuelta`, `Revisada` o `Rechazada` |
 | `MotivoPendiente` | `nvarchar(500)` | Sí |  | Por qué quedó sin costear sola |
 | `MotivoRechazo` | `nvarchar(500)` | Sí |  | por qué el Administrador de Tarifas la rechazó |
