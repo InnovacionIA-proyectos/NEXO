@@ -144,7 +144,15 @@ public class clsCarroceriaApiTests(clsApiFixture fx)
     {
         var inicio = DateTimeOffset.UtcNow.AddMinutes(-1);
         var id = await Capturar(new { origen = "Bogotá", destino = "Medellín", tipoVehiculo = "3S3", carroceria = "Estacas", claseViaje = "cupo", peso = 1000 });
-        try { Assert.Equal(("ESTACAS", "Estacas"), Guardada(id)); }
+        try
+        {
+            var (deLaLinea, delVehiculo) = Guardada(id);
+            Assert.Equal("ESTACAS", deLaLinea);
+            // La carrocería del vehículo no se normaliza (es un campo propio, previo a esta PR): si ya existe una
+            // configuración 3S3+Estacas en la base compartida, ResolverVehiculo la reutiliza tal como está guardada
+            // (puede traer otra mayúscula/minúscula). Lo que importa es que SÍ quedó con "estacas", no la forma exacta.
+            Assert.Equal("estacas", delVehiculo?.Trim().ToLowerInvariant());
+        }
         finally { _datos.Eliminar(id, inicio); }
     }
 
