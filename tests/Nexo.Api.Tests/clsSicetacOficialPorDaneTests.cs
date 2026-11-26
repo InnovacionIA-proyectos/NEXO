@@ -89,9 +89,12 @@ public class clsSicetacOficialPorDaneTests
     }
 
     [Fact]
-    public async Task Sin_codigos_DANE_el_texto_del_nombre_de_la_ruta_sigue_siendo_el_respaldo()
+    public async Task Sin_codigos_DANE_y_sin_municipio_que_se_llame_exactamente_asi_el_texto_sigue_siendo_el_respaldo()
     {
-        var r = await Consultar("YUMBO", "CALI", "2", 8000, origenDane: null, destinoDane: null);
+        // "YUMBO VALLE"/"CALI VALLE" no son el nombre EXACTO de ningún municipio del catálogo (que guarda solo "YUMBO"/"CALI"), así que
+        // clsMunicipioDeLinea no resuelve ninguno por nombre y no hay DANE que derivar; el texto sigue siendo el único respaldo. Ambos
+        // siguen siendo subcadena del nombre real de la ruta en DWSice ("YUMBO VALLE DEL CAUCA - CALI VALLE DEL CAUCA").
+        var r = await Consultar("YUMBO VALLE", "CALI VALLE", "2", 8000, origenDane: null, destinoDane: null);
 
         var piso = r?.SicetacOficial;
         Assert.NotNull(piso);
@@ -99,9 +102,11 @@ public class clsSicetacOficialPorDaneTests
     }
 
     [Fact]
-    public async Task Con_un_solo_codigo_DANE_tambien_se_busca_por_texto()
+    public async Task Con_un_solo_codigo_DANE_y_sin_poder_resolver_el_otro_por_nombre_tambien_se_busca_por_texto()
     {
-        var r = await Consultar("YUMBO", "CALI", "2", 8000, DaneYumbo, destinoDane: null);
+        // El destino ("CALI VALLE") no es el nombre exacto de ningún municipio, así que no se le deriva un DANE por nombre: sigue
+        // faltando uno de los dos y la ruta se busca por texto, igual que antes de que existiera la resolución por municipio.
+        var r = await Consultar("YUMBO", "CALI VALLE", "2", 8000, DaneYumbo, destinoDane: null);
 
         var piso = r?.SicetacOficial;
         Assert.NotNull(piso);
