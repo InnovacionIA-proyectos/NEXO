@@ -376,7 +376,8 @@ CREATE TABLE [dbo].[tbl_solicitudes] (
     [ProbabilidadCierre] decimal(9,4) NULL,
     [ValorEstimado] decimal(18,2) NULL,
     [ScorePrioridad] decimal(6,2) NOT NULL DEFAULT ((0.0)),
-    [Estado] nvarchar(20) NOT NULL DEFAULT (N'Pendiente'),
+    [Estado] nvarchar(20) NOT NULL DEFAULT (N'Pendiente'), -- Pendiente, EnCosteo, Autocosteada (NEXO costeó solo todas las líneas), Entregada o Descartada
+    [AutocosteadaAt] datetimeoffset NULL, -- Última vez que la solicitud quedó Autocosteada; la usa el Tablero para el cumplimiento a tiempo (S9-HU-23.3)
     [CreadoPor] uniqueidentifier NOT NULL,
     [CreatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
     [UpdatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
