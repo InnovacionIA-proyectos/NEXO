@@ -16,7 +16,9 @@
     Solo toca las que siguen en Pendiente o En Costeo, así que repetirla no cambia nada.
 
   Base: dbTarifario_Nexo_Pruebas, esquema [dbo] (la que usa la aplicación).
-        Parte A aplicada el 2026-11-26; la Parte B queda pendiente hasta desplegar S9-HU-23.3.
+        Parte A aplicada el 2026-11-26 en dbTarifario_Nexo_Pruebas.dbo y en dbInformesAutomatizados_Pruebas.db_NEXO
+        (la base de las pruebas del CI, que debe tener la misma estructura). La Parte B queda pendiente hasta
+        desplegar S9-HU-23.3, y solo hace falta en la base en uso.
         Si se aplica en otra base con otro esquema, reemplazar [dbo] por ese esquema.
 */
 
@@ -26,10 +28,10 @@
 IF COL_LENGTH(N'[dbo].[tbl_solicitudes]', N'AutocosteadaAt') IS NULL
 BEGIN
     ALTER TABLE [dbo].[tbl_solicitudes] ADD [AutocosteadaAt] datetimeoffset NULL;
-    PRINT 'Parte A: columna AutocosteadaAt agregada.';
+    PRINT N'Parte A: columna AutocosteadaAt agregada.';
 END
 ELSE
-    PRINT 'Parte A: la columna AutocosteadaAt ya existía; no se cambió nada.';
+    PRINT N'Parte A: la columna AutocosteadaAt ya existía; no se cambió nada.';
 GO
 
 ------------------------------------------------------------------------------------------------
@@ -56,12 +58,12 @@ SELECT s.Id,
                     WHERE l.SolicitudId = s.Id AND l.EstadoLinea <> N'AutoResuelta');
 
 DECLARE @candidatas int = (SELECT COUNT(*) FROM #candidatas), @actualizadas int;
-PRINT CONCAT('Parte B: ', @candidatas, ' solicitudes pasarían a Autocosteada.');
+PRINT CONCAT(N'Parte B: ', @candidatas, N' solicitudes pasarían a Autocosteada.');
 SELECT * FROM #candidatas ORDER BY AutocosteadaAt;
 
 IF @EjecutarParteB = 0
 BEGIN
-    PRINT 'Parte B: solo vista previa. Para aplicarla, poner @EjecutarParteB = 1 (después de desplegar S9-HU-23.3).';
+    PRINT N'Parte B: solo vista previa. Para aplicarla, poner @EjecutarParteB = 1 (después de desplegar S9-HU-23.3).';
     DROP TABLE #candidatas;
     RETURN;
 END
@@ -77,7 +79,7 @@ UPDATE s
  WHERE s.Estado IN (N'Pendiente', N'EnCosteo');   -- por si alguna cambió de estado mientras corría el script
 
 SET @actualizadas = @@ROWCOUNT;
-PRINT CONCAT('Parte B: ', @actualizadas, ' solicitudes pasaron a Autocosteada.');
+PRINT CONCAT(N'Parte B: ', @actualizadas, N' solicitudes pasaron a Autocosteada.');
 
 COMMIT TRANSACTION;
 DROP TABLE #candidatas;
