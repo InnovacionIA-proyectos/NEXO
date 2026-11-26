@@ -3,6 +3,7 @@ using System.Text;
 using Nexo.Application.CasosDeUso.AjustesVigenciaPlaza.Interfaces;
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
+using Nexo.Application.CasosDeUso.Biblioteca;
 using Nexo.Application.CasosDeUso.Biblioteca.DTOs;
 using Nexo.Application.CasosDeUso.Biblioteca.Interfaces;
 using Nexo.Application.CasosDeUso.ReglasSoloSicetac.Interfaces;
@@ -234,6 +235,14 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         // "Hay regla" es solo una bandera que entra a DecidirFlujo. Clave por DANE: tbl_reglas_solo_sicetac.Origen/Destino siempre están en código DANE, no en nombre de ciudad.
         var hayReglaSoloSicetac = clsReglaSoloSicetacDeLinea.Tiene(soloSice, linea.ClaseViaje, origenDane, destinoDane, vehiculo);
 
+        // Una línea vieja sin municipio toma el del municipio que se llama EXACTAMENTE como el texto de su ruta, para el piso SICE-TAC; nunca por «contiene».
+        if (origenDane is null || destinoDane is null)
+        {
+            var catalogo = await CatalogoDeMunicipiosAsync(db, ct);
+            origenDane ??= clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, linea.clsRuta.Origen));
+            destinoDane ??= clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, linea.clsRuta.Destino));
+        }
+
         clsResultadoTarifarioSap? oficial = null;
         if (linea.ClaseViaje is not null && dc is not null)
         {
@@ -242,7 +251,8 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
                 linea.LineaNegocio, linea.ClaseViaje, linea.ClaseContenedor,
                 vehiculo, linea.clsConfiguracionVehiculo?.Carroceria,
                 linea.Peso, linea.Exclusivo, linea.Consolidado,
-                linea.RetornaContenedor, linea.CiudadDevolucionContenedor, horasSolicitud, origenDane, destinoDane), ct);
+                linea.RetornaContenedor, linea.CiudadDevolucionContenedor, horasSolicitud, origenDane, destinoDane,
+                linea.clsRuta.OrigenMunicipioId, linea.clsRuta.DestinoMunicipioId), ct);
         }
 
         // clsTarifarioSapAdapter.SicetacOficialAsync exige match exacto de Configuracion/TipoCarga/UnidadTransporte/ViaEstandar sin fallback y solo aplica a Contenedor/Cupo,
@@ -652,8 +662,12 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var dw = scope.ServiceProvider.GetService<clsDwSiceDbContext>();
         if (dw is null) return null;
 
+        // Sin los municipios de la línea, el texto de la ruta se resuelve al municipio que se llama exactamente así y se compara por código DANE.
+        var catalogo = await CatalogoDeMunicipiosAsync(scope.ServiceProvider.GetRequiredService<clsNexoDbContext>(), ct);
+        var origenDane = clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, origen));
+        var destinoDane = clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, destino));
         var (fila, _, _) = await ResolverFilaSiceAsync(
-            dw, Normalizar(origen), Normalizar(destino), origenDane: null, destinoDane: null, vehiculo, "CARGADO", tipologia, carroceria, ct);
+            dw, Normalizar(origen), Normalizar(destino), origenDane, destinoDane, vehiculo, "CARGADO", tipologia, carroceria, ct);
         if (fila is null) return null;
 
         return new clsPisoSicetacVigenteDto(
@@ -806,6 +820,14 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var catalogo = await port.ListarAsync(ct);
         return catalogo.FirstOrDefault(x => x.Id == id)?.Descripcion;
     }
+
+    /// <summary>El catálogo de municipios, cacheado; el contexto es el de quien llama (los trabajadores en paralelo traen cada uno el suyo).</summary>
+    private async Task<IReadOnlyList<clsMunicipio>> CatalogoDeMunicipiosAsync(clsNexoDbContext db, CancellationToken ct) =>
+        (await _cache.GetOrCreateAsync("prop:municipios-catalogo", async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = CacheTtl;
+            return (IReadOnlyList<clsMunicipio>)await db.Municipios.AsNoTracking().ToListAsync(ct);
+        }))!;
 
     // ------------------------------------------------------------- SAP (plaza e histórico)
 

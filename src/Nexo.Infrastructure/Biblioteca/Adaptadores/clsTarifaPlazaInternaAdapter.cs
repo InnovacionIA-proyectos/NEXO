@@ -195,18 +195,10 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
                 .ToListAsync(ct);
         });
 
-        // Exacto primero, contención como último recurso: "BUENAVENTURA" por contención también calza "VENTURA" y "SAN BUENAVENTURA" (Ecuador), porque tbl_municipios
-        // cubre Colombia/Venezuela/Ecuador. Un municipio exacto nunca es ambiguo; si hay alguno, los de contención ni se consideran.
-        List<int> Coincide(string textoNorm)
-        {
-            var exactos = municipios!.Where(m => Normalizar(m.Municipio) == textoNorm).Select(m => m.Id).ToList();
-            if (exactos.Count > 0) return exactos;
-
-            return municipios!
-                .Where(m => { var n = Normalizar(m.Municipio); return n.Length > 0 && (textoNorm.Contains(n) || n.Contains(textoNorm)); })
-                .Select(m => m.Id)
-                .ToList();
-        }
+        // Solo el municipio que se llama EXACTAMENTE como el texto, nunca por contención: "BUENAVENTURA" por contención también calza "VENTURA" y "SAN BUENAVENTURA" (Ecuador),
+        // porque tbl_municipios cubre Colombia/Venezuela/Ecuador, y «Cali» calza «San Calixto». Un nombre repetido entre departamentos devuelve todos y se usan como candidatos.
+        List<int> Coincide(string textoNorm) =>
+            municipios!.Where(m => Normalizar(m.Municipio) == textoNorm).Select(m => m.Id).ToList();
 
         var origenIds = consulta.OrigenMunicipioId is { } idOrigen ? [idOrigen] : Coincide(Normalizar(consulta.Origen));
         var destinoIds = consulta.DestinoMunicipioId is { } idDestino ? [idDestino] : Coincide(Normalizar(consulta.Destino));
