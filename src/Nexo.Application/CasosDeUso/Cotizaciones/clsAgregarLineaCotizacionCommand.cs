@@ -62,6 +62,9 @@ public sealed class clsAgregarLineaCotizacionCommandHandler(
             if (propuestaLinea?.Sicetac?.Valor is { } piso && command.ValorFlete < piso)
                 throw new clsValidationFailedException("FLETE_BAJO_PISO_SICETAC",
                     $"El flete ({clsMoneda.Pesos(command.ValorFlete)}) está por debajo del piso SICE-TAC ({clsMoneda.Pesos(piso)}). No se puede guardar un valor por debajo del piso.");
+
+            // El retorno del contenedor tiene su propio piso, aparte del del flete.
+            clsPisoDeRetorno.Validar(lineaSol.RetornaContenedor, propuestaLinea?.RetornoContenedor?.Valor, command.ValorRetornoContenedor, esEdicion: false, confirmarSinPiso: false);
         }
 
         var fuente = Enum.Parse<FuenteFlete>(command.Fuente, ignoreCase: true);

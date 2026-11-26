@@ -706,6 +706,7 @@ interface LineaCosteoDto {
   origenMunicipioId: number | null  // id de tbl_municipios (el de GET /ciudades); null si la ruta no resolvió municipio
   destinoMunicipioId: number | null
   motivoRechazo: string | null      // por qué se rechazó la línea (máx. 500); null si no está rechazada. Una línea rechazada NO tiene flete, no suma al total y no cuenta como pendiente
+  retornaContenedor: boolean        // true si la línea retorna el contenedor: la Mesa muestra aparte el retorno (1 h + 1 h) y su piso SICE-TAC propio
 }
 interface TiemposLogisticosDto { horasCargue: Decimal; horasDescargue: Decimal }
 interface SolicitudCosteoDto {
@@ -1769,6 +1770,9 @@ línea (no confía en lo que diga el navegador) y valida:
 - **Nunca bajo el piso SICE-TAC**, con cualquier `fuente` (tarifario, histórica o
   manual): `valorFlete < piso` → `400 FLETE_BAJO_PISO_SICETAC`. Se bloquea con aviso, no
   pide confirmación. Sin piso para la línea, se guarda normal.
+- **El retorno del contenedor tiene su propio piso** (el del viaje vacío SICE-TAC, `retornoContenedor` de la propuesta), aparte del piso del flete: `valorRetornoContenedor` menor que ese piso →
+  `400 RETORNO_BAJO_PISO_SICETAC` («El retorno ($X) está por debajo del piso SICE-TAC del viaje vacío ($Y). No se puede guardar un valor por debajo del piso»). Si la línea retorna contenedor
+  (`retornaContenedor`) y la propuesta trae piso de retorno, el retorno es **obligatorio**: vacío o en 0 se rechaza con el mismo error. Si la línea retorna y la propuesta no trae piso de retorno, se guarda sin pedir confirmación.
 - **Fuente `historica`**: se acepta si hay una "histórica sugerida" vigente (≤ 1 semana)
   **o** si `valorFlete` coincide con el histórico de la propuesta de esa línea
   (ventana de 3 meses). Si no viene de ninguna de las dos → `409 HISTORICA_VENCIDA`.
@@ -1776,7 +1780,7 @@ línea (no confía en lo que diga el navegador) y valida:
 - Una línea de solicitud tiene **un solo flete por cotización**: agregarle otro responde `409 LINEA_YA_COSTEADA` (para cambiarlo, `PUT .../lineas/{lineaSolicitudId}`). También aplica a dos pedidos simultáneos: gana uno y el otro recibe el 409. Los fletes sin `lineaSolicitudId` no tienen ese límite.
 
 - **→** `200 CotizacionDto`
-- **Errores**: `400 FUENTE_INVALIDA` · `400 LINEA_INVALIDA` · `400 FLETE_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 LINEA_RECHAZADA` · `409 LINEA_YA_COSTEADA` · `409 HISTORICA_VENCIDA`
+- **Errores**: `400 FUENTE_INVALIDA` · `400 LINEA_INVALIDA` · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 LINEA_RECHAZADA` · `409 LINEA_YA_COSTEADA` · `409 HISTORICA_VENCIDA`
 
 #### `PUT /api/cotizaciones/{id}/lineas/{lineaSolicitudId}` — editar un flete
 Edita el flete **de cualquier fuente**. Modifica **la misma fila** de la cotización: `POST .../lineas` siempre
@@ -1805,10 +1809,12 @@ No recibe `fuente`. Reglas:
 - **Si el piso no se puede verificar, no se guarda en silencio** (`409 PISO_SICETAC_NO_VERIFICABLE`): la ruta no tiene fila en DWSice, el
   período más reciente cargado no es el del mes actual, o la consulta falló. El mensaje dice la causa cuando es el período. Quien
   edita decide: reintenta con `confirmarSinPiso = true` y queda registrado en la auditoría.
+- **El retorno del contenedor tampoco baja de su piso** (`400 RETORNO_BAJO_PISO_SICETAC`): `valorRetornoContenedor` menor que el piso del viaje vacío se rechaza (también un 0); vacío significa «no se toca» y conserva el valor guardado, que ya pasó la validación. Se valida aparte del flete.
+  Si la línea retorna contenedor y el piso del retorno no se puede verificar, al enviar un `valorRetornoContenedor` se pide confirmación con **`409 PISO_RETORNO_NO_VERIFICABLE`** (código propio, distinto del del flete); se reintenta con `confirmarSinPiso = true`.
 - Solo cotización `Borrador`.
 
 - **→** `200 CotizacionDto` (misma cantidad de líneas, total recalculado)
-- **Errores**: `400 VALIDATION_ERROR` · `400 FLETE_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE`
+- **Errores**: `400 VALIDATION_ERROR` · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE` · `409 PISO_RETORNO_NO_VERIFICABLE`
 
 > `POST .../lineas` (agregar) no tiene esta confirmación: sin piso verificable guarda el valor sin aviso. Es un comportamiento
 > conocido, cubierto por una prueba y pendiente de decisión de negocio.
@@ -2991,7 +2997,7 @@ interface ConversacionDetalleDto {
 cambiar el vehículo) el modelo solo *propone*: queda una acción `pendiente` con parámetros fijos (los valida el servidor; el valor de un flete
 debe salir de una consulta de la conversación o de lo que escribió la persona, si no se rechaza con `VALOR_SIN_ORIGEN`) y el cliente recibe el
 evento `accion`. La persona la confirma o la cancela aquí. Al confirmar se aplica con los mismos casos de uso de siempre, con su identidad y su
-rol, así que **las reglas del dominio mandan**: `409 FLETE_SOLO_SICETAC`, `400 FLETE_BAJO_PISO_SICETAC`, `409 COTIZACION_NO_EDITABLE`… El asistente
+rol, así que **las reglas del dominio mandan**: `409 FLETE_SOLO_SICETAC`, `400 FLETE_BAJO_PISO_SICETAC`, `400 RETORNO_BAJO_PISO_SICETAC`, `409 COTIZACION_NO_EDITABLE`… El asistente
 nunca confirma sin piso (`confirmarSinPiso` no se usa). Si el dominio rechaza el cambio, la acción queda `fallida` con el código y el motivo, no
 se modifica nada, la respuesta es ese mismo error y la conversación agrega un mensaje del asistente que lo explica.
 
