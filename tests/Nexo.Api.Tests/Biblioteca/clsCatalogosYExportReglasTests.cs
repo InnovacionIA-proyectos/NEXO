@@ -2,8 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ClosedXML.Excel;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Nexo.Api.Tests.Infra;
+using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
 
 namespace Nexo.Api.Tests.Biblioteca;
 
@@ -84,6 +88,12 @@ public class clsCatalogosYExportReglasTests
 
     // ------------------------------------------------------------------ export de reglas
 
+    private sealed class SapDeMentira(string codigo) : ITiposVehiculoPort
+    {
+        public Task<IReadOnlyList<clsTipoVehiculoDto>> ListarAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<clsTipoVehiculoDto>>([new(codigo, codigo, true)]);
+    }
+
     private static HttpContent Multipart(XLWorkbook wb)
     {
         using var ms = new MemoryStream();
@@ -105,20 +115,36 @@ public class clsCatalogosYExportReglasTests
         Assert.StartsWith("reglas-solo-sicetac-", resp.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
         using var wb = new XLWorkbook(new MemoryStream(await resp.Content.ReadAsByteArrayAsync()));
         var ws = wb.Worksheets.First();
-        Assert.Equal(["ORIGEN", "DESTINO", "TIPO VEHICULO"], ws.Row(1).CellsUsed().Select(c => c.GetString()).ToList());
+        Assert.Equal(
+            new[] { "Origen", "Departamento origen", "Código DANE origen", "Destino", "Departamento destino", "Código DANE destino", "Tipo de vehículo" },
+            ws.Row(1).CellsUsed().Select(c => c.GetString()).ToList());
         Assert.True(ws.RowsUsed().Count() > 1, "hay reglas reales cargadas");
 
-        // El código DANE conserva su cero inicial (se escribe como texto, no número): "05001000" = Medellín.
-        Assert.Contains(ws.RowsUsed().Skip(1), r => r.Cell(1).GetString() == "05001000");
-        Assert.All(ws.RowsUsed().Skip(1).Take(20), r => Assert.Equal(XLDataType.Text, r.Cell(1).DataType));
+        // El código DANE conserva su cero inicial (se escribe como texto, no número) y trae el nombre y el departamento: "05001000" = Medellín, Antioquia.
+        var medellin = ws.RowsUsed().Skip(1).First(r => r.Cell(3).GetString() == "05001000");
+        Assert.Equal(("MEDELLIN", "ANTIOQUIA"), (medellin.Cell(1).GetString(), medellin.Cell(2).GetString()));
+        Assert.All(ws.RowsUsed().Skip(1).Take(20), r => Assert.Equal(XLDataType.Text, r.Cell(3).DataType));
+        Assert.All(ws.RowsUsed().Skip(1).Take(20), r => Assert.Equal(XLDataType.Text, r.Cell(6).DataType));
     }
 
     [Fact]
     public async Task El_export_se_edita_se_reimporta_y_solo_entra_lo_nuevo_sin_filas_invalidas()
     {
-        var admin = _fx.Client("AdminTarifas");
         var tipoNuevo = _fx.WithDb(db => db.ReglasSoloSicetac.Select(r => r.TipoVehiculo).First());
-        var origenNuevo = $"ORIGEN-T288-{Guid.NewGuid():N}"[..24];
+        // El catálogo de SAP (dbSolucionesTI) es de mentira: solo importa que el tipo de la regla nueva esté en él.
+        var admin = _fx.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.RemoveAll<ITiposVehiculoPort>();
+            s.AddSingleton<ITiposVehiculoPort>(new SapDeMentira(tipoNuevo));
+        })).CreateClient();
+        admin.DefaultRequestHeaders.Add(clsTestAuthHandler.RoleHeader, "AdminTarifas");
+        // Una ruta entre dos municipios reales que todavía no tenga regla con ese vehículo.
+        var (origenNuevo, destinoNuevo) = _fx.WithDb(db =>
+        {
+            var dane = db.Municipios.Where(m => m.Pais == "CO" && m.CodigoDane.EndsWith("000")).OrderBy(m => m.Id).Select(m => m.CodigoDane).Take(40).ToList();
+            var existentes = db.ReglasSoloSicetac.Where(r => r.TipoVehiculo == tipoNuevo).Select(r => r.Origen + "|" + r.Destino).ToHashSet();
+            return dane.SelectMany(o => dane.Select(d => (o, d))).First(p => p.o != p.d && !existentes.Contains(p.o + "|" + p.d));
+        });
         try
         {
             var export = await admin.GetAsync("/api/reglas-solo-sicetac/exportar-excel");
@@ -128,9 +154,9 @@ public class clsCatalogosYExportReglasTests
 
             // "Se edita": se agrega una regla nueva al final del mismo archivo.
             var siguiente = ws.LastRowUsed()!.RowNumber() + 1;
-            ws.Cell(siguiente, 1).Value = origenNuevo;
-            ws.Cell(siguiente, 2).Value = "DESTINO-T288";
-            ws.Cell(siguiente, 3).Value = tipoNuevo;
+            ws.Cell(siguiente, 3).Value = origenNuevo;
+            ws.Cell(siguiente, 6).Value = destinoNuevo;
+            ws.Cell(siguiente, 7).Value = tipoNuevo;
 
             var resp = await admin.PostAsync("/api/reglas-solo-sicetac/importar-excel", Multipart(wb));
 
@@ -142,7 +168,7 @@ public class clsCatalogosYExportReglasTests
         }
         finally
         {
-            _fx.WithDb(db => db.ReglasSoloSicetac.Where(x => x.Destino == "DESTINO-T288").ExecuteDelete());
+            _fx.WithDb(db => db.ReglasSoloSicetac.Where(x => x.Origen == origenNuevo && x.Destino == destinoNuevo && x.TipoVehiculo == tipoNuevo).ExecuteDelete());
         }
     }
 

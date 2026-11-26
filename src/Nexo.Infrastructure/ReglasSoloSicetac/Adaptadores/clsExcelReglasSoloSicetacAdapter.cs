@@ -33,13 +33,18 @@ public sealed class clsExcelReglasSoloSicetacAdapter : IExcelReglasSoloSicetacPo
                 .Any(h => h.Contains("ORIGEN") || h.Contains("DESTINO") || h.Contains("VEHIC") || h.Contains("VEHÍC") || h.Contains("TIPO"));
             if (pareceEncabezado)
             {
+                // Con las columnas de la exportación (Origen, Departamento origen, Código DANE origen...) manda la del código DANE; sin ella, la que se llama solo «Origen».
+                int? daneOrigen = null, daneDestino = null;
                 for (var c = 1; c <= cols; c++)
                 {
                     var h = Norm(Txt(encabezado, c));
-                    if (h.Contains("ORIGEN")) cOrigen = c;
-                    else if (h.Contains("DESTINO")) cDestino = c;
+                    if (h.Contains("DEPARTAMENTO")) continue;
+                    if (h.Contains("ORIGEN")) { if (h.Contains("DANE")) daneOrigen = c; else cOrigen = c; }
+                    else if (h.Contains("DESTINO")) { if (h.Contains("DANE")) daneDestino = c; else cDestino = c; }
                     else if (h.Contains("VEHIC") || h.Contains("VEHÍC") || h.Contains("TIPO")) cVeh = c;
                 }
+                cOrigen = daneOrigen ?? cOrigen;
+                cDestino = daneDestino ?? cDestino;
                 primeraDataIdx = 1;
             }
 

@@ -1,8 +1,10 @@
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
 using Nexo.Application.CasosDeUso.ReglasSoloSicetac.DTOs;
 using Nexo.Application.CasosDeUso.ReglasSoloSicetac.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Domain.Costeo.Entidades;
+using static Nexo.Application.CasosDeUso.ReglasSoloSicetac.clsEvaluadorDeReglas;
 
 namespace Nexo.Application.CasosDeUso.ReglasSoloSicetac;
 
@@ -11,7 +13,7 @@ public sealed record clsImportarReglasSoloSicetacExcelCommand(Stream Archivo) : 
 
 public sealed class clsImportarReglasSoloSicetacExcelCommandHandler(
     IExcelReglasSoloSicetacPort excel, IReglasSoloSicetacRepository reglas,
-    ITiposVehiculoPort tiposVehiculo, IUnitOfWork uow)
+    ITiposVehiculoPort tiposVehiculo, IMunicipiosRepository municipios, IUnitOfWork uow)
     : ICommandHandler<clsImportarReglasSoloSicetacExcelCommand, clsImportarReglasResultDto>
 {
     private const int TopeErrores = 20;
@@ -21,47 +23,51 @@ public sealed class clsImportarReglasSoloSicetacExcelCommandHandler(
         var filas = excel.Leer(command.Archivo);
 
         // Claves ya existentes en BD; el HashSet detecta también duplicados DENTRO del archivo.
-        var claves = await reglas.ClavesOrigenDestinoTipoVehiculoAsync(ct);
-        var yaVistas = new HashSet<string>(claves);
-        var codigosVehiculo = new HashSet<string>(
-            (await tiposVehiculo.ListarAsync(ct)).Select(v => clsReglaSoloSicetacTexto.Normalizar(v.Codigo)));
+        var evaluador = new clsEvaluadorDeReglas(
+            await clsCatalogoDeReglas.CodigosDaneAsync(municipios, ct),
+            new HashSet<string>(await reglas.ClavesOrigenDestinoTipoVehiculoAsync(ct)),
+            await clsCatalogoDeReglas.CodigosVehiculoAsync(tiposVehiculo, ct));
 
         int leidas = 0, creadas = 0, duplicadas = 0, invalidas = 0, fila = 1;
         var nuevas = new List<clsReglaSoloSicetac>();
         var errores = new List<string>();
+        void Error(string mensaje) { if (errores.Count < TopeErrores) errores.Add(mensaje); }
 
         foreach (var f in filas)
         {
             fila++;
-            var o = clsReglaSoloSicetacTexto.Normalizar(f.Origen);
-            var d = clsReglaSoloSicetacTexto.Normalizar(f.Destino);
-            var v = clsReglaSoloSicetacTexto.Normalizar(f.TipoVehiculo);
-            if (o.Length == 0 && d.Length == 0 && v.Length == 0) continue; // fila vacía: se ignora, no cuenta como leída
+            if (string.IsNullOrWhiteSpace(f.Origen) && string.IsNullOrWhiteSpace(f.Destino) && string.IsNullOrWhiteSpace(f.TipoVehiculo))
+                continue; // fila vacía: se ignora, no cuenta como leída
 
             leidas++;
-            if (o.Length == 0 || d.Length == 0 || v.Length == 0)
+            var (resultado, o, d, v) = evaluador.Evaluar(f.Origen, f.Destino, f.TipoVehiculo);
+            switch (resultado)
             {
-                invalidas++;
-                if (errores.Count < TopeErrores) errores.Add($"Fila {fila}: origen, destino y tipo de vehículo son obligatorios.");
-                continue;
+                case Resultado.Valida:
+                    nuevas.Add(new clsReglaSoloSicetac { Origen = o, Destino = d, TipoVehiculo = v });
+                    creadas++;
+                    break;
+                case Resultado.Duplicada:
+                    duplicadas++;
+                    Error($"Fila {fila}: ya existe una regla para {o} → {d} ({v}).");
+                    break;
+                case Resultado.Incompleta:
+                    invalidas++;
+                    Error($"Fila {fila}: origen, destino y tipo de vehículo son obligatorios.");
+                    break;
+                case Resultado.OrigenInvalido:
+                    invalidas++;
+                    Error($"Fila {fila}: el origen '{f.Origen}' no es un código DANE del catálogo de municipios.");
+                    break;
+                case Resultado.DestinoInvalido:
+                    invalidas++;
+                    Error($"Fila {fila}: el destino '{f.Destino}' no es un código DANE del catálogo de municipios.");
+                    break;
+                default:
+                    invalidas++;
+                    Error($"Fila {fila}: '{f.TipoVehiculo}' no es un tipo de vehículo del catálogo.");
+                    break;
             }
-            // El duplicado se mira ANTES que el catálogo: una regla ya guardada no puede ser "inválida" (hay códigos que SAP no trae, como 3S2 y 2L3).
-            var clave = $"{o}|{d}|{v}";
-            if (yaVistas.Contains(clave))
-            {
-                duplicadas++;
-                if (errores.Count < TopeErrores) errores.Add($"Fila {fila}: ya existe una regla para {o} → {d} ({v}).");
-                continue;
-            }
-            if (!codigosVehiculo.Contains(v))
-            {
-                invalidas++;
-                if (errores.Count < TopeErrores) errores.Add($"Fila {fila}: '{f.TipoVehiculo}' no es un tipo de vehículo del catálogo.");
-                continue;
-            }
-            yaVistas.Add(clave);
-            nuevas.Add(new clsReglaSoloSicetac { Origen = o, Destino = d, TipoVehiculo = v });
-            creadas++;
         }
 
         if (nuevas.Count > 0)
