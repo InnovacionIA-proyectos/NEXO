@@ -8,27 +8,27 @@ Id,CodigoServicio,TipoServicio,Categoria,Origen,Destino,Puerto,Ruta,TipoMaquina,
 07985404-264e-45b0-91e7-4aa4efb9750f,Almacenamiento,Almacenamiento,logistico,EJE CAFETERO,NO APLICA,NO APLICA,NO APLICA,NO APLICA,Por estiba,32674.07,,2026-12-31,1
 2b523b67-ba53-4f0d-8783-5dc86516e278,Almacenamiento,Almacenamiento,logistico,GIRARDOTA,NO APLICA,NO APLICA,NO APLICA,NO APLICA,Por estiba,33500.00,,2026-12-31,1
 5d3826fd-be5b-4583-834b-543a5e1afb2d,Almacenamiento,Almacenamiento,logistico,BUCARAMANGA,NO APLICA,NO APLICA,NO APLICA,NO APLICA,Por estiba,34705.00,,2026-12-31,1
-281603bf-f608-404e-ae6d-93e8d249058e,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 3.5 - 1 Movimiento,Por estiba,874055.11,,2026-12-31,1
-c3e64ee5-a749-4c8c-8f11-e1eb3cd3efd2,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 7.5 - 1 Movimiento,Por estiba,1040520.39,,2026-12-31,1
-5970cafb-99eb-4aaf-8a81-f4d28cc632f2,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Manual - 1 Movimiento,Por estiba,985822.68,,2026-12-31,1
-aa0cdc3e-d2d5-4660-965f-4e0e910df4b7,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 3.5 - 1 Movimiento,Por estiba,1081264.25,,2026-12-31,1
-2f74e239-92f7-430d-b571-65eefb3e849a,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 7.5 - 1 Movimiento,Por estiba,1198430.75,,2026-12-31,1
-663e8642-af70-42c1-9904-64a075d0fc9e,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Manual - 1 Movimiento,Por estiba,1172522.04,,2026-12-31,1
-ef0f2568-f114-496b-9b80-4f5747f0e7a0,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 3.5 - 1 Movimiento,Por estiba,1303951.61,,2026-12-31,1
-e5180745-c4d4-4ad8-8f38-020346a1e9a8,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 7.5 - 1 Movimiento,Por estiba,1421118.11,,2026-12-31,1
-0e003bd7-4e97-4206-83a8-eba1b9079ca8,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Manual - 1 Movimiento,Por estiba,1395209.40,,2026-12-31,1
-eaf8c6f5-df10-44bd-a0ff-99cd89ab4634,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 3.5 - 2 Movimientos,Por estiba,969528.32,,2026-12-31,1
-fff6a42b-1042-4ffa-a81c-5b44bc9754bc,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 7.5 - 2 Movimientos,Por estiba,1302458.89,,2026-12-31,1
-67068d53-3eca-4b80-a765-faae7c562073,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Manual - 2 Movimientos,Por estiba,1233788.31,,2026-12-31,1
-18d6cb74-4f0a-4043-a0f8-6f8811f0bfb0,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 3.5 - 2 Movimientos,Por estiba,1184820.50,,2026-12-31,1
-000d6d39-adde-4528-a619-d918e41c980b,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 7.5 - 2 Movimientos,Por estiba,1431580.25,,2026-12-31,1
-93e95403-a869-4755-b9ba-1afa154b9a24,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Manual - 2 Movimientos,Por estiba,1364863.17,,2026-12-31,1
-85165bef-6100-4eb7-8d70-07b4abd978fa,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 3.5 - 2 Movimientos,Por estiba,1407507.86,,2026-12-31,1
-c48a5120-170c-4246-b746-1ddedfbb2e2d,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 7.5 - 2 Movimientos,Por estiba,1654267.61,,2026-12-31,1
-30e0c7e3-c219-47de-9039-0bcd1044a9ea,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Manual - 2 Movimientos,Por estiba,1587550.53,,2026-12-31,1
-7ed97dca-bfc8-4a7f-a8bb-f0d7ba53f7b2,ITR,ITR,logistico,BARRANQUILLA,NO APLICA,Todos,NO APLICA,Maquina 3.5 - 2 Movimientos,Por estiba,1485915.00,,2026-12-31,1
-13e5d466-62be-4135-9504-775fd93924e6,ITR,ITR,logistico,BARRANQUILLA,NO APLICA,Todos,NO APLICA,Maquina 7.5 - 2 Movimientos,Por estiba,1737765.00,,2026-12-31,1
-e5ab3c2d-629f-4fd7-b7d5-5a48ca9cd298,ITR,ITR,logistico,BARRANQUILLA,NO APLICA,Todos,NO APLICA,Manual - 2 Movimientos,Por estiba,1760869.50,,2026-12-31,1
+281603bf-f608-404e-ae6d-93e8d249058e,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 3.5 - 1 Movimiento,Por contenedor,874055.11,,2026-12-31,1
+c3e64ee5-a749-4c8c-8f11-e1eb3cd3efd2,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 7.5 - 1 Movimiento,Por contenedor,1040520.39,,2026-12-31,1
+5970cafb-99eb-4aaf-8a81-f4d28cc632f2,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Manual - 1 Movimiento,Por contenedor,985822.68,,2026-12-31,1
+aa0cdc3e-d2d5-4660-965f-4e0e910df4b7,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 3.5 - 1 Movimiento,Por contenedor,1081264.25,,2026-12-31,1
+2f74e239-92f7-430d-b571-65eefb3e849a,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 7.5 - 1 Movimiento,Por contenedor,1198430.75,,2026-12-31,1
+663e8642-af70-42c1-9904-64a075d0fc9e,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Manual - 1 Movimiento,Por contenedor,1172522.04,,2026-12-31,1
+ef0f2568-f114-496b-9b80-4f5747f0e7a0,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 3.5 - 1 Movimiento,Por contenedor,1303951.61,,2026-12-31,1
+e5180745-c4d4-4ad8-8f38-020346a1e9a8,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 7.5 - 1 Movimiento,Por contenedor,1421118.11,,2026-12-31,1
+0e003bd7-4e97-4206-83a8-eba1b9079ca8,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Manual - 1 Movimiento,Por contenedor,1395209.40,,2026-12-31,1
+eaf8c6f5-df10-44bd-a0ff-99cd89ab4634,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 3.5 - 2 Movimientos,Por contenedor,969528.32,,2026-12-31,1
+fff6a42b-1042-4ffa-a81c-5b44bc9754bc,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Maquina 7.5 - 2 Movimientos,Por contenedor,1302458.89,,2026-12-31,1
+67068d53-3eca-4b80-a765-faae7c562073,ITR,ITR,logistico,CARTAGENA DE INDIAS,NO APLICA,Todos,NO APLICA,Manual - 2 Movimientos,Por contenedor,1233788.31,,2026-12-31,1
+18d6cb74-4f0a-4043-a0f8-6f8811f0bfb0,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 3.5 - 2 Movimientos,Por contenedor,1184820.50,,2026-12-31,1
+000d6d39-adde-4528-a619-d918e41c980b,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Maquina 7.5 - 2 Movimientos,Por contenedor,1431580.25,,2026-12-31,1
+93e95403-a869-4755-b9ba-1afa154b9a24,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Tcbuen - Sprbun,NO APLICA,Manual - 2 Movimientos,Por contenedor,1364863.17,,2026-12-31,1
+85165bef-6100-4eb7-8d70-07b4abd978fa,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 3.5 - 2 Movimientos,Por contenedor,1407507.86,,2026-12-31,1
+c48a5120-170c-4246-b746-1ddedfbb2e2d,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Maquina 7.5 - 2 Movimientos,Por contenedor,1654267.61,,2026-12-31,1
+30e0c7e3-c219-47de-9039-0bcd1044a9ea,ITR,ITR,logistico,BUENAVENTURA,NO APLICA,Aguadulce,NO APLICA,Manual - 2 Movimientos,Por contenedor,1587550.53,,2026-12-31,1
+7ed97dca-bfc8-4a7f-a8bb-f0d7ba53f7b2,ITR,ITR,logistico,BARRANQUILLA,NO APLICA,Todos,NO APLICA,Maquina 3.5 - 2 Movimientos,Por contenedor,1485915.00,,2026-12-31,1
+13e5d466-62be-4135-9504-775fd93924e6,ITR,ITR,logistico,BARRANQUILLA,NO APLICA,Todos,NO APLICA,Maquina 7.5 - 2 Movimientos,Por contenedor,1737765.00,,2026-12-31,1
+e5ab3c2d-629f-4fd7-b7d5-5a48ca9cd298,ITR,ITR,logistico,BARRANQUILLA,NO APLICA,Todos,NO APLICA,Manual - 2 Movimientos,Por contenedor,1760869.50,,2026-12-31,1
 e58f43b0-bbe7-40ba-8149-57a004a8fb79,PRE_BSAT,Precinto (Sello) Barra Satelital,adicional,NO APLICA,NO APLICA,NO APLICA,Urbano,NO APLICA,Por unidad,133951.16,,2026-12-31,1
 cf9b392b-6810-4517-b994-e83c49158941,PRE_BSAT,Precinto (Sello) Barra Satelital,adicional,NO APLICA,NO APLICA,NO APLICA,Nacional,NO APLICA,Por unidad,148750.00,,2026-12-31,1
 7d8530bd-597a-4194-b36a-9d72fedbdcfe,PRE_BSAT,Precinto (Sello) Barra Satelital,adicional,NO APLICA,NO APLICA,NO APLICA,Colombia a Tulcan,NO APLICA,Por unidad,200926.74,,2026-12-31,1
