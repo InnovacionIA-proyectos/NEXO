@@ -30,6 +30,7 @@ public class clsSolicitudesController(
     /// <summary>
     /// Bandeja Priorizada (anti-FIFO), paginada (<c>{ items, total }</c>). Filtros: estado, atención (pendientes | automatico | administrador | atendidas | todas), fecha de captura,
     /// vigencia (vigente | vencida, contra el Deadline; sin Deadline cuenta como vigente) y resultado (esperando | ganada | perdida; otro valor → 400 RESULTADO_INVALIDO).
+    /// <c>q</c> busca en TODAS las solicitudes (no solo en la página) por nombre del cliente, NIT (solo dígitos) o nombre del comercial, sin mayúsculas ni tildes, y se combina con los demás filtros.
     /// Sin filtros muestra la cola de pendientes. Para Comercial la consulta se limita a lo que él creó.
     /// </summary>
     [HttpGet]
@@ -38,11 +39,12 @@ public class clsSolicitudesController(
     public async Task<ActionResult<clsPaginaDto<clsBandejaItemDto>>> GetBandeja(
         [FromQuery] string? estado, [FromQuery] string? atencion, [FromQuery] DateTimeOffset? desde,
         [FromQuery] DateTimeOffset? hasta, [FromQuery] string? vigencia, [FromQuery] string? resultado = null,
+        [FromQuery, MaxLength(150)] string? q = null,
         [FromQuery] string orderBy = "score", // vestigial: siempre ordena por score
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, 200)] int pageSize = 50,
         CancellationToken ct = default)
-        => Ok(await bandeja.Handle(new clsObtenerBandejaQuery(new clsBandejaFiltro(estado, atencion, desde, hasta, vigencia, resultado), page, pageSize), ct));
+        => Ok(await bandeja.Handle(new clsObtenerBandejaQuery(new clsBandejaFiltro(estado, atencion, desde, hasta, vigencia, resultado, q), page, pageSize), ct));
 
     /// <summary>Abrir solicitud: devuelve el costo base pre-armado (SICE-TAC + históricos) por línea.</summary>
     [HttpGet("{id:guid}")]

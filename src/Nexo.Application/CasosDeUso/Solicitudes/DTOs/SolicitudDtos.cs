@@ -13,7 +13,9 @@ public record clsSolicitudDto(
     Guid Id, Guid ClienteId, string? ClienteNombre, TipoSolicitud Tipo, ModalidadSolicitud? Modalidad,
     DateTimeOffset? Deadline, decimal? ProbabilidadCierre, decimal? ValorEstimado, decimal ScorePrioridad,
     EstadoSolicitud Estado, DateTimeOffset CreatedAt, IReadOnlyList<clsLineaSolicitudDto> Lineas,
-    string? Notas = null);
+    string? Notas = null,
+    /// <summary>Nombre del comercial que pidió la solicitud, tal como estaba al crearla; null en las que no lo tienen.</summary>
+    string? NombreComercial = null);
 
 /// <summary>Fila de la Bandeja Priorizada (anti-FIFO).</summary>
 public record clsBandejaItemDto(
@@ -21,12 +23,16 @@ public record clsBandejaItemDto(
     decimal ScorePrioridad, int Lineas, decimal? FleteTotal, int LineasSinFlete, DateTimeOffset FechaCaptura,
     string Atencion, string Vigencia,
     /// <summary>"SinDefinir" | "Ganada" | "Perdida"; null si no hay cotización. Con varias: la de resultado distinto de SinDefinir, si no la más reciente.</summary>
-    string? Resultado = null);
+    string? Resultado = null,
+    /// <summary>Nombre del comercial que pidió la solicitud; null en las que no lo tienen.</summary>
+    string? NombreComercial = null);
 
 /// <summary>Filtros de la Bandeja; <c>resultado</c>: esperando | ganada | perdida (ver <c>clsBandejaResultado</c>).</summary>
 public record clsBandejaFiltro(
     string? Estado, string? Atencion, DateTimeOffset? Desde, DateTimeOffset? Hasta, string? Vigencia = null,
-    string? Resultado = null);
+    string? Resultado = null,
+    /// <summary>Busca el texto (contiene, sin mayúsculas ni tildes) en el nombre del cliente, su NIT (solo dígitos) y el nombre del comercial.</summary>
+    string? Q = null);
 
 public record clsDesgloseScoreDto(double Total, double Urgencia, double Valor, double Probabilidad, double Tipo);
 

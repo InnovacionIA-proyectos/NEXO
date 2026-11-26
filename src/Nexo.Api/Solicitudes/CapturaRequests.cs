@@ -34,6 +34,10 @@ public class clsCapturaSolicitudRequest
     [MaxLength(2000)]
     public string? Notas { get; set; }
 
+    /// <summary>Nombre del comercial que envía la solicitud (máx. 200). Cotifly manda el nombre completo; sin él se guarda el del usuario autenticado.</summary>
+    [MaxLength(200)]
+    public string? NombreComercial { get; set; }
+
     [Required, MinLength(1, ErrorMessage = "La solicitud debe traer al menos una línea.")]
     public List<clsCapturaLineaRequest> Lineas { get; set; } = [];
 }
