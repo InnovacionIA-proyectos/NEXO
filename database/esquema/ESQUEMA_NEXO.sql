@@ -379,6 +379,7 @@ CREATE TABLE [dbo].[tbl_solicitudes] (
     [Estado] nvarchar(20) NOT NULL DEFAULT (N'Pendiente'), -- Pendiente, EnCosteo, Autocosteada (NEXO costeó solo todas las líneas), Entregada o Descartada
     [AutocosteadaAt] datetimeoffset NULL, -- Última vez que la solicitud quedó Autocosteada; la usa el Tablero para el cumplimiento a tiempo (S9-HU-23.3)
     [CreadoPor] uniqueidentifier NOT NULL,
+    [NombreComercial] nvarchar(200) NULL, -- Nombre del comercial que pidió la solicitud, tal como estaba al crearla: lo envía Cotifly o, si no viene, el del usuario autenticado (S9-HU-20.9)
     [CreatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
     [UpdatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
     [RowVersion] timestamp NULL

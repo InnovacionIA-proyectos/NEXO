@@ -587,6 +587,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `Estado` | `nvarchar(20)` | No | `'Pendiente'` | `EstadoSolicitud`: `Pendiente`, `EnCosteo`, `Autocosteada` (NEXO costeó solo todas las líneas), `Entregada` o `Descartada` |
 | `AutocosteadaAt` | `datetimeoffset` | Sí |  | Última vez que la solicitud quedó `Autocosteada`. La llena el backend al pasarla a ese estado; el Tablero la usa para el cumplimiento a tiempo (cuenta a tiempo si es anterior o igual a `Deadline`) |
 | `CreadoPor` | `uniqueidentifier` | No |  | Usuario que la capturó |
+| `NombreComercial` | `nvarchar(200)` | Sí |  | Nombre del comercial que pidió la solicitud, tal como estaba al crearla. Se muestra en la Mesa y en la Bandeja |
 | `CreatedAt` | `datetimeoffset` | No | `sysdatetimeoffset` | Fecha de creación (auditoría) |
 | `UpdatedAt` | `datetimeoffset` | No | `sysdatetimeoffset` | Fecha de última modificación (auditoría) |
 | `RowVersion` | `rowversion` | Sí |  | Control de concurrencia optimista: si dos personas guardan a la vez, la segunda recibe 409 |
@@ -600,6 +601,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 - Captura manual o asistida con Excel (`/api/captura-solicitudes`, `/api/solicitudes`).
 - `ScorePrioridad` lo recalcula la saga de priorización (`tbl_cadena_priorizacion`).
 - `Estado` y `AutocosteadaAt` los actualiza el backend según las líneas: la solicitud es `Autocosteada` cuando todas sus líneas tienen flete automático (`AutoResuelta`) y vuelve a `EnCosteo` cuando alguna deja de tenerlo (S9-HU-23.3). Las solicitudes que ya existían se pasaron con `database/scripts/S9-HU-23.6_estado_autocosteada.sql`.
+- `NombreComercial` lo guarda el backend al crear la solicitud: el que envía Cotifly en la captura o, si no viene, el nombre del usuario autenticado (S9-HU-20.9). Las solicitudes que ya existían se llenaron con el nombre de su creador (`tbl_usuarios.Nombre` según `CreadoPor`) con `database/scripts/S9-HU-20.8_nombre_comercial.sql`.
 - `clsDataSeeder.cs` siembra solicitudes de demostración solo en ambientes locales.
 
 ---
