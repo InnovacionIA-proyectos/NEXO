@@ -159,6 +159,7 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 |---|---|---|
 | `GET` | `/api/reglas-solo-sicetac` | AdminTarifas, AdminBiblioteca, Admin |
 | `POST` | `/api/reglas-solo-sicetac` | AdminTarifas, AdminBiblioteca, Admin |
+| `POST` | `/api/reglas-solo-sicetac/lote` | AdminTarifas, AdminBiblioteca, Admin |
 | `GET` | `/api/reglas-solo-sicetac/exportar-excel` | AdminTarifas, AdminBiblioteca, Admin |
 | `POST` | `/api/reglas-solo-sicetac/importar-excel` | AdminTarifas, AdminBiblioteca, Admin |
 | `GET` | `/api/reglas-solo-sicetac/plantilla-excel` | AdminTarifas, AdminBiblioteca, Admin |
@@ -2063,26 +2064,48 @@ Quita el ajuste; la tarifa vuelve a regirse por la vigencia de SAP.
 - **→** `204`
 - **Errores**: `404 REGLA_NO_ENCONTRADA`
 
+#### `POST /api/reglas-solo-sicetac/lote`
+Crea las reglas que el front **ya verificó** (pantalla de verificación de la carga masiva). Es **parcial**: crea las válidas y reporta las omitidas; nunca falla por una fila mala.
+
+| Body (arreglo, máx. 1.000) | | Tipo | Descripción |
+|---|---|---|---|
+| `origenDane` | **requerido** | string | Código DANE de `tbl_municipios` (8 dígitos; si llega sin el cero inicial, como lo deja Excel en un número, se completa: `5001000` → `05001000`) |
+| `destinoDane` | **requerido** | string | Ídem |
+| `tipoVehiculo` | **requerido** | string | Un tipo del catálogo de vehículos de SAP |
+
+```ts
+POST /api/reglas-solo-sicetac/lote
+[{ origenDane: "05001000", destinoDane: "11001000", tipoVehiculo: "3S3" }, ...]
+interface LoteReglasResultDto { creadas: number, omitidas: { fila: number, motivo: string }[] }   // fila: posición en el arreglo, desde 1
+```
+- **Se omite** (con su `motivo`): una regla que **ya existe** (o repetida en el mismo envío), un origen o destino que **no es un código DANE de `tbl_municipios`** («El origen 'X' no es un código DANE del catálogo de municipios»), un tipo de vehículo que no está en el catálogo o un dato vacío.
+- **→** `200 LoteReglasResultDto`
+- **Errores**: `400 REGLAS_REQUERIDAS` (arreglo vacío) · `400 DEMASIADAS_REGLAS` (más de 1.000)
+
 #### `POST /api/reglas-solo-sicetac/importar-excel`
-Columnas: Origen, Destino, Tipo de vehículo.
+Columnas: las de la exportación (`GET .../exportar-excel`). **Se lee el «Código DANE origen» y el «Código DANE destino»** y el «Tipo de vehículo»; el municipio y el departamento no se leen (son para quien llena el archivo). Un archivo con solo `ORIGEN`, `DESTINO` y `TIPO VEHICULO` también se lee, con los códigos en `ORIGEN` y `DESTINO`.
 
 - **Body**: `multipart/form-data`, campo `archivo` **requerido** (§1.9).
 - **→** `200 ImportarReglasResultDto`
 - **Errores**: `400 ARCHIVO_REQUERIDO` · `400 FORMATO_NO_SOPORTADO` · `400 EXCEL_INVALIDO` · `400 EXCEL_SIN_DATOS`
+- **Origen y destino tienen que ser un código DANE de `tbl_municipios`.** Una fila con un texto como «Cartagena» **no se crea** y cuenta como `invalidas` con el mensaje
+  «Fila N: el origen 'Cartagena' no es un código DANE del catálogo de municipios.» (o «el destino»): antes se creaba una regla que nunca aplicaba a ninguna línea, porque las reglas se comparan por código DANE.
+  Un código sin el cero inicial (`5001000`) se completa a los 8 dígitos.
 - Una regla que **ya existe** se cuenta como `duplicadas` aunque su código de
   vehículo no esté en el catálogo de SAP (hay reglas con `3S2`/`2L3`, que SAP no trae).
   El catálogo solo se exige a las reglas que se van a crear.
+- Se conserva por compatibilidad; el front nuevo usa la verificación previa y `POST .../lote`.
 
 #### `GET /api/reglas-solo-sicetac/plantilla-excel`
-Plantilla de Excel vacía para la carga masiva, con las 3 columnas de `importar-excel` (`ORIGEN`, `DESTINO`, `TIPO VEHICULO`).
+Plantilla de Excel para la carga masiva, con las mismas 7 columnas de la exportación y una fila de ejemplo con códigos DANE (`05001000` → `11001000`).
 - **Roles**: `AdminTarifas`, `AdminBiblioteca`, `Admin`.
 - **→** `200`, archivo `.xlsx`
 
 #### `GET /api/reglas-solo-sicetac/exportar-excel`
-Descarga las reglas ya cargadas, con las **mismas 3 columnas que acepta
-`importar-excel`** (`ORIGEN`, `DESTINO`, `TIPO VEHICULO`) y los valores tal como están
-guardados (código DANE como **texto**, para no perder el cero inicial de `05001000`). El
-archivo se puede editar y reimportar: las reglas que ya existen se reportan como `duplicadas`
+Descarga las reglas ya cargadas con estos **siete encabezados exactos, en este orden**: `Origen`, `Departamento origen`, `Código DANE origen`, `Destino`, `Departamento destino`,
+`Código DANE destino` y `Tipo de vehículo`. `Origen`/`Destino` son el nombre del municipio y los códigos DANE van como **texto**, para no perder el cero inicial de `05001000`.
+Una regla antigua cuyo origen o destino no es un código del catálogo sale con ese texto en el nombre y en el código, sin departamento. El
+archivo se puede editar y reimportar: `importar-excel` lee los códigos; las reglas que ya existen se reportan como `duplicadas`
 (no se pisan) y solo entran las filas nuevas.
 - **Roles**: `AdminTarifas`, `AdminBiblioteca`, `Admin`.
 - **→** `200`, archivo `.xlsx` (`reglas-solo-sicetac-yyyyMMdd.xlsx`)

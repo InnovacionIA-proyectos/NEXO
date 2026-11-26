@@ -116,6 +116,7 @@ public class clsRolesPorEndpointTests(clsApiFixture fx)
             new("Tarifas Plaza GET", HttpMethod.Get, "/api/tarifas-plaza", Biblioteca),
             new("Rangos de peso GET /api/pesos", HttpMethod.Get, "/api/pesos", Biblioteca),
             new("Reglas Solo-SICETAC GET", HttpMethod.Get, "/api/reglas-solo-sicetac", Biblioteca),
+            new("Reglas Solo-SICETAC POST lote", HttpMethod.Post, "/api/reglas-solo-sicetac/lote", Biblioteca, new object[] { }),
             new("Vigencia plaza PATCH", HttpMethod.Patch, "/api/biblioteca-sap-plaza/999999999/vigencia", Biblioteca, new { }),
         ];
         foreach (var e in lista)
