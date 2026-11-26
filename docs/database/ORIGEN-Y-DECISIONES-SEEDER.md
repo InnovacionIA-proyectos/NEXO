@@ -115,7 +115,7 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
   departamento.
 - `TipoMaquina` combina tipo de máquina y tipo de movimiento («Maquina 3.5 - 2 Movimientos»),
   porque juntos determinan el precio del ITR.
-- `Unidad`: «Por estiba» para Almacenamiento e ITR y «Por unidad» para los demás.
+- `Unidad`: «Por estiba» para Almacenamiento, «Por contenedor» para ITR (el negocio lo cobra por contenedor; cambió el 2026-11-26) y «Por unidad» para los demás.
 - `PrecioVenta` va vacío en el repositorio: los precios de venta no se versionan. Para cargarlos,
   se genera en local `servicios_conexos_precios.local.csv` a partir de los Excel de precios (con un
   script local que no se versiona, porque esos Excel no van al repositorio); el script de carga lo
