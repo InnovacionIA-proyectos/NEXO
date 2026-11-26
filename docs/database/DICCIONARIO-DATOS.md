@@ -412,7 +412,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 **Llaves e índices:** PK `PK_tbl_municipios` (Id); Único `IX_tbl_municipios_CodigoDane_Pais` (CodigoDane, Pais); Índice `IX_tbl_municipios_NombreTarifasPlaza` (NombreTarifasPlaza).
 
 **FK salientes:** ninguna.  
-**FK entrantes:** `tbl_rutas.OrigenMunicipioId` (NO ACTION); `tbl_rutas.DestinoMunicipioId` (NO ACTION); `tbl_tarifas_plaza.OrigenMunicipioId` (NO ACTION); `tbl_tarifas_plaza.DestinoMunicipioId` (NO ACTION).
+**FK entrantes:** `tbl_rutas.OrigenMunicipioId` (NO ACTION); `tbl_rutas.DestinoMunicipioId` (NO ACTION); `tbl_tarifas_plaza.OrigenMunicipioId` (NO ACTION); `tbl_tarifas_plaza.DestinoMunicipioId` (NO ACTION); `tbl_servicios_conexos.OrigenMunicipioId` (NO ACTION); `tbl_servicios_conexos.DestinoMunicipioId` (NO ACTION).
 
 **De dónde salen los datos:**
 - Carga única: `database/seeder/municipios.csv` (3.804 filas), calculado una vez cruzando `tblSAPDANE`, `tblZonasTarificacionRelacion` y `tblSAPTarifas`/`tblSAPTarifasLog` de `dbSolucionesTI`.
@@ -544,6 +544,8 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `Categoria` | `nvarchar(20)` | No | `'logistico'` | `logistico` o `adicional` |
 | `Origen` | `nvarchar(150)` | No | `'NO APLICA'` | Ciudad (logísticos) u origen (adicionales). Texto plano, no FK: nombre canónico de `tbl_municipios` si cruza, texto del Excel si es un peaje o corredor |
 | `Destino` | `nvarchar(150)` | No | `'NO APLICA'` | Solo acompañamiento vehicular; misma regla que `Origen` |
+| `OrigenMunicipioId` | `int` | Sí |  | Municipio de `Origen` (`tbl_municipios.Id`), el mismo id que usan las líneas. `NULL` = sin municipio (precinto, o lo que todavía no se ha ligado) |
+| `DestinoMunicipioId` | `int` | Sí |  | Municipio de `Destino`; misma regla. Vacío en almacenamiento e ITR |
 | `Puerto` | `nvarchar(50)` | No | `'NO APLICA'` | Terminal del puerto (solo ITR) |
 | `Ruta` | `nvarchar(50)` | No | `'NO APLICA'` | Tipo de ruta (solo servicios por ruta) |
 | `TipoMaquina` | `nvarchar(60)` | No | `'NO APLICA'` | Máquina y movimientos (solo ITR) |
@@ -556,13 +558,14 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `ActualizadoPor` | `uniqueidentifier` | Sí |  | Usuario que lo modificó por última vez |
 | `UpdatedAt` | `datetimeoffset` | No | `sysdatetimeoffset` | Fecha de última modificación (auditoría) |
 
-**Llaves e índices:** PK `PK_servicios_conexos` (Id); Único `UQ_servicios_conexos_dimensiones` (CodigoServicio, Origen, Destino, Puerto, Ruta, TipoMaquina); Índice `IX_servicios_conexos_ActualizadoPor` (ActualizadoPor); Índice `IX_servicios_conexos_CodigoServicio` (CodigoServicio); Check `CK_servicios_conexos_PrecioVenta` (vacío o ≥ 0).
+**Llaves e índices:** PK `PK_servicios_conexos` (Id); Único `UQ_servicios_conexos_dimensiones` (CodigoServicio, Origen, Destino, Puerto, Ruta, TipoMaquina); Índice `IX_servicios_conexos_ActualizadoPor` (ActualizadoPor); Índice `IX_servicios_conexos_CodigoServicio` (CodigoServicio); Índice `IX_servicios_conexos_OrigenMunicipioId` (OrigenMunicipioId); Índice `IX_servicios_conexos_DestinoMunicipioId` (DestinoMunicipioId); Check `CK_servicios_conexos_PrecioVenta` (vacío o ≥ 0).
 
-**FK salientes:** `ActualizadoPor` → `tbl_usuarios.Id` (NO ACTION).  
+**FK salientes:** `ActualizadoPor` → `tbl_usuarios.Id` (NO ACTION); `OrigenMunicipioId` → `tbl_municipios.Id` (NO ACTION); `DestinoMunicipioId` → `tbl_municipios.Id` (NO ACTION).  
 **FK entrantes:** `tbl_cotizacion_conexos.ServicioConexoId` (NO ACTION).
 
 **De dónde salen los datos:**
-- Carga inicial: `database/seeder/servicios_conexos.csv` (1.336 filas).
+- Carga inicial: `database/seeder/servicios_conexos.csv` (1.351 filas).
+- `OrigenMunicipioId` (S9-HU-15.12): ligado en las 8 tarifas de almacenamiento por ciudad, en las 16 de «Eje Cafetero» (una por municipio de las zonas SAP de Pereira, Manizales y Armenia, con el mismo precio y el municipio en el nombre: «EJE CAFETERO - PEREIRA») y en las 21 de ITR, por la ciudad del puerto. El acompañamiento se liga en la parte 2 de la issue; el precinto no lleva municipio. Las bases existentes se actualizaron con `database/scripts/S9-HU-15.12_municipio_servicios_conexos.sql`.
 - CRUD e importación desde Excel en `/api/servicios-conexos`; cada cambio queda en `tbl_audit_log`.
 
 ---

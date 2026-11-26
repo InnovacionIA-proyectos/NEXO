@@ -101,8 +101,15 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
 ## Servicios conexos (`servicios_conexos.csv`)
 
 - Cruce del Excel de costos de conexos 2026 contra `tbl_municipios`. Cuatro tipos de servicio:
-  Almacenamiento por ciudad (9), ITR por puerto, máquina y movimiento (21), Precinto por ruta (5) y
-  Acompañamiento vehicular por origen-destino (1.301).
+  Almacenamiento (24: 8 ciudades y la región «Eje Cafetero» como 16 filas), ITR por puerto, máquina
+  y movimiento (21), Precinto por ruta (5) y Acompañamiento vehicular por origen-destino (1.301).
+- «Eje Cafetero» (desde el 2026-11-26, S9-HU-15.12): una fila por municipio de las zonas SAP de
+  Pereira, Manizales y Armenia, con el mismo costo y la misma unidad, y el municipio en el nombre
+  («EJE CAFETERO - PEREIRA»). Así cada municipio de la región tiene su tarifa y no hay dos conexos
+  con los mismos textos. La fila original quedó como la de Pereira; las otras 15 tienen Id fijo.
+- `OrigenMunicipioId` y `DestinoMunicipioId` guardan el id de `tbl_municipios`. Están llenos en
+  almacenamiento (Origen) e ITR (Origen, la ciudad del puerto); el acompañamiento se liga más
+  adelante y el precinto no lleva municipio.
 - Una sola tabla con columnas de dimensión (`Origen`, `Destino`, `Puerto`, `Ruta`, `TipoMaquina`);
   la que no aplica a un servicio vale `NO APLICA`.
 - `CodigoServicio` es el código del Excel cuando existe (`PRE_BSAT`, `AVT_AUTO`...); si no, el
