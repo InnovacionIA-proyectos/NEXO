@@ -342,6 +342,10 @@ CREATE TABLE [dbo].[tbl_servicios_conexos] (
     [Categoria] nvarchar(20) NOT NULL DEFAULT (N'logistico'),
     [Origen] nvarchar(150) NOT NULL DEFAULT (N'NO APLICA'),
     [Destino] nvarchar(150) NOT NULL DEFAULT (N'NO APLICA'),
+    -- Municipio de Origen y de Destino (tbl_municipios.Id), el mismo id que usan las líneas (S9-HU-15.12).
+    -- NULL = sin municipio: el precinto (su ruta es un tipo) o lo que todavía no se ha ligado.
+    [OrigenMunicipioId] int NULL,
+    [DestinoMunicipioId] int NULL,
     [Puerto] nvarchar(50) NOT NULL DEFAULT (N'NO APLICA'),
     [Ruta] nvarchar(50) NOT NULL DEFAULT (N'NO APLICA'),
     [TipoMaquina] nvarchar(60) NOT NULL DEFAULT (N'NO APLICA'),
@@ -1027,6 +1031,8 @@ CREATE UNIQUE INDEX [IX_reglas_solo_sicetac_Origen_Destino_TipoVehiculo] ON [dbo
 CREATE UNIQUE INDEX [IX_rutas_Origen_Destino] ON [dbo].[tbl_rutas] ([Origen], [Destino]);
 CREATE INDEX [IX_servicios_conexos_ActualizadoPor] ON [dbo].[tbl_servicios_conexos] ([ActualizadoPor]);
 CREATE INDEX [IX_servicios_conexos_CodigoServicio] ON [dbo].[tbl_servicios_conexos] ([CodigoServicio]);
+CREATE INDEX [IX_servicios_conexos_OrigenMunicipioId] ON [dbo].[tbl_servicios_conexos] ([OrigenMunicipioId]);
+CREATE INDEX [IX_servicios_conexos_DestinoMunicipioId] ON [dbo].[tbl_servicios_conexos] ([DestinoMunicipioId]);
 CREATE INDEX [IX_solicitudes_ClienteId] ON [dbo].[tbl_solicitudes] ([ClienteId]);
 CREATE INDEX [IX_solicitudes_CreadoPor] ON [dbo].[tbl_solicitudes] ([CreadoPor]);
 CREATE INDEX [IX_solicitudes_Deadline] ON [dbo].[tbl_solicitudes] ([Deadline]);
@@ -1083,6 +1089,8 @@ ALTER TABLE [dbo].[OutboxMessage] ADD CONSTRAINT [FK_OutboxMessage_InboxState_In
 ALTER TABLE [dbo].[OutboxMessage] ADD CONSTRAINT [FK_OutboxMessage_OutboxState_OutboxId] FOREIGN KEY ([OutboxId]) REFERENCES [dbo].[OutboxState] ([OutboxId]);
 ALTER TABLE [dbo].[tbl_planes_cargue] ADD CONSTRAINT [FK_planes_cargue_vehiculos_cubicacion_VehiculoId] FOREIGN KEY ([VehiculoId]) REFERENCES [dbo].[tbl_vehiculos_cubicacion] ([Id]);
 ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_usuarios_ActualizadoPor] FOREIGN KEY ([ActualizadoPor]) REFERENCES [dbo].[tbl_usuarios] ([Id]);
+ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_municipios_OrigenMunicipioId] FOREIGN KEY ([OrigenMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
+ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_municipios_DestinoMunicipioId] FOREIGN KEY ([DestinoMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
 ALTER TABLE [dbo].[tbl_solicitudes] ADD CONSTRAINT [FK_solicitudes_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_diccionario_cliente] ADD CONSTRAINT [FK_diccionario_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_plantillas_mapeo_cliente] ADD CONSTRAINT [FK_plantillas_mapeo_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
