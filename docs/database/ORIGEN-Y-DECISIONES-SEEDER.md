@@ -13,7 +13,7 @@ archivo a mano. Los Excel de negocio se guardan fuera del repositorio.
 | Archivo | Tabla | Filas | Fuente |
 |---|---|---|---|
 | `datos_base_nexo.sql` | `tbl_usuarios`, `tbl_mapeo_rol_portal`, `tbl_parametros_score` | 1 + 9 + 1 | Datos que el modelo del backend declara con `HasData` |
-| `municipios.csv` | `tbl_municipios` | 3.804 | DW corporativo: `tblSAPDANE`, `tblZonasTarificacionRelacion`, `tblSAPTarifas` |
+| `municipios.csv` | `tbl_municipios` | 3.807 | DW corporativo: `tblSAPDANE`, `tblZonasTarificacionRelacion`, `tblSAPTarifas` |
 | `pesos.csv` | `tbl_pesos` | 8 | Bandas de negocio (`RANGOS PESOS APP`, `FLETES PLAZA.xlsx`) |
 | `reglas_solo_sicetac.csv` | `tbl_reglas_solo_sicetac` | 260 | `FLETES PLAZA.xlsx`, celdas marcadas «sice» |
 | `tarifas_plaza.csv` | `tbl_tarifas_plaza` | 107 | `FLETES PLAZA.xlsx`, hoja «Fletes puertos» |
@@ -40,9 +40,16 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
 
 ## Municipios (`municipios.csv`)
 
-- 3.804 municipios: Colombia 1.128, Venezuela 1.424 y Ecuador 1.252.
+- 3.807 filas: Colombia 1.131, Venezuela 1.424 y Ecuador 1.252.
 - Cruce de `tblSAPDANE` (códigos DANE/DIVIPOLA), `tblZonasTarificacionRelacion` y
   `tblSAPTarifas`/`tblSAPTarifasLog` (`dbSolucionesTI`).
+- En Colombia cada fila es una cabecera municipal, salvo 8 corregimientos con movimiento comercial
+  que tienen fila propia: Doradal, Catambuco, Bolombolo, Paraguachón y Jerusalén (Sonsón) desde la
+  carga inicial, y Mingueo, Nueva Colonia y Zaragoza (Valle) desde el 2026-11-26 (S9-HU-19.11).
+  Usan su código DANE de centro poblado; Jerusalén usa `05756000-1` porque DANE no lo trae.
+- `NombreTarifasPlaza` y `ZonaTarificacion` se recalcularon el 2026-11-26 con cruce exacto (nunca
+  «contiene») y la revisión a mano de los 42 códigos que no cruzaron solos
+  (`municipios_revision_codigos_sap.csv`). El método está en el diccionario de datos.
 - La llave es un `Id` autoincremental y no `CodigoDane`: el código DANE se repite entre Venezuela y
   Ecuador. La llave natural es `(CodigoDane, Pais)`, pero con `Id` las demás tablas (por ejemplo,
   `tbl_tarifas_plaza`) no cargan una llave compuesta.

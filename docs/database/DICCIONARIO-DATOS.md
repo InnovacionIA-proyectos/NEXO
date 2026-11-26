@@ -402,12 +402,12 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | Columna | Tipo | Nullable | Default | Descripción |
 |---|---|---|---|---|
 | `Id` | `int` | No | IDENTITY(1,1) | PK autoincremental de NEXO. No es el código DANE: ese solo no es único (choca entre Venezuela y Ecuador) |
-| `CodigoDane` | `nvarchar(20)` | No |  | Código DANE/DIVIPOLA (`tblSAPDANE.CODIGOCENTROPOBLADO`) |
+| `CodigoDane` | `nvarchar(20)` | No |  | Código DANE/DIVIPOLA (`tblSAPDANE.CODIGOCENTROPOBLADO`). En Colombia es el de la cabecera municipal (termina en `000`), salvo 8 corregimientos con movimiento comercial que tienen fila propia con su código de centro poblado (Doradal, Catambuco, Bolombolo, Paraguachón, Mingueo, Nueva Colonia y Zaragoza) y Jerusalén (Sonsón), con el código inventado `05756000-1` porque DANE no lo trae |
 | `Municipio` | `nvarchar(150)` | No |  | Nombre normalizado (mayúsculas, sin tildes) |
 | `Departamento` | `nvarchar(150)` | No |  | Nombre normalizado |
 | `Pais` | `nvarchar(2)` | No |  | `CO`, `VE` o `EC` |
-| `NombreTarifasPlaza` | `nvarchar(60)` | Sí |  | Código `ZC_...` del Tarifario SAP que calzó con el municipio; `NULL` si ninguno |
-| `ZonaTarificacion` | `nvarchar(60)` | Sí |  | Código `ZTC_...` de `tblZonasTarificacionRelacion`; `NULL` si no está en la relación oficial |
+| `NombreTarifasPlaza` | `nvarchar(60)` | Sí |  | Código `ZC_...` con que SAP nombra el municipio en el Tarifario; `NULL` si SAP no tiene código para él. Un código pertenece a un solo municipio |
+| `ZonaTarificacion` | `nvarchar(60)` | Sí |  | Zona `ZTC_...` a la que `tblZonasTarificacionRelacion` asigna ese código; `NULL` si el código no está en la relación |
 
 **Llaves e índices:** PK `PK_tbl_municipios` (Id); Único `IX_tbl_municipios_CodigoDane_Pais` (CodigoDane, Pais); Índice `IX_tbl_municipios_NombreTarifasPlaza` (NombreTarifasPlaza).
 
@@ -415,8 +415,15 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 **FK entrantes:** `tbl_rutas.OrigenMunicipioId` (NO ACTION); `tbl_rutas.DestinoMunicipioId` (NO ACTION); `tbl_tarifas_plaza.OrigenMunicipioId` (NO ACTION); `tbl_tarifas_plaza.DestinoMunicipioId` (NO ACTION).
 
 **De dónde salen los datos:**
-- Carga única: `database/seeder/municipios.csv` (3.804 filas), calculado una vez cruzando `tblSAPDANE`, `tblZonasTarificacionRelacion` y `tblSAPTarifas`/`tblSAPTarifasLog` de `dbSolucionesTI`.
-- Se lee con `GET /api/captura-solicitudes/municipios`. No hay CRUD.
+- Carga única: `database/seeder/municipios.csv` (3.807 filas), cruzando `tblSAPDANE`, `tblZonasTarificacionRelacion` y `tblSAPTarifas`/`tblSAPTarifasLog` de `dbSolucionesTI`.
+- **Cómo se calculan los dos códigos** (S9-HU-19.11, 2026-11-26, contra `dbSolucionesTI` de producción):
+  - Se toman los códigos `ZC_` de `tblSAPTarifas`, `tblSAPTarifasLog` y `tblZonasTarificacionRelacion` (575).
+  - Cada código se cruza **exacto** con la cabecera municipal de `tblSAPDANE`: el nombre completo contra `NOMBREMOSTRAR` o `NOMBREMUNICIPIO`, y el departamento cuando el código lo trae (`ZC_ARMENIA (QUI)` es Armenia, Quindío). Nunca por «contiene». Antes se expanden las abreviaturas de SAP: `S` = San o Santa, `STA`, `STO`, `PTO` = Puerto, `NVA` = Nueva.
+  - Los que no cruzan o cruzan con varios municipios (42) se decidieron a mano; la decisión de cada uno está en `database/seeder/municipios_revision_codigos_sap.csv`.
+  - `ZonaTarificacion` sale del código ya resuelto y de `tblZonasTarificacionRelacion` (127 relaciones, 23 zonas). Los valores se guardan sin espacios al final, aunque SAP traiga algunos con espacio (`ZTC_PEREIRA `).
+  - Resultado: 575 municipios con código (todos distintos) y 127 con zona.
+- Antes de esa fecha los códigos se habían asignado por «contiene» y muchos quedaron en el municipio equivocado (Iza tenía el de Manizales). Las bases existentes se corrigieron con `database/scripts/S9-HU-19.11_codigos_sap_municipios.sql`.
+- Se lee con `GET /api/captura-solicitudes/municipios`. No hay CRUD. El backend guarda la lista en caché 1 hora.
 
 ---
 
