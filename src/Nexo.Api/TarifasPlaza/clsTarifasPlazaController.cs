@@ -39,7 +39,7 @@ public class clsTarifasPlazaController(
     {
         var dto = await crear.Handle(new clsCrearTarifaPlazaCommand(
             req.LineaNegocio, req.ClaseViaje, req.OrigenMunicipioId, req.DestinoMunicipioId,
-            req.ClaseContenedor, req.PesoId, req.TipoVehiculo, req.Valor, req.Vigencia, req.DetallesTarifa), ct);
+            req.ClaseContenedor, req.PesoId, req.TipoVehiculo, req.Valor, req.Vigencia, req.DetallesTarifa, req.Carroceria), ct);
         return Created($"/api/tarifas-plaza/{dto.Id}", dto);
     }
 
@@ -52,7 +52,7 @@ public class clsTarifasPlazaController(
     public async Task<ActionResult<clsTarifaPlazaDto>> Editar(Guid id, [FromBody] clsTarifaPlazaRequest req, CancellationToken ct = default)
         => Ok(await editar.Handle(new clsEditarTarifaPlazaCommand(
             id, req.LineaNegocio, req.ClaseViaje, req.OrigenMunicipioId, req.DestinoMunicipioId,
-            req.ClaseContenedor, req.PesoId, req.TipoVehiculo, req.Valor, req.Vigencia, req.DetallesTarifa), ct));
+            req.ClaseContenedor, req.PesoId, req.TipoVehiculo, req.Valor, req.Vigencia, req.DetallesTarifa, req.Carroceria), ct));
 
     /// <summary>Elimina una tarifa de plaza por su id.</summary>
     [HttpDelete("{id:guid}")]
@@ -66,7 +66,7 @@ public class clsTarifasPlazaController(
     }
 
     /// <summary>Carga masiva desde Excel (.xlsx): upsert por línea de negocio + clase de
-    /// viaje + origen + destino + clase de contenedor + rango de peso + tipo de vehículo.</summary>
+    /// viaje + origen + destino + clase de contenedor + rango de peso + tipo de vehículo + carrocería.</summary>
     [HttpPost("importar-excel")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -96,6 +96,8 @@ public class clsTarifaPlazaRequest
     public string? ClaseContenedor { get; set; }
     public int? PesoId { get; set; }
     public string? TipoVehiculo { get; set; }
+    /// <summary>Opcional: código o nombre de una carrocería del catálogo (la lista de Nueva solicitud). Vacío = aplica a cualquier carrocería. En Contenedor solo Portacontenedores.</summary>
+    public string? Carroceria { get; set; }
     public decimal Valor { get; set; }
     public DateOnly Vigencia { get; set; }
     /// <summary>Opcional: vacío o null se guarda como texto vacío. Máx. 2000 caracteres.</summary>

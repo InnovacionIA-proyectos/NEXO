@@ -12,7 +12,7 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Nexo.Infrastructure.Biblioteca.Adaptadores;
 
 /// <summary>
-/// Implementa los puertos de plaza interna e histórico contra <c>tbl_tarifas_plaza</c>/<c>tbl_tarifas_plaza_historico</c>, con una fila unificada de 7 dimensiones.
+/// Implementa los puertos de plaza interna e histórico contra <c>tbl_tarifas_plaza</c>/<c>tbl_tarifas_plaza_historico</c>, con una fila unificada de 8 dimensiones (la última, la carrocería, es opcional).
 /// En el histórico la dedup es por TarifaPlazaId y la ventana por ReemplazadoAt.
 /// </summary>
 public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvider clock, IMemoryCache cache, IMapeoVehiculoTarifarioPort mapeo)
@@ -22,7 +22,7 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
 
     internal sealed record clsFila(
         Guid? TarifaPlazaId, decimal Valor, string DetallesTarifa,
-        string LineaNegocio, string ClaseViaje, string? ClaseContenedor, int? PesoId, string? TipoVehiculo, DateOnly? Vigencia = null);
+        string LineaNegocio, string ClaseViaje, string? ClaseContenedor, int? PesoId, string? TipoVehiculo, DateOnly? Vigencia = null, string? Carroceria = null);
 
     public async Task<clsResultadoPlazaInterna> BuscarAsync(clsConsultaTarifaPlazaInterna consulta, CancellationToken ct = default)
     {
@@ -33,7 +33,7 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
         var hoy = clsFechaColombia.Hoy(clock.GetUtcNow());
         var todas = await db.TarifasPlaza.AsNoTracking()
             .Where(t => origenIds.Contains(t.OrigenMunicipioId) && destinoIds.Contains(t.DestinoMunicipioId))
-            .Select(t => new clsFila(null, t.Valor, t.DetallesTarifa, t.LineaNegocio, t.ClaseViaje, t.ClaseContenedor, t.PesoId, t.TipoVehiculo, t.Vigencia))
+            .Select(t => new clsFila(null, t.Valor, t.DetallesTarifa, t.LineaNegocio, t.ClaseViaje, t.ClaseContenedor, t.PesoId, t.TipoVehiculo, t.Vigencia, t.Carroceria))
             .ToListAsync(ct);
         var vigentes = todas.Where(f => f.Vigencia >= hoy).ToList();
 
@@ -79,7 +79,7 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
         var ultimos = enVentana
             .GroupBy(t => t.TarifaPlazaId)
             .Select(g => g.OrderByDescending(x => x.ReemplazadoAt).First())
-            .Select(t => new clsFila(t.TarifaPlazaId, t.Valor, t.DetallesTarifa, t.LineaNegocio, t.ClaseViaje, t.ClaseContenedor, t.PesoId, t.TipoVehiculo))
+            .Select(t => new clsFila(t.TarifaPlazaId, t.Valor, t.DetallesTarifa, t.LineaNegocio, t.ClaseViaje, t.ClaseContenedor, t.PesoId, t.TipoVehiculo, null, t.Carroceria))
             .ToList();
 
         var pesoId = await PesoIdAsync(consulta.Peso, ct);
@@ -95,7 +95,7 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
     }
 
     /// <summary>
-    /// Nivel exacto (las 5 dimensiones además de municipio) y, si deja 0 filas, nivel tolerante: cada filtro se aplica solo si deja al menos una fila.
+    /// Nivel exacto (las dimensiones además de municipio) y, si deja 0 filas, nivel tolerante: cada filtro se aplica solo si deja al menos una fila.
     /// Descarta Valor &lt;= 0 y toma el de mayor valor.
     /// </summary>
     private async Task<(clsFila Fila, decimal Valor, string Criterio, bool VehiculoRelajado)?> SeleccionarAsync(
@@ -105,11 +105,15 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
         if (filas.Count == 0) return null;
 
         var (exactas, nivel, vehiculoRelajado) = NivelDeMatching(filas, c, pesoId, await TiposDeVehiculoAceptadosAsync(c.TipoVehiculo, ct));
-        var top = exactas.OrderByDescending(f => f.Valor).FirstOrDefault();
+        var top = ElegirMejor(exactas);
         if (top is null) return null;
 
         return (top, top.Valor, nivel, vehiculoRelajado);
     }
+
+    /// <summary>Entre las que aplican: la que tiene carrocería (la de la línea) gana a la que no la tiene aunque valga menos; después, la de mayor valor.</summary>
+    internal static clsFila? ElegirMejor(IEnumerable<clsFila> aplicables) =>
+        aplicables.OrderByDescending(f => f.Carroceria is not null).ThenByDescending(f => f.Valor).FirstOrDefault();
 
     /// <summary>
     /// Códigos con los que una fila de <c>tbl_tarifas_plaza</c> puede nombrar el vehículo: el de Plaza/SAP según el mapeo (Sencillo C2 es 2; Turbo 2L1/2L3 se tarifa como 2L2)
@@ -137,6 +141,11 @@ public sealed class clsTarifaPlazaInternaAdapter(clsNexoDbContext db, TimeProvid
         bool TipoVehiculoOk(clsFila f) => c.TipoVehiculo is null
             || (tiposDeVehiculo is null ? f.TipoVehiculo == c.TipoVehiculo : f.TipoVehiculo is not null && tiposDeVehiculo.Contains(f.TipoVehiculo));
         bool PesoOk(clsFila f) => pesoId is null || f.PesoId == pesoId;
+
+        // La carrocería es un filtro estricto que no se relaja en el nivel tolerante: una tarifa de estacas nunca se usa para una línea de furgón, y una línea sin carrocería
+        // solo toma tarifas sin carrocería. Una tarifa sin carrocería aplica a cualquiera.
+        filas = filas.Where(f => f.Carroceria is null || (c.Carroceria is not null && Normalizar(f.Carroceria) == Normalizar(c.Carroceria))).ToList();
+        if (filas.Count == 0) return (filas, "sin filas de la carrocería de la línea", false);
 
         // En una devolución de contenedor la clase de contenedor es obligatoria: una fila de otra clase no cuenta.
         if (c.ClaseContenedorEstricta && c.ClaseContenedor is not null)

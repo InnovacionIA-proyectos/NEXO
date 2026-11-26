@@ -10,7 +10,7 @@ public sealed class clsExportadorTarifasPlazaExcelAdapter : IExportadorTarifasPl
     private static readonly string[] Encabezados =
     [
         "LINEA DE NEGOCIO", "CLASE DE VIAJE", "ORIGEN", "DESTINO", "CLASE CONTENEDOR",
-        "RANGO PESO", "TIPO VEHICULO", "VALOR", "VIGENCIA", "DETALLES",
+        "RANGO PESO", "TIPO VEHICULO", "CARROCERIA", "VALOR", "VIGENCIA", "DETALLES",
         // Al final y opcionales al importar; sin ellas, un municipio de nombre repetido ("ARMENIA") caería en el primero de la lista.
         "DEPARTAMENTO ORIGEN", "DEPARTAMENTO DESTINO",
     ];
@@ -34,11 +34,12 @@ public sealed class clsExportadorTarifasPlazaExcelAdapter : IExportadorTarifasPl
             ws.Cell(fila, 5).Value = t.ClaseContenedor ?? "";
             ws.Cell(fila, 6).Value = t.Peso is null ? "" : FormatoRango(t.Peso);
             ws.Cell(fila, 7).Value = t.TipoVehiculo ?? "";
-            ws.Cell(fila, 8).Value = t.Valor;
-            ws.Cell(fila, 9).Value = t.Vigencia.ToString("yyyy-MM-dd");
-            ws.Cell(fila, 10).Value = t.DetallesTarifa;
-            ws.Cell(fila, 11).Value = t.Origen?.Departamento ?? "";
-            ws.Cell(fila, 12).Value = t.Destino?.Departamento ?? "";
+            ws.Cell(fila, 8).Value = t.Carroceria ?? "";
+            ws.Cell(fila, 9).Value = t.Valor;
+            ws.Cell(fila, 10).Value = t.Vigencia.ToString("yyyy-MM-dd");
+            ws.Cell(fila, 11).Value = t.DetallesTarifa;
+            ws.Cell(fila, 12).Value = t.Origen?.Departamento ?? "";
+            ws.Cell(fila, 13).Value = t.Destino?.Departamento ?? "";
             fila++;
         }
 

@@ -9,7 +9,9 @@ public record clsTarifaPlazaDto(
     int OrigenMunicipioId, string Origen, string? ZonaOrigen,
     int DestinoMunicipioId, string Destino, string? ZonaDestino,
     string? ClaseContenedor, int? PesoId, string? RangoPeso, string? TipoVehiculo,
-    decimal Valor, DateOnly Vigencia, string DetallesTarifa, DateTimeOffset CreatedAt);
+    decimal Valor, DateOnly Vigencia, string DetallesTarifa, DateTimeOffset CreatedAt,
+    /// <summary>Código de la carrocería (FURGON, PORTACONTENEDORES); null = la tarifa aplica a cualquier carrocería.</summary>
+    string? Carroceria = null);
 
 /// <summary>Resultado de una carga masiva de tarifas de plaza desde Excel. <see cref="Errores"/> trae
 /// el motivo puntual de cada fila rechazada (tope 20 mensajes).</summary>

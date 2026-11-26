@@ -13,7 +13,9 @@ public sealed record clsResolverCatalogoLineaInput(
 
 /// <summary>Los IDs resueltos para una línea, en el mismo orden en que se enviaron.</summary>
 public sealed record clsCatalogoLineaResueltoDto(
-    int Indice, Guid RutaId, Guid? ConfigVehiculoId, bool RutaCreada, bool clsVehiculoCreado);
+    int Indice, Guid RutaId, Guid? ConfigVehiculoId, bool RutaCreada, bool clsVehiculoCreado,
+    /// <summary>La carrocería de la línea como se guarda (el código del catálogo, ej. FURGON), tenga o no vehículo; null si no vino. Se envía en <c>lineas:bulk</c>.</summary>
+    string? Carroceria = null);
 
 public sealed record clsResolverCatalogosDeLineasCommand(IReadOnlyList<clsResolverCatalogoLineaInput> Lineas)
     : ICommand<IReadOnlyList<clsCatalogoLineaResueltoDto>>;
@@ -38,6 +40,7 @@ public sealed class clsResolverCatalogosDeLineasCommandHandler(
         var vehiculosPorClave = clsResolucionDeCatalogos.IndexarVehiculosPorClave(vehiculos);
         var aliasVehiculo = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct);
         var oficialidad = await Catalogos.clsOficialidadDeVehiculos.CargarAsync(vehiculosNexo, ct);
+        var carrocerias = await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct);
 
         var municipios = await clsResolucionDeCatalogos.CargarMunicipiosAsync(
             municipiosCatalogo, command.Lineas.Select((l, i) => (i + 1, l.OrigenMunicipioId, l.DestinoMunicipioId)), ct);
@@ -55,7 +58,7 @@ public sealed class clsResolverCatalogosDeLineasCommandHandler(
             var (vehiculo, vehiculoCreado) = clsResolucionDeCatalogos.ResolverVehiculo(
                 lr.TipoVehiculo, lr.Carroceria, vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
 
-            resultado.Add(new clsCatalogoLineaResueltoDto(i, ruta.Id, vehiculo?.Id, rutaCreada, vehiculoCreado));
+            resultado.Add(new clsCatalogoLineaResueltoDto(i, ruta.Id, vehiculo?.Id, rutaCreada, vehiculoCreado, clsCarroceriaDeLinea.Resolver(lr.Carroceria, carrocerias)));
         }
 
         await uow.SaveChangesAsync(ct);

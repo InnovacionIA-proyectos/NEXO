@@ -29,6 +29,13 @@ public class clsLineaSolicitud : IAuditable
 
     public TipologiaCarga? Tipologia { get; set; }
 
+    /// <summary>
+    /// Carrocería de la línea (código de <c>tbl_tipos_carroceria_catalogo</c>, ej. FURGON), tenga o no vehículo. En Contenedor siempre PORTACONTENEDORES.
+    /// Null en líneas antiguas: entonces cuenta la de su configuración de vehículo.
+    /// </summary>
+    [MaxLength(100)]
+    public string? Carroceria { get; set; }
+
     /// <summary>Línea de negocio SAP TM (formulario Consultar Tarifa).</summary>
     public LineaNegocio? LineaNegocio { get; set; }
 

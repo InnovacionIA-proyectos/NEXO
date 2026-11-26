@@ -10,7 +10,9 @@ namespace Nexo.Application.CasosDeUso.Costeo.Interfaces;
 public sealed record clsConsultaTarifaPlazaInterna(
     string Origen, string Destino, string? LineaNegocio, string? ClaseViaje, string? ClaseContenedor,
     string? TipoVehiculo, decimal? Peso, int? OrigenMunicipioId = null, int? DestinoMunicipioId = null,
-    bool ClaseContenedorEstricta = false);
+    bool ClaseContenedorEstricta = false,
+    /// <summary>Carrocería de la línea (la suya o la de su vehículo). Es un filtro estricto: una tarifa con carrocería solo aplica a líneas con esa carrocería; una sin carrocería aplica a cualquiera.</summary>
+    string? Carroceria = null);
 
 /// <summary>
 /// Vigencia es la fecha HASTA la que vale la tarifa, como en SAP: el día del vencimiento todavía cuenta (hora de Colombia).

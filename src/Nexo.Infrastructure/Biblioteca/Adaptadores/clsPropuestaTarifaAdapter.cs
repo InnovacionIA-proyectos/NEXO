@@ -147,7 +147,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
 
         // Horas entra en la huella: dos líneas idénticas salvo por las horas pueden costear distinto (clsPisoConHoras.Calcular) y agruparlas daría a ambas el piso de una sola.
         string Huella(clsLineaSolicitud l) => string.Join('|',
-            l.clsRuta?.Origen, l.clsRuta?.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, l.clsConfiguracionVehiculo?.Carroceria,
+            l.clsRuta?.Origen, l.clsRuta?.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria),
             l.Tipologia, l.Peso, l.LineaNegocio, l.ClaseViaje, l.ClaseContenedor,
             l.Exclusivo, l.Consolidado, l.RetornaContenedor, l.CiudadDevolucionContenedor,
             l.LevanteContenedorDiferente, l.CiudadLevanteContenedor,
@@ -219,7 +219,8 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var origen = Normalizar(linea.clsRuta.Origen);
         var destino = Normalizar(linea.clsRuta.Destino);
         var vehiculo = linea.clsConfiguracionVehiculo?.TipoVehiculo;
-        var carroceriaLinea = linea.clsConfiguracionVehiculo?.Carroceria;
+        // La carrocería es la de la línea (se guarda aunque no tenga vehículo) y, si está vacía, la de su configuración.
+        var carroceriaLinea = clsCarroceriaDeLinea.Efectiva(linea.Carroceria, linea.clsConfiguracionVehiculo?.Carroceria);
         // Una línea de devolución de contenedor se costea como viaje VACÍO y no tiene retorno ni levante propios.
         var esDevolucion = linea.LineaNegocio == LineaNegocio.DevolucionContenedor;
         var esContenedor = esDevolucion || linea.ClaseViaje == ClaseViaje.Contenedor;
@@ -240,7 +241,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
             oficial = await tarifario.ConsultarAsync(new clsConsultaTarifarioSap(
                 linea.clsRuta.Origen, linea.clsRuta.Destino,
                 linea.LineaNegocio, linea.ClaseViaje, linea.ClaseContenedor,
-                vehiculo, linea.clsConfiguracionVehiculo?.Carroceria,
+                vehiculo, carroceriaLinea,
                 linea.Peso, linea.Exclusivo, linea.Consolidado,
                 linea.RetornaContenedor, linea.CiudadDevolucionContenedor, horasSolicitud, origenDane, destinoDane), ct);
         }
@@ -284,7 +285,8 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
             linea.clsRuta.Origen, linea.clsRuta.Destino, nombreLineaNegocio, nombreClaseViaje,
             linea.ClaseContenedor, vehiculo, linea.Peso,
             linea.clsRuta.OrigenMunicipioId, linea.clsRuta.DestinoMunicipioId,
-            ClaseContenedorEstricta: esDevolucion);
+            ClaseContenedorEstricta: esDevolucion,
+            Carroceria: carroceriaLinea ?? CarroceriaPorDefectoDeContenedor(esContenedor));
 
         // El camino "oficial" (ITarifarioSapPort) exige match exacto de ClaseContenedor/peso/vehículo sin fallback; si no encuentra nada (oficial null o su Tarifa null)
         // se reintenta con el selector tolerante del camino "Solo SICE-TAC" antes de rendirse (ver docs/decisiones/DECISIONES-NEXO.md, D-02).
@@ -346,7 +348,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
             var enVivo = await _sapEnVivo.ConsultarPlazaAsync(new clsConsultaTarifarioSap(
                 linea.clsRuta.Origen, linea.clsRuta.Destino,
                 linea.LineaNegocio, linea.ClaseViaje, linea.ClaseContenedor,
-                vehiculo, linea.clsConfiguracionVehiculo?.Carroceria,
+                vehiculo, carroceriaLinea,
                 linea.Peso, linea.Exclusivo, linea.Consolidado,
                 linea.RetornaContenedor, linea.CiudadDevolucionContenedor), ct);
             if (enVivo is not null)

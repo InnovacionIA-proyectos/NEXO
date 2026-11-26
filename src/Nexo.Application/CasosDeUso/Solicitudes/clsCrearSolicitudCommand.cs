@@ -22,7 +22,9 @@ public sealed record clsCrearLineaInput(
     /// <summary>Horas de ESTA línea; null usa el default de la solicitud.</summary>
     decimal? HorasCargue = null, decimal? HorasDescargue = null,
     /// <summary>Id de ruta con que Cotifly agrupa las líneas de una misma carga heterogénea; lo pone SIEMPRE Cotifly, nunca NEXO.</summary>
-    Guid? GrupoRutaId = null);
+    Guid? GrupoRutaId = null,
+    /// <summary>Carrocería de la línea (código o nombre del catálogo); se guarda aunque la línea no tenga vehículo.</summary>
+    string? Carroceria = null);
 
 public sealed class clsCrearSolicitudCommandHandler(
     ISolicitudesRepository solicitudes, IClientesPort clientes, IClientesDwPort clientesDw, IAuditoriaPort auditoria,
@@ -58,6 +60,7 @@ public sealed class clsCrearSolicitudCommandHandler(
                 SolicitudId = solicitud.Id,
                 RutaId = lr.RutaId,
                 ConfigVehiculoId = lr.ConfigVehiculoId,
+                Carroceria = clsCarroceriaDeLinea.Resolver(lr.Carroceria, null),
                 Tipologia = lr.Tipologia is null ? null : ParseEnum<TipologiaCarga>(lr.Tipologia, "tipologia"),
                 Peso = lr.Peso,
                 ValorMercancia = lr.ValorMercancia,

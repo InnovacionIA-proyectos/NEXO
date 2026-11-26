@@ -61,6 +61,10 @@ public sealed class clsCambiarVehiculoLineaCommandHandler(
 
         var anterior = linea.ConfigVehiculoId;
         linea.ConfigVehiculoId = vehiculo.Id;
+        // La carrocería de la línea sigue a la del vehículo elegido; si este no trae, la línea conserva la suya. En Contenedor siempre es Portacontenedores.
+        linea.Carroceria = clsCarroceriaDeLinea.EsContenedor(linea.ClaseViaje)
+            ? clsCarroceriaDeLinea.Portacontenedores
+            : clsCarroceriaDeLinea.Resolver(vehiculo.Carroceria, await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct)) ?? linea.Carroceria;
 
         var fila = c.Lineas.FirstOrDefault(l => l.LineaSolicitudId == linea.Id);
         var fleteEliminado = fila is not null;

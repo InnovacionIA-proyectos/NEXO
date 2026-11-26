@@ -14,11 +14,11 @@ namespace Nexo.Application.CasosDeUso.TarifasPlaza;
 public sealed record clsCrearTarifaPlazaCommand(
     string LineaNegocio, string ClaseViaje, int OrigenMunicipioId, int DestinoMunicipioId,
     string? ClaseContenedor, int? PesoId, string? TipoVehiculo,
-    decimal Valor, DateOnly Vigencia, string? DetallesTarifa) : ICommand<clsTarifaPlazaDto>;
+    decimal Valor, DateOnly Vigencia, string? DetallesTarifa, string? Carroceria = null) : ICommand<clsTarifaPlazaDto>;
 
 public sealed class clsCrearTarifaPlazaCommandHandler(
     ITarifasPlazaRepository tarifas, IMunicipiosRepository municipios, IRangosPesoRepository rangos,
-    ILineasNegocioPort lineasNegocio, IClasesViajePort clasesViaje,
+    ILineasNegocioPort lineasNegocio, IClasesViajePort clasesViaje, IVehiculosNexoPort vehiculosNexo,
     ICurrentUserPort usuarioActual, IUnitOfWork uow)
     : ICommandHandler<clsCrearTarifaPlazaCommand, clsTarifaPlazaDto>
 {
@@ -30,6 +30,9 @@ public sealed class clsCrearTarifaPlazaCommandHandler(
 
         var (lineaNegocio, claseViaje) = await clsResolucionDeTarifaPlaza.ResolverCatalogosAsync(
             command.LineaNegocio, command.ClaseViaje, lineasNegocio, clasesViaje, ct);
+
+        var carroceria = clsResolucionDeTarifaPlaza.ResolverCarroceria(
+            command.Carroceria, claseViaje, await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct));
 
         var catalogoMunicipios = await municipios.ListarAsync(ct);
         var origen = catalogoMunicipios.FirstOrDefault(m => m.Id == command.OrigenMunicipioId)
@@ -43,7 +46,7 @@ public sealed class clsCrearTarifaPlazaCommandHandler(
                 ?? throw new clsValidationFailedException("RANGO_PESO_INVALIDO", "El rango de peso indicado no existe.");
 
         if (await tarifas.ExisteAsync(lineaNegocio, claseViaje, command.OrigenMunicipioId, command.DestinoMunicipioId,
-                command.ClaseContenedor, command.PesoId, command.TipoVehiculo, null, ct))
+                command.ClaseContenedor, command.PesoId, command.TipoVehiculo, carroceria, null, ct))
             throw new clsConflictException("TARIFA_PLAZA_DUPLICADA", "Ya existe una tarifa de plaza para esa combinación exacta.");
 
         var tarifa = new clsTarifaPlaza
@@ -55,6 +58,7 @@ public sealed class clsCrearTarifaPlazaCommandHandler(
             ClaseContenedor = command.ClaseContenedor,
             PesoId = command.PesoId,
             TipoVehiculo = command.TipoVehiculo,
+            Carroceria = carroceria,
             Valor = command.Valor,
             Vigencia = command.Vigencia,
             DetallesTarifa = command.DetallesTarifa?.Trim() ?? string.Empty,

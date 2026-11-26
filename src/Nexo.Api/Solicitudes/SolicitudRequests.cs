@@ -48,6 +48,10 @@ public class clsCrearLineaRequest
 
     /// <summary>Id de ruta que Cotifly usa para agrupar varias líneas de una misma carga heterogénea; lo pone siempre Cotifly, nunca NEXO.</summary>
     public Guid? GrupoRutaId { get; set; }
+
+    /// <summary>Carrocería de la línea (la que devolvió <c>resolver-catalogos</c>, o el código o nombre del catálogo); se guarda aunque la línea no tenga vehículo.</summary>
+    [MaxLength(100)]
+    public string? Carroceria { get; set; }
 }
 
 /// <summary>Carga masiva de líneas de un pliego de licitación.</summary>

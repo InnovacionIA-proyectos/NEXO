@@ -674,6 +674,7 @@ interface CatalogoLineaResueltoDto {             // respuesta de resolver-catalo
   rutaId: UUID; configVehiculoId: UUID | null
   rutaCreada: boolean
   clsVehiculoCreado: boolean                     // ⚠️ así se serializa hoy (artefacto del renombrado "cls"); se esperaría "vehiculoCreado"
+  carroceria: string | null                      // la carrocería de la línea como se guarda (código del catálogo), tenga o no vehículo; se reenvía en `lineas:bulk`
 }
 interface PosicionCargaDto {                     // pieza/bulto, dimensiones en CENTÍMETROS
   descripcion: string | null; cantidad: number
@@ -688,7 +689,8 @@ interface PisoSicetacDto {
 interface HistoricaSugeridaDto { id: UUID; valor: Decimal; fecha: Fecha; tipologia: TipologiaCarga | null; vigencia: string }
 interface LineaCosteoDto {
   lineaId: UUID; rutaId: UUID | null; clsRuta: string | null; tipologia: TipologiaCarga | null   // ⚠️ viaja como `clsRuta`, no `ruta` (§7 #6)
-  peso: Decimal | null; tipoVehiculo: string | null; carroceria: string | null
+  peso: Decimal | null; tipoVehiculo: string | null
+  carroceria: string | null                     // la de la línea (código del catálogo: FURGON, PORTACONTENEDORES…), tenga o no vehículo; si la línea no la trae, la de su configuración de vehículo. En Contenedor siempre PORTACONTENEDORES
   posiciones: PosicionCargaDto[]
   pisoSicetac: PisoSicetacDto | null // null también cuando el período más reciente cargado en DWSice NO es el del mes actual (ver avisoSicetac)
   historicas: HistoricaSugeridaDto[]
@@ -1027,6 +1029,7 @@ esta es la forma de seguirla. **No se mezcla en Pendientes.**
 |---|---|---|---|
 | `rutaId` | *opcional* | UUID | ruta del catálogo (obtenerla con `resolver-catalogos`) |
 | `configVehiculoId` | *opcional* | UUID | |
+| `carroceria` | *opcional* | string | máx. 100. La que devolvió `resolver-catalogos` (o el código o nombre de una carrocería del catálogo). **Se guarda en la línea aunque no tenga `configVehiculoId`** |
 | `tipologia` | *opcional* | string | `TipologiaCarga` |
 | `peso` | *opcional* | decimal | 0–999999.99 kg |
 | `valorMercancia` | *opcional* | decimal | monetario |
@@ -1125,6 +1128,11 @@ con un único candidato válido también se guarda. Sin ningún valor, o con un 
 **Vehículo relajado.** Cuando la línea pide un vehículo y una fuente no tiene tarifas de ese vehículo en la ruta, el candidato sale con
 `vehiculoRelajado = true` y una `advertencia`: se muestra pero no entra al recomendado ni puede activar Solo SICE-TAC ni plaza vigente
 mayor. Si todos los candidatos están relajados, no hay valor propuesto.
+
+**Carrocería.** La carrocería de la línea es la que se guardó en ella (aunque no tenga vehículo) y, si está vacía, la de su configuración de vehículo: es la que usa el piso SICE-TAC y la plaza.
+En la **plaza propia** (`tbl_tarifas_plaza`) la carrocería es un **filtro estricto**, que tampoco se relaja en el nivel tolerante: una tarifa con carrocería solo aplica a líneas con esa carrocería, una línea sin carrocería solo toma tarifas sin carrocería
+y una tarifa sin carrocería aplica a cualquiera. Si aplican una tarifa con la carrocería de la línea y otra sin carrocería, gana la de la carrocería aunque valga menos.
+Al **cambiar el vehículo** de una línea (`PUT .../vehiculo`) su carrocería pasa a ser la del vehículo elegido; si este no trae, la línea conserva la suya; en Contenedor siempre queda Portacontenedores.
 
 **Retorno del contenedor y levante.** `retornoContenedor` y `aprovisionamientoContenedor` se calculan en el servidor para los tres caminos,
 con SICE-TAC de viaje VACÍO, 1 h + 1 h, el mismo vehículo y la misma unidad de transporte (carrocería) de la línea (sin carrocería solo en
@@ -1589,7 +1597,7 @@ tal como llegó (limpio de espacios).
 | `destinoMunicipioId` | *opcional* | int | ídem, para `destino` |
 | `peso` | **condicional** | decimal | 0–999999.99 kg. **Requerido (> 0) si las posiciones no traen peso** |
 | `tipoVehiculo` | *opcional* | string | máx. 100 |
-| `carroceria` | *opcional* | string | máx. 100 |
+| `carroceria` | *opcional* | string | máx. 100. **Se guarda en la línea aunque no venga `tipoVehiculo`**, con el código del catálogo de carrocerías si el texto es el código o el nombre de una (`Furgón` → `FURGON`) y, si no, el texto en mayúsculas y sin tildes. **En clase de viaje `contenedor` queda siempre `PORTACONTENEDORES`** (también en la configuración del vehículo si la línea trae uno), llegue lo que llegue, desde el portal, el Excel o Cotifly |
 | `tipologia` | *opcional* | string | `TipologiaCarga` |
 | `lineaNegocio` | *opcional* | string | máx. 100. Una de las seis: `Nacional`, `Puerto a interior`, `Interior a puerto`, `Devolución de contenedor`, `Andino`, `Licitaciones` (también como `puertoAInterior`, mayúsculas o con guiones). Vacío = sin línea de negocio. **Cualquier otro texto es `400 LINEA_NEGOCIO_INVALIDO`** (con el número de línea y el valor recibido). `normalizar-valores` traduce el texto del cliente al valor de NEXO |
 | `claseViaje` | *opcional* | string | máx. 50 |
@@ -2800,12 +2808,13 @@ deriva de la banda de peso), las nacionales solo `tipoVehiculo`.
 | `claseContenedor` | *opcional* | string | |
 | `pesoId` | *opcional* | int | debe existir en `/api/pesos`; ver regla de arriba |
 | `tipoVehiculo` | *opcional* | string | ver regla de arriba |
+| `carroceria` | *opcional* | string | Código o nombre de una carrocería del catálogo (`tbl_tipos_carroceria_catalogo`, la misma lista de Nueva solicitud); se compara sin tildes ni mayúsculas y se guarda el **código en mayúsculas** (`FURGON`, `PORTACONTENEDORES`). **Vacío = la tarifa aplica a cualquier carrocería.** Con carrocería, solo aplica a líneas con esa carrocería. En clase de viaje `Contenedor` solo se acepta `Portacontenedores` o vacío |
 | `valor` | **requerido** | decimal | > 0 |
 | `vigencia` | **requerido** | fecha | |
 | `detallesTarifa` | *opcional* | string | máx. 2000. Vacío o null se guarda como texto vacío. Al guardar como plaza desde la Mesa no hay un detalle que escribir; **la pantalla de Tarifas Plaza lo sigue exigiendo** (lo hace el front) y la carga por Excel también |
 
 - **→** `201 TarifaPlazaDto`, header `Location: /api/tarifas-plaza/{id}`
-- **Errores**: `400 TARIFA_PLAZA_INVALIDA` · `400 LINEA_NEGOCIO_INVALIDA` · `400 CLASE_VIAJE_INVALIDA` (no existen en el catálogo de SAP) · `400 MUNICIPIO_INVALIDO` · `400 RANGO_PESO_INVALIDO` · `409 TARIFA_PLAZA_DUPLICADA` (misma combinación exacta de las 7 dimensiones)
+- **Errores**: `400 TARIFA_PLAZA_INVALIDA` · `400 LINEA_NEGOCIO_INVALIDA` · `400 CLASE_VIAJE_INVALIDA` (no existen en el catálogo de SAP) · `400 MUNICIPIO_INVALIDO` · `400 RANGO_PESO_INVALIDO` · `400 CARROCERIA_INVALIDA` (no es del catálogo, o en Contenedor no es Portacontenedores) · `409 TARIFA_PLAZA_DUPLICADA` (misma combinación exacta de las **8** dimensiones: las 7 de siempre más la carrocería; dos tarifas que solo difieren en la carrocería —Furgón y Estacas, o Furgón y sin carrocería— **no** son duplicadas)
 
 #### `PUT /api/tarifas-plaza/{id}` — editar
 Mismo body y errores que crear, más `404 TARIFA_PLAZA_NO_ENCONTRADA`. Editar
@@ -2819,10 +2828,10 @@ histórico — nada especial que hacer del lado del cliente.
 
 #### `POST /api/tarifas-plaza/importar-excel`
 Upsert por línea de negocio + clase de viaje + origen + destino + clase de
-contenedor + rango de peso + tipo de vehículo (las 7 dimensiones).
+contenedor + rango de peso + tipo de vehículo + carrocería (las 8 dimensiones): una fila de estacas ya no sobrescribe la tarifa de furgón de la misma ruta y vehículo.
 
 Columnas obligatorias: `LINEA DE NEGOCIO`, `CLASE DE VIAJE`, `ORIGEN`, `DESTINO`, `VALOR`,
-`VIGENCIA`, `DETALLES`. Opcionales: `CLASE CONTENEDOR`, `RANGO PESO`, `TIPO VEHICULO`,
+`VIGENCIA`, `DETALLES`. Opcionales: `CLASE CONTENEDOR`, `RANGO PESO`, `TIPO VEHICULO`, **`CARROCERIA`** (código o nombre del catálogo; vacía = cualquier carrocería; una que no es del catálogo rechaza esa fila),
 `DEPARTAMENTO ORIGEN` y `DEPARTAMENTO DESTINO`.
 
 **`VIGENCIA`.** Se lee sin depender de la cultura del servidor. Se acepta, en
