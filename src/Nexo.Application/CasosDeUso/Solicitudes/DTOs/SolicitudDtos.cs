@@ -97,7 +97,9 @@ public record clsLineaCosteoDto(
     int? OrigenMunicipioId = null, int? DestinoMunicipioId = null,
     /// <summary>Por qué se rechazó la línea (<c>estadoLinea = "rechazada"</c>); null en otro estado. Cotifly lo usa para no dejar la cotización
     /// "pendiente" por una línea que se dejó sin costear a propósito.</summary>
-    string? MotivoRechazo = null);
+    string? MotivoRechazo = null,
+    /// <summary><c>true</c> si la línea retorna el contenedor: la Mesa muestra aparte las horas del retorno y su piso SICE-TAC propio.</summary>
+    bool RetornaContenedor = false);
 
 public record clsSolicitudCosteoDto(
     clsSolicitudDto Solicitud, clsTiemposLogisticosDto Tiempos, IReadOnlyList<clsLineaCosteoDto> Lineas,

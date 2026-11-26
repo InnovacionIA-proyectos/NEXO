@@ -198,7 +198,7 @@ Decidido: Cotifly **no replica** la importación; usa la de NEXO. Todas las ruta
 
 **Lo que Cotifly lee de cada línea** (campos opcionales al final del objeto): `numeroLinea`, `estadoLinea` (`porCostear` | `autoResuelta` | `revisada` | `rechazada`), `motivoPendiente`,
 `motivoRechazo`, `lineaNegocio` y `claseViaje` (con minúscula inicial: `puertoAInterior`, `cargaSuelta`…), `claseContenedor` (solo en clase de viaje `contenedor`),
-`origenMunicipioId`/`destinoMunicipioId`, `grupoRutaId`, `idRecomendacionVehiculo`, `valorMercancia`, `tieneReglaSoloSicetac`.
+`origenMunicipioId`/`destinoMunicipioId`, `grupoRutaId`, `idRecomendacionVehiculo`, `valorMercancia`, `tieneReglaSoloSicetac`, `retornaContenedor`.
 Una línea **`rechazada`** no tiene flete ni suma al total: Cotifly **no** debe dejar la cotización «pendiente» por ella. Una línea `porCostear` trae el porqué en `motivoPendiente`.
 
 > ⚠️ **Nombres con prefijo `cls` en el JSON de lectura** (discrepancia conocida, `CONTRATO.md` §7): el texto de la ruta viaja como **`clsRuta`** (no `ruta`) en las líneas de
