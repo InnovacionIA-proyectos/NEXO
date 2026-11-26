@@ -19,7 +19,8 @@ public sealed class clsBibliotecaSicetacAdapter(clsDwSiceDbContext dw, IMemoryCa
 
     public async Task<clsMatrizSicetacResultDto> BuscarAsync(
         string? q, int? periodo, string? configuracion, string? tipoCarga, string? unidadTransporte,
-        string? condicionCarga, string? viaEstandar, int top, int page = 1, CancellationToken ct = default)
+        string? condicionCarga, string? viaEstandar, int top, int page = 1, string? origenDane = null, string? destinoDane = null,
+        CancellationToken ct = default)
     {
         top = Math.Clamp(top, 1, MaxTop);
         page = Math.Max(1, page);
@@ -32,6 +33,11 @@ public sealed class clsBibliotecaSicetacAdapter(clsDwSiceDbContext dw, IMemoryCa
             var term = q.Trim();
             query = query.Where(r => r.NombreRuta.Contains(term));
         }
+        // Igualdad exacta contra el código de la ciudad: usa el índice y no mezcla rutas que solo se le parecen.
+        if (!string.IsNullOrWhiteSpace(origenDane))
+            query = query.Where(r => r.Origen == origenDane);
+        if (!string.IsNullOrWhiteSpace(destinoDane))
+            query = query.Where(r => r.Destino == destinoDane);
         if (!string.IsNullOrWhiteSpace(configuracion))
             query = query.Where(r => r.Configuracion == configuracion.Trim());
         if (!string.IsNullOrWhiteSpace(tipoCarga))

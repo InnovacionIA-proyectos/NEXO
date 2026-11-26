@@ -20,7 +20,8 @@ public class clsBibliotecaSicetacController(
     : ControllerBase
 {
     /// <summary>
-    /// Consulta la matriz de un periodo (por defecto el más reciente), con filtros por texto de ruta, configuración y condición de carga.
+    /// Consulta la matriz de un periodo (por defecto el más reciente), con filtros por texto de ruta, configuración, tipo de carga y condición de carga, y por la
+    /// ciudad de <c>origen</c> y de <c>destino</c> (código DANE del catálogo de municipios, con o sin el cero inicial; se pueden usar uno solo o los dos).
     /// Paginada: <c>page</c> (base 1, default 1) y <c>top</c> como tamaño de página; <c>total</c> es el total sin paginar.
     /// </summary>
     [HttpGet]
@@ -36,8 +37,10 @@ public class clsBibliotecaSicetacController(
         [FromQuery] string? viaEstandar,
         [FromQuery, Range(1, 500)] int top = 50,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery] string? origen = null,
+        [FromQuery] string? destino = null,
         CancellationToken ct = default)
-        => Ok(await buscar.Handle(new clsBuscarMatrizSicetacQuery(q, periodo, configuracion, tipoCarga, unidadTransporte, condicionCarga, viaEstandar, top, page), ct));
+        => Ok(await buscar.Handle(new clsBuscarMatrizSicetacQuery(q, periodo, configuracion, tipoCarga, unidadTransporte, condicionCarga, viaEstandar, top, page, origen, destino), ct));
 
     /// <summary>Periodos disponibles en el DW (los 12 más recientes).</summary>
     [HttpGet("periodos")]

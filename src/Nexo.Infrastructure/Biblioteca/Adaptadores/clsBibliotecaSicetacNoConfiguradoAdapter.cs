@@ -15,7 +15,8 @@ public sealed class clsBibliotecaSicetacNoConfiguradoAdapter : IBibliotecaSiceta
 
     public Task<clsMatrizSicetacResultDto> BuscarAsync(
         string? q, int? periodo, string? configuracion, string? tipoCarga, string? unidadTransporte,
-        string? condicionCarga, string? viaEstandar, int top, int page = 1, CancellationToken ct = default)
+        string? condicionCarga, string? viaEstandar, int top, int page = 1, string? origenDane = null, string? destinoDane = null,
+        CancellationToken ct = default)
         => throw Error();
 
     public Task<IReadOnlyList<int>> PeriodosAsync(CancellationToken ct = default)

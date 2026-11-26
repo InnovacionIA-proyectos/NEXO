@@ -21,31 +21,31 @@ public class clsBuscarSapPlazaQueryTests
 {
     private readonly Mock<ISapHistoricoPort> _sap = new();
 
-    private clsBuscarSapPlazaQueryHandler Handler() => new(_sap.Object);
+    private clsBuscarSapPlazaQueryHandler Handler() => new(_sap.Object, Mock.Of<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository>());
 
     [Fact]
     public async Task Reenvia_page_al_puerto()
     {
         _sap.Setup(s => s.BuscarPlazaAsync(
-                null, null, null, null, null, 50, 3, It.IsAny<CancellationToken>()))
+                null, null, null, null, null, 50, 3, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new clsSapHistoricoResultDto(0, []));
 
         await Handler().Handle(new clsBuscarSapPlazaQuery(null, null, null, null, null, 50, 3));
 
         _sap.Verify(s => s.BuscarPlazaAsync(
-            null, null, null, null, null, 50, 3, It.IsAny<CancellationToken>()), Times.Once);
+            null, null, null, null, null, 50, 3, null, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Sin_page_explicito_pide_la_primera_pagina()
     {
         _sap.Setup(s => s.BuscarPlazaAsync(
-                null, null, null, null, null, 50, 1, It.IsAny<CancellationToken>()))
+                null, null, null, null, null, 50, 1, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new clsSapHistoricoResultDto(0, []));
 
         await Handler().Handle(new clsBuscarSapPlazaQuery(null, null, null, null, null, 50));
 
         _sap.Verify(s => s.BuscarPlazaAsync(
-            null, null, null, null, null, 50, 1, It.IsAny<CancellationToken>()), Times.Once);
+            null, null, null, null, null, 50, 1, null, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

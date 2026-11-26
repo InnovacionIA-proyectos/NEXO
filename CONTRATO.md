@@ -798,6 +798,7 @@ interface SapTarifaHistoricoItemDto {                    // histórico y plaza S
   devolucion: boolean | null; consolidado: boolean | null; exclusivo: boolean | null
   detallesTarifa: string | null; fechaCreacion: FechaISO; fechaModificacion: FechaISO
   vigenciaAjustada: FechaISO | null                       // override local; null = rige la vigencia SAP
+  esDeZona: boolean                                       // true si el origen o el destino es una zona de tarificación (ZTC_) y no una ciudad (ZC_): el front la marca
 }
 interface SapHistoricoResultDto { total: number; items: SapTarifaHistoricoItemDto[] }
 interface OpcionFiltroDto { valor: string; etiqueta: string }
@@ -1964,9 +1965,12 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 |---|---|---|---|
 | `q` | *opcional* | string | texto de ruta |
 | `periodo` | *opcional* | int | def. el más reciente |
-| `configuracion`, `tipoCarga`, `unidadTransporte`, `condicionCarga`, `viaEstandar` | *opcional* | string | valores de `/filtros` |
+| `origen`, `destino` | *opcional* | string | **Código DANE** del municipio (el de `GET /api/captura-solicitudes/ciudades`), con o sin el cero inicial: `05045000` y `5045000` dan lo mismo. La matriz los guarda sin el cero; el backend se lo quita al parámetro y compara **exacto**. Se puede usar uno solo (solo las que salen de, o solo las que llegan a, esa ciudad) o los dos |
+| `configuracion`, `tipoCarga`, `unidadTransporte`, `condicionCarga`, `viaEstandar` | *opcional* | string | valores de `/filtros` (`tipoCarga`: granel sólido, contenedor cargado, contenedor vacío…) |
 | `top` | *opcional* | int | 1–500, def. 50 (tamaño de página) |
 | `page` | *opcional* | int | ≥ 1, def. 1 |
+
+`q` se conserva como siempre (texto dentro del nombre de la ruta). El periodo, si no se envía, es el más reciente: la tabla del DW solo guarda el periodo vigente.
 
 - **→** `200 MatrizSicetacResultDto`
 - **Errores**: `503 DWSICE_SIN_DATOS`
@@ -1987,6 +1991,7 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 | Query | | Tipo | Restricción |
 |---|---|---|---|
 | `q` | *opcional* | string | código DIVIPOLA origen/destino o detalle |
+| `origen`, `destino` | *opcional* | **int** | **Id del municipio** (`tbl_municipios.Id`, el de `GET /api/captura-solicitudes/ciudades`). Con él el backend toma del catálogo los dos códigos SAP del municipio, `ZC_` (ciudad) y `ZTC_` (zona), y trae las filas cuyo ORIGEN (o DESTINO) es **exactamente** uno de ellos: se muestran juntas las directas y las de zona (`esDeZona`). Nunca «contiene»: Iza no trae las de Manizales. Con solo `origen` salen las que salen de esa ciudad; con solo `destino`, las que llegan. Un municipio sin códigos SAP no trae filas |
 | `lineaNegocio` | *opcional* | **int** | código numérico (de `/filtros`) |
 | `tipoVehiculo`, `tipoCarroseria` | *opcional* | string | código SAP (de `/filtros`) |
 | `claseViaje` | *opcional* | **int** | código numérico (de `/filtros`) |
@@ -1994,6 +1999,7 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 | `page` | *opcional* | int | ≥ 1, def. 1 |
 
 - **→** `200 SapHistoricoResultDto`
+- **Errores**: `400 MUNICIPIO_NO_ENCONTRADO` (el id de `origen` o `destino` no está en el catálogo) · `503 SOLUCIONESTI_NO_CONFIGURADO`
 
 #### `GET /api/biblioteca-sap-historico/filtros`
 - **Roles**: Todos. **→** `200 SapHistoricoFiltrosDto`
@@ -2002,7 +2008,7 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 
 #### `GET /api/biblioteca-sap-plaza`
 - **Roles**: Todos. Rate limit estricto.
-- **Query**: los mismos que el histórico (§3.6) + `page` *opcional* (≥ 1, def. 1).
+- **Query**: los mismos que el histórico (§3.6), incluidos `origen` y `destino` (id del municipio) + `page` *opcional* (≥ 1, def. 1).
 - **→** `200 SapHistoricoResultDto`
 
 #### `GET /api/biblioteca-sap-plaza/filtros`
