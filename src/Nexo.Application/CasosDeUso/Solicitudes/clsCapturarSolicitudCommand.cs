@@ -41,7 +41,9 @@ public sealed record clsCapturarSolicitudCommand(
     decimal? ValorEstimado, string? Referencia, decimal? HorasCargue, decimal? HorasDescargue,
     IReadOnlyList<clsCapturaLineaInput> Lineas,
     /// <summary>Notas u observaciones comerciales; distinto de <see cref="Referencia"/> (referencia/PO del cliente).</summary>
-    string? Notas = null) : ICommand<clsCapturaResultDto>;
+    string? Notas = null,
+    /// <summary>Nombre del comercial que envía la solicitud (máx. 200). Vacío o solo espacios cuenta como no enviado: se guarda el del usuario autenticado.</summary>
+    string? NombreComercial = null) : ICommand<clsCapturaResultDto>;
 
 /// <summary>
 /// Captura de necesidades del comercial (licitación o spot): resuelve o crea cliente, ruta y configuración de vehículo desde texto libre y
@@ -89,6 +91,7 @@ public sealed class clsCapturarSolicitudCommandHandler(
             CondicionesServicio = SerializarCondiciones(command),
             Estado = EstadoSolicitud.Pendiente,
             CreadoPor = usuarioActual.Id,
+            NombreComercial = clsNombreComercial.Resolver(command.NombreComercial, usuarioActual.Nombre),
         };
 
         // Default de la solicitud completa para una línea sin horas propias ni devolución de contenedor; el mismo que serializa SerializarCondiciones (4h+4h).

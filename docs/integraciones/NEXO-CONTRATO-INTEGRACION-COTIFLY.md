@@ -125,7 +125,7 @@ Cuando el Cubicador recomienda varios camiones, Cotifly manda **una línea por c
 | `horasCargue` / `horasDescargue` | Opcionales, 0–240. Solo cuentan si vienen **las dos**; si falta una, la línea usa las de la cabecera (o 1 + 1 si es una devolución de contenedor) |
 
 Cabecera de la solicitud: `clienteId` **o** `clienteBp` (uno de los dos; con el DW configurado se usa `clienteBp` del resultado de §3), `tipo` (`spot` | `licitacion`), `modalidad`
-(opcional; un valor no reconocido da `400 ENUM_INVALIDO`), `deadline`, `valorEstimado`, `referencia`, `notas` (máx. 2000) y `horasCargue`/`horasDescargue` (0–240, 4 cada una
+(opcional; un valor no reconocido da `400 ENUM_INVALIDO`), `deadline`, `valorEstimado`, `referencia`, `notas` (máx. 2000), **`nombreComercial`** (máx. 200: el nombre completo del comercial que envía la solicitud; va en el nivel raíz del cuerpo, junto a `tipo`, `deadline` y `notas`; si no viene NEXO guarda el del usuario autenticado y se muestra en la Mesa y en la Bandeja) y `horasCargue`/`horasDescargue` (0–240, 4 cada una
 por defecto), que aplican a las líneas que no traen las suyas.
 
 ```json

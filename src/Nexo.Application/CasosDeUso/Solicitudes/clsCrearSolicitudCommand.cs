@@ -44,6 +44,7 @@ public sealed class clsCrearSolicitudCommandHandler(
             ProbabilidadCierre = command.ProbabilidadCierre,
             Estado = EstadoSolicitud.Pendiente,
             CreadoPor = usuarioActual.Id,
+            NombreComercial = clsNombreComercial.Resolver(null, usuarioActual.Nombre),
         };
 
         if (command.Linea is { } lr)

@@ -658,6 +658,7 @@ interface SolicitudDto {
   scorePrioridad: Decimal; estado: "Pendiente" | "EnCosteo" | "Entregada" | "Descartada"
   createdAt: FechaISO; lineas: LineaSolicitudDto[]
   notas: string | null                           // observaciones comerciales
+  nombreComercial: string | null                 // el comercial que pidió la solicitud, tal como estaba al crearla (Mesa: «Comercial: <nombre>»); null en las que no lo tienen
 }
 interface BandejaItemDto {                       // fila de GET /api/solicitudes
   id: UUID; clsCliente: string; tipo: string; estado: string   // ⚠️ el campo viaja como `clsCliente`, no `cliente` (§7 #5)
@@ -667,6 +668,7 @@ interface BandejaItemDto {                       // fila de GET /api/solicitudes
   atencion: "pendiente" | "automatico" | "administrador" | string
   vigencia: "vigente" | "vencida"                // por Fecha Límite (deadline), no por antigüedad de la captura; sin deadline = "vigente"
   resultado: "SinDefinir" | "Ganada" | "Perdida" | null // de la cotización; null si no hay. Con varias: la que tenga resultado distinto de SinDefinir (la más reciente), si no la más reciente
+  nombreComercial: string | null                 // el comercial que pidió la solicitud (columna «Comercial» para los roles administradores)
 }
 interface DesgloseScoreDto { total: number; urgencia: number; valor: number; probabilidad: number; tipo: number }
 interface CatalogoLineaResueltoDto {             // respuesta de resolver-catalogos
@@ -968,6 +970,7 @@ Formato de cada endpoint:
 | `desde`, `hasta` | *opcional* | fecha ISO | rango de fecha de captura |
 | `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) vs. "ahora"; una solicitud **sin deadline cuenta como vigente** |
 | `resultado` | *opcional* | string | `esperando` \| `ganada` \| `perdida`. Valor desconocido → `400 RESULTADO_INVALIDO` |
+| `q` | *opcional* | string | máx. 150. Busca el texto (**contiene**, sin distinguir mayúsculas ni tildes) en **todas** las solicitudes —no solo en la página— por **nombre del cliente**, **NIT** o **nombre del comercial** (`nombreComercial`). El NIT se compara solo con sus dígitos: «900123456» encuentra «900.123.456-7» (solo cuando lo escrito parece un NIT). Se combina con `estado`, `atencion`, `vigencia` y demás filtros; `total` y las páginas corresponden a lo encontrado. Un Comercial solo encuentra entre las suyas. `%` y `_` se buscan como texto |
 | `orderBy` | *opcional* | string | ignorado: siempre ordena por score |
 | `page` | *opcional* | int | ≥ 1, def. 1 |
 | `pageSize` | *opcional* | int | 1–200, def. 50 |
@@ -1585,6 +1588,7 @@ tal como llegó (limpio de espacios).
 | `horasCargue` | *opcional* | decimal | 0–240 |
 | `horasDescargue` | *opcional* | decimal | 0–240 |
 | `notas` | *opcional* | string | máx. 2000. Observaciones comerciales (distinto de `referencia`) |
+| `nombreComercial` | *opcional* | string | máx. **200**. Nombre completo del comercial que envía la solicitud (Cotifly lo manda). Va en el nivel raíz del cuerpo, no es un header ni va dentro de `lineas`. Se guarda tal como llega (sin espacios sobrantes); vacío o solo espacios cuenta como no enviado y se guarda el nombre del usuario autenticado. Más de 200 → `400 VALIDATION_ERROR` |
 | `lineas` | **requerido** | array | mínimo 1 |
 
 | Cada línea | | Tipo | Restricción |
