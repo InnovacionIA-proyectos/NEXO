@@ -1,0 +1,43 @@
+CodigoSap,PorQueSeReviso,CodigoDane,Municipio,Departamento,Decision,Nota
+ZC_BCA DE UPIA (MET),No cruza con ningún municipio por nombre exacto,50110000,BARRANCA DE UPIA,META,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_BELEN ANDAQUIES,No cruza con ningún municipio por nombre exacto,18094000,BELEN DE LOS ANDAQUIES,CAQUETA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_BOGOTA,No cruza con ningún municipio por nombre exacto,11001000,"BOGOTA, D.C.","BOGOTA, D. C.",Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_BOLOMBOLO,No cruza con ningún municipio por nombre exacto,05861002,BOLOMBOLO,ANTIOQUIA,Decisión de septiembre (S4-HU-09.1),SAP abrevia el nombre u omite el artículo.
+ZC_BUGA,No cruza con ningún municipio por nombre exacto,76111000,GUADALAJARA DE BUGA,VALLE DEL CAUCA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_CARMEN DE ATRATO,No cruza con ningún municipio por nombre exacto,27245000,EL CARMEN DE ATRATO,CHOCO,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_CARMEN DE BOLIVAR,No cruza con ningún municipio por nombre exacto,13244000,EL CARMEN DE BOLIVAR,BOLIVAR,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_CARMEN DE CHUCURI,No cruza con ningún municipio por nombre exacto,68235000,EL CARMEN DE CHUCURI,SANTANDER,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_CARMEN DE VIBORAL,No cruza con ningún municipio por nombre exacto,05148000,EL CARMEN DE VIBORAL,ANTIOQUIA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_CARTAGENA (BOL),No cruza con ningún municipio por nombre exacto,13001000,CARTAGENA DE INDIAS,BOLIVAR,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_CATAMBUCO (NAR),No cruza con ningún municipio por nombre exacto,52001001,CATAMBUCO,NARINO,Decisión de septiembre (S4-HU-09.1),SAP abrevia el nombre u omite el artículo.
+ZC_CHIBOLO,No cruza con ningún municipio por nombre exacto,47170000,CHIVOLO,MAGDALENA,Decisión de Sara (2026-11-26),DANE lo escribe «Chivolo».
+ZC_DON MATIAS,No cruza con ningún municipio por nombre exacto,05237000,DONMATIAS,ANTIOQUIA,Decisión de Sara (2026-11-26),DANE lo escribe «Donmatías».
+ZC_DORADAL,No cruza con ningún municipio por nombre exacto,05591004,DORADAL,ANTIOQUIA,Decisión de septiembre (S4-HU-09.1),SAP abrevia el nombre u omite el artículo.
+ZC_GUAYABAL SIQUIMA,No cruza con ningún municipio por nombre exacto,25328000,GUAYABAL DE SIQUIMA,CUNDINAMARCA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_JAGUA DE IBIRICO,No cruza con ningún municipio por nombre exacto,20400000,LA JAGUA DE IBIRICO,CESAR,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_JERUSALEN SONSON,No cruza con ningún municipio por nombre exacto,05756000-1,JERUSALEN,ANTIOQUIA,Decisión de septiembre (S4-HU-09.1),Lugar de Sonsón (Antioquia) sin fila propia en DANE; conserva el código inventado 05756000-1.
+ZC_LA DORADA,Cruza con varios municipios,17380000,LA DORADA,CALDAS,Decisión de Sara (2026-11-26),"También coincide con San Miguel (Putumayo), cuya cabecera se llama La Dorada; San Miguel ya tiene ZC_SAN MIGUEL (PUT)."
+ZC_MANAURE (CES),No cruza con ningún municipio por nombre exacto,20443000,MANAURE BALCON DEL CESAR,CESAR,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_MARIQUITA,No cruza con ningún municipio por nombre exacto,73443000,SAN SEBASTIAN DE MARIQUITA,TOLIMA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_MINGUEO,No cruza con ningún municipio por nombre exacto,44090003,MINGUEO,LA GUAJIRA,Decisión de Sara (2026-11-26),Corregimiento de Dibulla (La Guajira). Fila nueva con su código DANE de centro poblado.
+ZC_NVA COLONIA (ANT),No cruza con ningún municipio por nombre exacto,05837002,NUEVA COLONIA,ANTIOQUIA,Decisión de Sara (2026-11-26),Corregimiento de Turbo (Antioquia). Fila nueva con su código DANE de centro poblado. Turbo conserva ZC_TURBO.
+ZC_PARAGUACHON,No cruza con ningún municipio por nombre exacto,44430007,PARAGUACHON,LA GUAJIRA,Decisión de septiembre (S4-HU-09.1),SAP abrevia el nombre u omite el artículo.
+ZC_PUEBLO NUEVO,Cruza con varios municipios,23570000,PUEBLO NUEVO,CORDOBA,Decisión de Sara (2026-11-26),También coincide con San Cayetano (Cundinamarca) por el nombre de su cabecera.
+ZC_S J DE LA MONTANA,No cruza con ningún municipio por nombre exacto,05658000,SAN JOSE DE LA MONTANA,ANTIOQUIA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_S J DEL GUAVIARE,No cruza con ningún municipio por nombre exacto,95001000,SAN JOSE DEL GUAVIARE,GUAVIARE,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_S LUIS PALENQUE,No cruza con ningún municipio por nombre exacto,85325000,SAN LUIS DE PALENQUE,CASANARE,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_S P LOS MILAGROS,No cruza con ningún municipio por nombre exacto,05664000,SAN PEDRO DE LOS MILAGROS,ANTIOQUIA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_S SEB BUENAVISTA,No cruza con ningún municipio por nombre exacto,47692000,SAN SEBASTIAN DE BUENAVISTA,MAGDALENA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_S VICENTE CAGUAN,No cruza con ningún municipio por nombre exacto,18753000,SAN VICENTE DEL CAGUAN,CAQUETA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_S VICENTE CHUCURI,No cruza con ningún municipio por nombre exacto,68689000,SAN VICENTE DE CHUCURI,SANTANDER,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_SAN A DE CUERQUIA,No cruza con ningún municipio por nombre exacto,05647000,SAN ANDRES DE CUERQUIA,ANTIOQUIA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_SAN A TEQUENDAMA,No cruza con ningún municipio por nombre exacto,25645000,SAN ANTONIO DEL TEQUENDAMA,CUNDINAMARCA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_SAN ANDRES TUMACO,No cruza con ningún municipio por nombre exacto,52835000,SAN ANDRES DE TUMACO,NARINO,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_SAN B DEL VIENTO,No cruza con ningún municipio por nombre exacto,23675000,SAN BERNARDO DEL VIENTO,CORDOBA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_SAN CARLOS GUAROA,No cruza con ningún municipio por nombre exacto,50680000,SAN CARLOS DE GUAROA,META,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_SAN JACINTO CAUCA,No cruza con ningún municipio por nombre exacto,13655000,SAN JACINTO DEL CAUCA,BOLIVAR,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_SAN JOSE,Cruza con varios municipios,17665000,SAN JOSE,CALDAS,Decisión de Sara (2026-11-26),"También coincide con Albán y Roberto Payán (Nariño), cuyas cabeceras se llaman San José. Se escoge el único municipio llamado San José."
+ZC_SANT DE QUILICHAO,No cruza con ningún municipio por nombre exacto,19698000,SANTANDER DE QUILICHAO,CAUCA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_STFE DE ANTIOQUIA,No cruza con ningún municipio por nombre exacto,05042000,SANTA FE DE ANTIOQUIA,ANTIOQUIA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_V SAN DIEGO UBATE,No cruza con ningún municipio por nombre exacto,25843000,VILLA DE SAN DIEGO DE UBATE,CUNDINAMARCA,Decisión de Sara (2026-11-26),SAP abrevia el nombre u omite el artículo.
+ZC_ZARAGOZA (VAC),No cruza con ningún municipio por nombre exacto,76109078,ZARAGOZA,VALLE DEL CAUCA,Decisión de Sara (2026-11-26),Centro poblado de Buenaventura (Valle del Cauca). Fila nueva con su código DANE.
