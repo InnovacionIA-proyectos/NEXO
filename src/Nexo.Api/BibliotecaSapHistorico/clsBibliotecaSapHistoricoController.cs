@@ -19,7 +19,7 @@ public class clsBibliotecaSapHistoricoController(
     : ControllerBase
 {
     /// <summary>
-    /// Consulta el histórico por vigencia descendente, con filtros por texto (DIVIPOLA de origen/destino o detalles) y línea de negocio.
+    /// Consulta el histórico por vigencia descendente, con filtros por texto (DIVIPOLA de origen/destino o detalles), por el municipio de <c>origen</c> y de <c>destino</c> (id de <c>tbl_municipios</c>; se compara con sus códigos SAP ZC_ y ZTC_ exactos) y por línea de negocio.
     /// Paginado: <c>page</c> (base 1, default 1) y <c>top</c> como tamaño de página; <c>total</c> es el total sin paginar y el orden es estable.
     /// </summary>
     [HttpGet]
@@ -33,8 +33,10 @@ public class clsBibliotecaSapHistoricoController(
         [FromQuery] int? claseViaje,
         [FromQuery, Range(1, 500)] int top = 50,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery] int? origen = null,
+        [FromQuery] int? destino = null,
         CancellationToken ct = default)
-        => Ok(await buscar.Handle(new clsBuscarSapHistoricoQuery(q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, page), ct));
+        => Ok(await buscar.Handle(new clsBuscarSapHistoricoQuery(q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, page, origen, destino), ct));
 
     /// <summary>Valores disponibles para los filtros por columna (solo los usados en el histórico).</summary>
     [HttpGet("filtros")]

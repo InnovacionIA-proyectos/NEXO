@@ -23,7 +23,7 @@ public class clsBibliotecaSapPlazaController(
     : ControllerBase
 {
     /// <summary>
-    /// Consulta las tarifas de plaza por vigencia descendente, con filtros por texto (DIVIPOLA de origen/destino o detalles), línea de negocio, vehículo, carrocería y clase de viaje.
+    /// Consulta las tarifas de plaza por vigencia descendente, con filtros por texto (DIVIPOLA de origen/destino o detalles), por el municipio de <c>origen</c> y de <c>destino</c> (id de <c>tbl_municipios</c>; se compara con sus códigos SAP ZC_ y ZTC_ exactos), línea de negocio, vehículo, carrocería y clase de viaje.
     /// Paginada: <c>page</c> (base 1, default 1) y <c>top</c> como tamaño de página; <c>total</c> es el total sin paginar.
     /// </summary>
     [HttpGet]
@@ -37,8 +37,10 @@ public class clsBibliotecaSapPlazaController(
         [FromQuery] int? claseViaje,
         [FromQuery, Range(1, 500)] int top = 50,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery] int? origen = null,
+        [FromQuery] int? destino = null,
         CancellationToken ct = default)
-        => Ok(await buscar.Handle(new clsBuscarSapPlazaQuery(q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, page), ct));
+        => Ok(await buscar.Handle(new clsBuscarSapPlazaQuery(q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, page, origen, destino), ct));
 
     /// <summary>Valores disponibles para los filtros por columna (solo los usados en la tabla).</summary>
     [HttpGet("filtros")]
