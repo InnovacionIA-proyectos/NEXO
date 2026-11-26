@@ -95,6 +95,8 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
   («CAJICA-ZIPAQUIRA-TOCANCIPA»), separadas en una fila por municipio (15).
 - `Vigencia`: el Excel no trae fecha por fila; se usó `2026-09-30` como fecha de referencia.
 - `DetallesTarifa`: la nota del Excel cuando existe; si no, un texto genérico.
+- `Carroceria`: vacía en las 107 filas. La hoja no distingue carrocería y una tarifa sin carrocería
+  aplica a cualquiera (columna agregada el 2026-11-26, S9-HU-19.8).
 - `tbl_tarifas_plaza_historico` no se carga: la llena el trigger `TRG_tarifas_plaza_historico`
   cuando se modifica una tarifa.
 

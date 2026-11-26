@@ -395,6 +395,7 @@ CREATE TABLE [dbo].[tbl_lineas_solicitud] (
     [RutaId] uniqueidentifier NULL,
     [GrupoRutaId] uniqueidentifier NULL, -- Lo pone Cotifly, agrupa líneas de una misma ruta heterogénea
     [ConfigVehiculoId] uniqueidentifier NULL,
+    [Carroceria] nvarchar(100) NULL, -- Carrocería de la línea, tenga o no vehículo (código de tbl_tipos_carroceria_catalogo); en Contenedor siempre PORTACONTENEDORES (S9-HU-19.8)
     [IdRecomendacionVehiculo] nvarchar(64) NULL, -- Recomendación del Cubicador usada para esta línea
     [LineaNegocio] nvarchar(30) NULL,
     [ClaseViaje] nvarchar(20) NULL,
@@ -588,8 +589,12 @@ CREATE TABLE [dbo].[tbl_ajustes_vigencia_plaza] (
 -- ClaseContenedor es NULL cuando la tarifa no es de contenedor (ej. carga
 -- suelta nacional).
 --
--- Única por sus 7 dimensiones (línea de negocio + clase de viaje + origen +
--- destino + clase de contenedor + rango de peso + tipo de vehículo);
+-- Carroceria es opcional (S9-HU-19.8): una tarifa sin carrocería aplica a
+-- cualquier carrocería; una con carrocería, solo a las líneas que la tienen.
+--
+-- Única por sus 8 dimensiones (línea de negocio + clase de viaje + origen +
+-- destino + clase de contenedor + rango de peso + tipo de vehículo +
+-- carrocería);
 -- Valor/Vigencia/DetallesTarifa es lo que cambia con el tiempo para una misma
 -- combinación — ver tbl_tarifas_plaza_historico, que guarda cada valor
 -- anterior.
@@ -602,6 +607,7 @@ CREATE TABLE [dbo].[tbl_tarifas_plaza] (
     [ClaseContenedor] nvarchar(50) NULL,
     [PesoId] int NULL,
     [TipoVehiculo] nvarchar(40) NULL,
+    [Carroceria] nvarchar(100) NULL, -- Código de tbl_tipos_carroceria_catalogo (ej. FURGON); NULL = aplica a cualquier carrocería
     [Valor] decimal(18,2) NOT NULL,
     [Vigencia] date NOT NULL,
     [DetallesTarifa] nvarchar(2000) NOT NULL,
@@ -609,7 +615,7 @@ CREATE TABLE [dbo].[tbl_tarifas_plaza] (
     [CreatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
     [UpdatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset())
     , CONSTRAINT [PK_tarifas_plaza] PRIMARY KEY ([Id])
-    , CONSTRAINT [UQ_tarifas_plaza_dimensiones] UNIQUE ([LineaNegocio], [ClaseViaje], [OrigenMunicipioId], [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo])
+    , CONSTRAINT [UQ_tarifas_plaza_dimensiones] UNIQUE ([LineaNegocio], [ClaseViaje], [OrigenMunicipioId], [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo], [Carroceria])
 );
 
 -- Snapshot del valor ANTERIOR de una tarifa de plaza, cada vez que se
@@ -626,6 +632,7 @@ CREATE TABLE [dbo].[tbl_tarifas_plaza_historico] (
     [ClaseContenedor] nvarchar(50) NULL,
     [PesoId] int NULL,
     [TipoVehiculo] nvarchar(40) NULL,
+    [Carroceria] nvarchar(100) NULL,
     [Valor] decimal(18,2) NOT NULL,
     [Vigencia] date NOT NULL,
     [DetallesTarifa] nvarchar(2000) NOT NULL,
@@ -1095,12 +1102,12 @@ ALTER TABLE [dbo].[tbl_tarifas_plaza_historico] ADD CONSTRAINT [FK_tarifas_plaza
 -- 4. TRIGGERS
 -- =============================================================================
 
--- Cada vez que se actualiza el Valor, la Vigencia o los DetallesTarifa de una
--- fila de tbl_tarifas_plaza, archiva el valor ANTERIOR completo (todas sus
--- dimensiones) en tbl_tarifas_plaza_historico antes de perderlo. No dispara en un
--- UPDATE que no toque esas 3 columnas (ej. si algo más las vuelve a guardar
--- igual). Soporta actualizar varias filas en una sola sentencia (opera sobre
--- toda la pseudo-tabla "deleted", no fila por fila).
+-- Cada vez que se actualiza el Valor, la Vigencia, los DetallesTarifa o la
+-- Carroceria de una fila de tbl_tarifas_plaza, archiva el valor ANTERIOR completo
+-- (todas sus dimensiones) en tbl_tarifas_plaza_historico antes de perderlo. No
+-- dispara en un UPDATE que no toque esas 4 columnas. Soporta actualizar varias
+-- filas en una sola sentencia (opera sobre toda la pseudo-tabla "deleted", no
+-- fila por fila).
 GO
 CREATE TRIGGER [dbo].[TRG_tarifas_plaza_historico]
 ON [dbo].[tbl_tarifas_plaza]
@@ -1109,17 +1116,17 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF NOT (UPDATE(Valor) OR UPDATE(Vigencia) OR UPDATE(DetallesTarifa))
+    IF NOT (UPDATE(Valor) OR UPDATE(Vigencia) OR UPDATE(DetallesTarifa) OR UPDATE(Carroceria))
         RETURN;
 
     INSERT INTO [dbo].[tbl_tarifas_plaza_historico] (
         [Id], [TarifaPlazaId], [LineaNegocio], [ClaseViaje], [OrigenMunicipioId],
-        [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo], [Valor],
+        [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo], [Carroceria], [Valor],
         [Vigencia], [DetallesTarifa], [CreadoPor], [CreatedAt], [ReemplazadoAt]
     )
     SELECT
         NEWID(), d.[Id], d.[LineaNegocio], d.[ClaseViaje], d.[OrigenMunicipioId],
-        d.[DestinoMunicipioId], d.[ClaseContenedor], d.[PesoId], d.[TipoVehiculo], d.[Valor],
+        d.[DestinoMunicipioId], d.[ClaseContenedor], d.[PesoId], d.[TipoVehiculo], d.[Carroceria], d.[Valor],
         d.[Vigencia], d.[DetallesTarifa], d.[CreadoPor], d.[CreatedAt], sysdatetimeoffset()
     FROM deleted d;
 END;
