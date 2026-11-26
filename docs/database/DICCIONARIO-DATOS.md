@@ -2,10 +2,10 @@
 
 Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada columna, sus llaves e índices y de dónde salen sus datos.
 
-> **Dónde viven:** la base propia es `dbTarifario_Nexo_Pruebas` (esquema `dbo`), pero el ambiente de QA todavía opera en `dbInformesAutomatizados_Pruebas`, esquema `db_NEXO`, con la misma estructura. El paso de QA a la base propia todavía está pendiente. Detalle en [`database/README.md`](../../database/README.md#ambientes).
+> **Dónde viven:** la aplicación usa la base propia, `dbTarifario_Nexo_Pruebas` (esquema `dbo`). Las pruebas del CI usan `dbInformesAutomatizados_Pruebas`, esquema `db_NEXO`, con la misma estructura de tablas. Detalle en [`database/README.md`](../../database/README.md#ambientes).
 
 - **Fuente:** `database/esquema/ESQUEMA_NEXO.sql`. Tipos, nulos, valores por defecto, índices y `CHECK` corresponden a ese archivo.
-- **Esquema:** la aplicación lo lee de la variable `Database__Esquema` (`dbo` en la base propia, `db_NEXO` en el QA actual).
+- **Esquema:** la aplicación lo lee de la variable `Database__Esquema` (`dbo` en la base propia, `db_NEXO` en la base de las pruebas del CI).
 - **Sin migraciones:** el esquema se crea con `ESQUEMA_NEXO.sql` y los datos iniciales se cargan desde `database/seeder/` (ver `ORIGEN-Y-DECISIONES-SEEDER.md`). Las filas que el modelo declara con `HasData` (usuario de sistema, mapeo de roles del portal, parámetros del score) se insertan con `database/seeder/datos_base_nexo.sql`.
 - **Sin datos reales:** el repositorio es público; aquí solo hay estructura y significado.
 

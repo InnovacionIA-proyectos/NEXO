@@ -24,7 +24,7 @@ despliegue en Dokploy, [`DOKPLOY.md`](../DOKPLOY.md).
 
 | Documento | Qué contiene |
 |---|---|
-| [`../database/`](../database/) | Esquema (`esquema/ESQUEMA_NEXO.sql`), datos iniciales (`seeder/`) y el script que crea la base |
+| [`../database/`](../database/) | Esquema (`esquema/ESQUEMA_NEXO.sql`), datos iniciales (`seeder/`), el script que crea la base y los scripts de cambio de cada historia (`scripts/S<sprint>-HU-*.sql`) |
 | [`database/`](database/) | Diccionario de datos y origen de los datos iniciales |
 
 ## Despliegue y pruebas

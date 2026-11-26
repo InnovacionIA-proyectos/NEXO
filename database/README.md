@@ -12,17 +12,15 @@ en [`docs/database/`](../docs/database/).
 
 ## Ambientes
 
-La base propia ya está creada, pero el ambiente de QA todavía no se ha pasado a ella. El corte
-todavía está pendiente. Mientras tanto conviven estas bases:
-
 | Ambiente | Base | Esquema | Estado |
 |---|---|---|---|
-| QA desplegado | `dbInformesAutomatizados_Pruebas` | `db_NEXO` | En uso (`Database__Esquema=db_NEXO`). Estructura igual a `esquema/ESQUEMA_NEXO.sql`, salvo 8 llaves foráneas que se quitaron a mano en septiembre y que se recrean al pasar a la base propia. |
-| Base propia | `dbTarifario_Nexo_Pruebas` | `dbo` | Creada con el esquema y los datos de esta carpeta. Al día con el esquema desde el 2026-11-09 (46 tablas, 44 llaves foráneas, 64 índices del esquema, 86 alias y 28 configuraciones oficiales de vehículo). Todavía sin uso: la aplicación pasará a ella cuando se haga el cambio de QA. |
-| Local y CI | la que indique `ConnectionStrings__Nexo` | el de `Database__Esquema` | `docker-compose.ci.yml` usa `db_NEXO`. |
+| Aplicación (QA desplegado) | `dbTarifario_Nexo_Pruebas` | `dbo` | En uso. Es la base propia: se creó con el esquema y los datos de esta carpeta (46 tablas y 44 llaves foráneas). |
+| Pruebas del CI | `dbInformesAutomatizados_Pruebas` | `db_NEXO` | La usan las pruebas de integración del pipeline (secretos `TEST_DB_CONNECTION` y `DATABASE_ESQUEMA`). Fue la base de QA antes de pasar a la base propia. Sus tablas tienen la misma estructura que `esquema/ESQUEMA_NEXO.sql`, salvo 8 llaves foráneas que se quitaron a mano en septiembre. También guarda tablas de respaldo (`*_bak_20261019`) y `tbl_tarifas_sicetac`, que la aplicación ya no usa. |
+| Local | la que indique `ConnectionStrings__Nexo` | el de `Database__Esquema` | `docker-compose.ci.yml` levanta una base `Nexo_Test` con el esquema `db_NEXO`. |
 
 Este archivo, el esquema y los datos iniciales describen la base propia (`dbo`). Los cambios de
-estructura se aplican también, con su `ALTER`, en la base de QA.
+estructura se aplican en las dos bases (la propia y la del CI) para que no se separen; los cambios
+de datos, solo en la base propia. Ver «Cambiar la estructura».
 
 ## Contenido de la carpeta
 
@@ -31,6 +29,7 @@ estructura se aplican también, con su `ALTER`, en la base de QA.
 | `esquema/ESQUEMA_NEXO.sql` | DDL de las 46 tablas: columnas, llaves, `CHECK`, índices y trigger. Es la única definición del esquema. |
 | `seeder/` | Datos iniciales: `datos_base_nexo.sql` (usuario de sistema, roles del portal y parámetros del score) y un CSV por cada catálogo. |
 | `scripts/ejecutar_schema_y_seeders.py` | Crea las tablas y carga los datos iniciales en una base vacía. |
+| `scripts/S<sprint>-HU-<n>_<tema>.sql` | Cambios a bases que ya existen: columnas, restricciones o datos de una historia. Su encabezado dice qué hace, en qué base se corre cada parte y si hay que repetirlo después de un despliegue. Se pueden correr más de una vez. |
 
 ## Documentación
 
@@ -83,7 +82,7 @@ en `esquema/ESQUEMA_NEXO.sql` y `seeder/datos_base_nexo.sql`, y cambiar `NOMBRE_
 script.
 
 **Los CSV solo se cargan en tablas vacías.** Agregar filas a un CSV sirve para las bases nuevas; en
-una base que ya tiene datos (como QA o la base propia) las filas nuevas se insertan a mano o desde la
+una base que ya tiene datos (como la base propia o la del CI) las filas nuevas se insertan a mano o desde la
 aplicación.
 
 **Precios de venta de los servicios conexos.** No se versionan: `servicios_conexos.csv` trae la
@@ -96,7 +95,7 @@ La aplicación lee dos variables de entorno:
 | Variable | Valor |
 |---|---|
 | `ConnectionStrings__Nexo` | Cadena de conexión a la base, con el usuario de la aplicación. No se escribe en el repositorio. |
-| `Database__Esquema` | El esquema de NEXO en esa base: `dbo` en la base propia, `db_NEXO` en el QA actual (ver «Ambientes»). Es obligatoria: el código no tiene valor por defecto. |
+| `Database__Esquema` | El esquema de NEXO en esa base: `dbo` en la base propia, `db_NEXO` en la base de las pruebas del CI (ver «Ambientes»). Es obligatoria: el código no tiene valor por defecto. |
 
 El usuario de la aplicación solo necesita leer y escribir datos (`db_datareader` y
 `db_datawriter`). El esquema lo aplica una persona, no la aplicación.
@@ -117,8 +116,12 @@ orden actual.
 El esquema no tiene migraciones. Para un cambio de estructura:
 
 1. Edite `esquema/ESQUEMA_NEXO.sql` para que siga describiendo el esquema completo.
-2. Escriba el `ALTER` equivalente, de forma que se pueda ejecutar más de una vez sin error.
-3. Aplique ese `ALTER` a mano en cada base existente.
+2. Escriba el `ALTER` equivalente en un script de `scripts/` (`S<sprint>-HU-<n>_<tema>.sql`), de forma
+   que se pueda ejecutar más de una vez sin error.
+3. Aplique ese script a mano en la base propia (`dbo`) y en la del CI (`db_NEXO`, reemplazando
+   `[dbo]` por `[db_NEXO]`).
+4. Actualice [`DICCIONARIO-DATOS.md`](../docs/database/DICCIONARIO-DATOS.md) y, si cambia un CSV,
+   [`ORIGEN-Y-DECISIONES-SEEDER.md`](../docs/database/ORIGEN-Y-DECISIONES-SEEDER.md).
 
 En `ESQUEMA_NEXO.sql` la columna nueva va en el lugar que le corresponde por lógica; en una base
 existente el `ALTER` la agrega al final de la tabla. La aplicación lee las columnas por nombre, así
