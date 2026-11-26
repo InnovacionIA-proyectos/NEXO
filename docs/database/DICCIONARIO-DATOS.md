@@ -2,10 +2,10 @@
 
 Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada columna, sus llaves e índices y de dónde salen sus datos.
 
-> **Dónde viven:** la base propia es `dbTarifario_Nexo_Pruebas` (esquema `dbo`), pero el ambiente de QA todavía opera en `dbInformesAutomatizados_Pruebas`, esquema `db_NEXO`, con la misma estructura. El paso de QA a la base propia todavía está pendiente. Detalle en [`database/README.md`](../../database/README.md#ambientes).
+> **Dónde viven:** la aplicación usa la base propia, `dbTarifario_Nexo_Pruebas` (esquema `dbo`). Las pruebas del CI usan `dbInformesAutomatizados_Pruebas`, esquema `db_NEXO`, con la misma estructura de tablas. Detalle en [`database/README.md`](../../database/README.md#ambientes).
 
 - **Fuente:** `database/esquema/ESQUEMA_NEXO.sql`. Tipos, nulos, valores por defecto, índices y `CHECK` corresponden a ese archivo.
-- **Esquema:** la aplicación lo lee de la variable `Database__Esquema` (`dbo` en la base propia, `db_NEXO` en el QA actual).
+- **Esquema:** la aplicación lo lee de la variable `Database__Esquema` (`dbo` en la base propia, `db_NEXO` en la base de las pruebas del CI).
 - **Sin migraciones:** el esquema se crea con `ESQUEMA_NEXO.sql` y los datos iniciales se cargan desde `database/seeder/` (ver `ORIGEN-Y-DECISIONES-SEEDER.md`). Las filas que el modelo declara con `HasData` (usuario de sistema, mapeo de roles del portal, parámetros del score) se insertan con `database/seeder/datos_base_nexo.sql`.
 - **Sin datos reales:** el repositorio es público; aquí solo hay estructura y significado.
 
@@ -618,6 +618,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `RutaId` | `uniqueidentifier` | Sí |  | Ruta |
 | `GrupoRutaId` | `uniqueidentifier` | Sí |  | agrupa líneas de una misma ruta heterogénea (lo pone Cotifly) |
 | `ConfigVehiculoId` | `uniqueidentifier` | Sí |  | Vehículo comercial |
+| `Carroceria` | `nvarchar(100)` | Sí |  | Carrocería de la línea, tenga o no vehículo (código de `tbl_tipos_carroceria_catalogo`, ej. `FURGON`). En Contenedor siempre `PORTACONTENEDORES`. Opcional en las demás clases de viaje |
 | `IdRecomendacionVehiculo` | `nvarchar(64)` | Sí |  | recomendación del Cubicador usada para la línea |
 | `LineaNegocio` | `nvarchar(30)` | Sí |  | `LineaNegocio` (catálogo SAP TM) |
 | `ClaseViaje` | `nvarchar(20)` | Sí |  | `ClaseViaje` (catálogo SAP TM) |
@@ -651,6 +652,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 **De dónde salen los datos:**
 - Se crean junto con la solicitud en la captura; no tienen alta independiente.
 - El costeo (`/api/lineas-solicitud`, auto-costeo) cambia `EstadoLinea`, `MotivoPendiente` y los campos de rechazo.
+- `Carroceria` (S9-HU-19.8): antes solo se guardaba en `tbl_configuraciones_vehiculo` y se perdía si la línea llegaba sin vehículo. El script `database/scripts/S9-HU-19.8_carroceria_tarifas_plaza_y_lineas.sql` llenó las líneas existentes: Contenedor con `PORTACONTENEDORES` y las que tienen vehículo con la carrocería de su configuración; las demás quedaron vacías. Desde S9-HU-19.9 la guarda el backend al crear la línea.
 
 ---
 
@@ -877,7 +879,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ## 28. `tbl_tarifas_plaza`
 
-**Entidad:** `clsTarifaPlaza` — **Para qué sirve:** Tarifa de plaza gobernada por NEXO: recrea el formulario de captura del sistema externo. No es una copia de `tblSAPTarifas`. Única por sus 7 dimensiones; `Valor`, `Vigencia` y `DetallesTarifa` son lo que cambia con el tiempo.
+**Entidad:** `clsTarifaPlaza` — **Para qué sirve:** Tarifa de plaza gobernada por NEXO: recrea el formulario de captura del sistema externo. No es una copia de `tblSAPTarifas`. Única por sus 8 dimensiones; `Valor`, `Vigencia` y `DetallesTarifa` son lo que cambia con el tiempo.
 
 | Columna | Tipo | Nullable | Default | Descripción |
 |---|---|---|---|---|
@@ -889,6 +891,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `ClaseContenedor` | `nvarchar(50)` | Sí |  | Código de `tblSAPClaseContenedor`; `NULL` si no es de contenedor |
 | `PesoId` | `int` | Sí |  | Banda de peso (`tbl_pesos`), para tarifas de contenedor por peso |
 | `TipoVehiculo` | `nvarchar(40)` | Sí |  | Código de vehículo. Ver pendiente: el seeder usa `3S2` y `2L3`, que no coinciden con `CodigoPlazaSap` del mapeo |
+| `Carroceria` | `nvarchar(100)` | Sí |  | Código de `tbl_tipos_carroceria_catalogo` (ej. `FURGON`). `NULL` = aplica a cualquier carrocería; con valor, solo a las líneas con esa carrocería |
 | `Valor` | `decimal(18,2)` | No |  | Valor de la tarifa |
 | `Vigencia` | `date` | No |  | Fecha de vigencia |
 | `DetallesTarifa` | `nvarchar(2000)` | No |  | Condiciones en texto libre (obligatorio) |
@@ -896,17 +899,18 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `CreatedAt` | `datetimeoffset` | No | `sysdatetimeoffset` | Fecha de creación (auditoría) |
 | `UpdatedAt` | `datetimeoffset` | No | `sysdatetimeoffset` | Fecha de última modificación (auditoría) |
 
-**Llaves e índices:** PK `PK_tarifas_plaza` (Id); Único `UQ_tarifas_plaza_dimensiones` (LineaNegocio, ClaseViaje, OrigenMunicipioId, DestinoMunicipioId, ClaseContenedor, PesoId, TipoVehiculo); Índice `IX_tarifas_plaza_DestinoMunicipioId` (DestinoMunicipioId); Índice `IX_tarifas_plaza_OrigenMunicipioId` (OrigenMunicipioId); Índice `IX_tarifas_plaza_PesoId` (PesoId).
+**Llaves e índices:** PK `PK_tarifas_plaza` (Id); Único `UQ_tarifas_plaza_dimensiones` (LineaNegocio, ClaseViaje, OrigenMunicipioId, DestinoMunicipioId, ClaseContenedor, PesoId, TipoVehiculo, Carroceria): acepta dos tarifas que solo difieren en la carrocería; dos sin carrocería y con lo demás igual siguen siendo duplicadas; Índice `IX_tarifas_plaza_DestinoMunicipioId` (DestinoMunicipioId); Índice `IX_tarifas_plaza_OrigenMunicipioId` (OrigenMunicipioId); Índice `IX_tarifas_plaza_PesoId` (PesoId).
 
 **FK salientes:** `OrigenMunicipioId` → `tbl_municipios.Id` (NO ACTION); `DestinoMunicipioId` → `tbl_municipios.Id` (NO ACTION); `PesoId` → `tbl_pesos.Id` (NO ACTION).  
 **FK entrantes:** `tbl_tarifas_plaza_historico.TarifaPlazaId` (ON DELETE CASCADE).
 
-**Trigger:** `TRG_tarifas_plaza_historico` (`AFTER UPDATE`): si cambió `Valor`, `Vigencia` o `DetallesTarifa`, copia la fila anterior completa a `tbl_tarifas_plaza_historico`. Opera sobre todas las filas de la sentencia.
+**Trigger:** `TRG_tarifas_plaza_historico` (`AFTER UPDATE`): si cambió `Valor`, `Vigencia`, `DetallesTarifa` o `Carroceria`, copia la fila anterior completa (con su carrocería) a `tbl_tarifas_plaza_historico`. Opera sobre todas las filas de la sentencia.
 
 **De dónde salen los datos:**
-- Carga inicial: `database/seeder/tarifas_plaza.csv` (107 filas).
+- Carga inicial: `database/seeder/tarifas_plaza.csv` (107 filas, todas sin carrocería).
 - CRUD en `/api/tarifas-plaza` (`clsCrearTarifaPlazaCommand`); cada cambio queda en `tbl_audit_log`.
-- El trigger `TRG_tarifas_plaza_historico` archiva el valor anterior en cada actualización de `Valor`, `Vigencia` o `DetallesTarifa`.
+- El trigger `TRG_tarifas_plaza_historico` archiva el valor anterior en cada actualización de `Valor`, `Vigencia`, `DetallesTarifa` o `Carroceria`.
+- `Carroceria` y la octava columna de `UQ_tarifas_plaza_dimensiones` llegaron con S9-HU-19.8 (script `database/scripts/S9-HU-19.8_carroceria_tarifas_plaza_y_lineas.sql`). Las tarifas que ya existían quedaron sin carrocería.
 
 ---
 
@@ -925,6 +929,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `ClaseContenedor` | `nvarchar(50)` | Sí |  | Valor anterior; igual que en `tbl_tarifas_plaza` |
 | `PesoId` | `int` | Sí |  | Valor anterior; igual que en `tbl_tarifas_plaza` |
 | `TipoVehiculo` | `nvarchar(40)` | Sí |  | Valor anterior; igual que en `tbl_tarifas_plaza` |
+| `Carroceria` | `nvarchar(100)` | Sí |  | Valor anterior; igual que en `tbl_tarifas_plaza` (S9-HU-19.8; las filas archivadas antes quedan en `NULL`) |
 | `Valor` | `decimal(18,2)` | No |  | Valor anterior; igual que en `tbl_tarifas_plaza` |
 | `Vigencia` | `date` | No |  | Valor anterior; igual que en `tbl_tarifas_plaza` |
 | `DetallesTarifa` | `nvarchar(2000)` | No |  | Valor anterior; igual que en `tbl_tarifas_plaza` |

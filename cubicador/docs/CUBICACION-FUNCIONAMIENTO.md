@@ -18,7 +18,7 @@ adentro y qué tan bien quedó armado?".
 
 ---
 
-## 1. Tablas de base de datos (todas en `db_NEXO`, esquema de Nexo)
+## 1. Tablas de base de datos (todas en el esquema de NEXO: `dbo` en la base propia)
 
 Estas tablas son el **resultado persistido del Plan de Cargue 3D**. La selección
 de flota guarda su resultado aparte, en las tablas de recomendación de la base del
