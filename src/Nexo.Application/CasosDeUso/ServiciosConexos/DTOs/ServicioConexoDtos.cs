@@ -6,7 +6,9 @@ namespace Nexo.Application.CasosDeUso.ServiciosConexos.DTOs;
 public record clsServicioConexoDto(
     Guid Id, string CodigoServicio, string TipoServicio,
     string Origen, string Destino, string Puerto, string Ruta, string TipoMaquina,
-    decimal CostoUnitario, string Unidad, DateOnly Vigencia, string Categoria, bool Activo, decimal? PrecioVenta = null);
+    decimal CostoUnitario, string Unidad, DateOnly Vigencia, string Categoria, bool Activo, decimal? PrecioVenta = null,
+    /// <summary>Id de <c>tbl_municipios</c> del origen y del destino del servicio; null en el precinto y en los que aún no lo tienen.</summary>
+    int? OrigenMunicipioId = null, int? DestinoMunicipioId = null);
 
 /// <summary>Página del catálogo de servicios: los ítems de la página y el total que cumple el filtro.</summary>
 public record clsPaginaServiciosDto(IReadOnlyList<clsServicioConexoDto> Items, int Total);
@@ -18,6 +20,18 @@ public record clsPaginaServiciosDto(IReadOnlyList<clsServicioConexoDto> Items, i
 /// </summary>
 public record clsImportarServiciosResultDto(
     int Filas, int Creadas, int Actualizadas, int Duplicadas, int Invalidas, IReadOnlyList<string> Errores);
+
+/// <summary>Una fila ya verificada por el front para <c>POST api/servicios-conexos/lote</c>, con los ids de municipio que escogió la persona.</summary>
+public record clsServicioEnLoteDto(
+    string? CodigoServicio, string? TipoServicio, string? Origen, string? Destino, string? Puerto, string? Ruta, string? TipoMaquina,
+    decimal? CostoUnitario, decimal? PrecioVenta, string? Unidad, DateOnly? Vigencia, string? Categoria, bool? Activo,
+    int? OrigenMunicipioId, int? DestinoMunicipioId);
+
+/// <param name="Fila">La posición de la fila en el arreglo enviado, desde 1.</param>
+public record clsServicioOmitidoDto(int Fila, string Motivo);
+
+/// <summary>Resultado de un lote: se crean las válidas y las demás se reportan con su motivo.</summary>
+public record clsLoteServiciosResultDto(int Creadas, IReadOnlyList<clsServicioOmitidoDto> Omitidas);
 
 /// <summary>Archivo generado (export de catálogo o plantilla por tipo) listo para descargar.</summary>
 public record clsArchivoDto(byte[] Contenido, string NombreArchivo, string ContentType);

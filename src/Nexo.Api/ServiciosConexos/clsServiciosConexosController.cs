@@ -16,6 +16,7 @@ public class clsServiciosConexosController(
     IQueryHandler<clsListarServiciosConexosQuery, clsPaginaServiciosDto> listar,
     ICommandHandler<clsCrearServicioConexoCommand, clsServicioConexoDto> crear,
     ICommandHandler<clsEditarServicioConexoCommand, clsServicioConexoDto> editar,
+    ICommandHandler<clsCrearServiciosConexosEnLoteCommand, clsLoteServiciosResultDto> crearEnLote,
     ICommandHandler<clsImportarServiciosConexosExcelCommand, clsImportarServiciosResultDto> importarExcel,
     IQueryHandler<clsExportarServiciosConexosExcelQuery, clsArchivoDto> exportarExcel,
     IQueryHandler<clsObtenerPlantillaServicioConexoQuery, clsArchivoDto> plantillaExcel)
@@ -41,7 +42,8 @@ public class clsServiciosConexosController(
     {
         var dto = await crear.Handle(new clsCrearServicioConexoCommand(
             req.CodigoServicio, req.TipoServicio, req.Origen, req.Destino, req.Puerto, req.Ruta, req.TipoMaquina,
-            req.CostoUnitario, req.Unidad, req.Vigencia, req.Categoria, req.Activo, req.PrecioVenta), ct);
+            req.CostoUnitario, req.Unidad, req.Vigencia, req.Categoria, req.Activo, req.PrecioVenta,
+            req.OrigenMunicipioId, req.DestinoMunicipioId), ct);
         return Created($"/api/servicios-conexos/{dto.Id}", dto);
     }
 
@@ -55,7 +57,22 @@ public class clsServiciosConexosController(
     public async Task<ActionResult<clsServicioConexoDto>> Editar(Guid id, [FromBody] clsEditarServicioConexoRequest req, CancellationToken ct = default)
         => Ok(await editar.Handle(new clsEditarServicioConexoCommand(
             id, req.CodigoServicio, req.TipoServicio, req.Origen, req.Destino, req.Puerto, req.Ruta, req.TipoMaquina,
-            req.CostoUnitario, req.Unidad, req.Vigencia, req.Categoria, req.Activo, req.PrecioVenta, req.LimpiarPrecioVenta ?? false), ct));
+            req.CostoUnitario, req.Unidad, req.Vigencia, req.Categoria, req.Activo, req.PrecioVenta, req.LimpiarPrecioVenta ?? false,
+            req.OrigenMunicipioId, req.DestinoMunicipioId), ct));
+
+    /// <summary>
+    /// Crea los servicios que el front ya verificó, cada uno con el id del municipio de origen y de destino que escogió la persona (el backend no los adivina por el nombre).
+    /// Es parcial: crea los válidos y reporta los omitidos con su fila y su motivo (municipio que falta o que no está en el catálogo, duplicado, dato inválido). Hasta 1.000 por lote.
+    /// </summary>
+    [HttpPost("lote")]
+    [Authorize(Roles = "ServiciosLogisticos,AdminTarifas,Admin")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<clsLoteServiciosResultDto>> CrearEnLote([FromBody] List<clsServicioEnLoteRequest> servicios, CancellationToken ct = default)
+        => Ok(await crearEnLote.Handle(new clsCrearServiciosConexosEnLoteCommand(
+            servicios.Select(s => s is null ? null! : new clsServicioEnLoteDto(
+                s.CodigoServicio, s.TipoServicio, s.Origen, s.Destino, s.Puerto, s.Ruta, s.TipoMaquina, s.CostoUnitario, s.PrecioVenta, s.Unidad, s.Vigencia,
+                s.Categoria, s.Activo, s.OrigenMunicipioId, s.DestinoMunicipioId)).ToList()), ct));
 
     /// <summary>Carga masiva desde Excel (.xlsx): columnas Codigo, Tipo Servicio, Origen,
     /// Destino, Puerto, Ruta, Tipo Maquina, Costo Unitario, Precio Venta, Unidad, Vigencia, Categoria, Activo.

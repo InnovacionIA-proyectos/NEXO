@@ -13,8 +13,16 @@ public class clsCrearServicioConexoCommandTests
     private readonly Mock<IServiciosConexosRepository> _repo = new();
     private readonly Mock<ICurrentUserPort> _usuarioActual = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository> _municipios = CatalogoVacio();
 
-    private clsCrearServicioConexoCommandHandler Handler() => new(_repo.Object, _usuarioActual.Object, _uow.Object);
+    private static Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository> CatalogoVacio()
+    {
+        var m = new Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository>();
+        m.Setup(x => x.ListarAsync(It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<clsMunicipio>)[]);
+        return m;
+    }
+
+    private clsCrearServicioConexoCommandHandler Handler() => new(_repo.Object, _municipios.Object, _usuarioActual.Object, _uow.Object);
 
     private static clsCrearServicioConexoCommand Comando(
         string codigo = "PRE_BSAT", string tipo = "Precinto", string? origen = null, string? destino = null,

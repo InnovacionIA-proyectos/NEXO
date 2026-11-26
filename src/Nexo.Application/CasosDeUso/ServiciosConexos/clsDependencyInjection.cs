@@ -9,6 +9,7 @@ public static class clsDependencyInjection
     public static IServiceCollection AddServiciosConexosUseCases(this IServiceCollection services) => services
         .AddScoped<ICommandHandler<clsCrearServicioConexoCommand, clsServicioConexoDto>, clsCrearServicioConexoCommandHandler>()
         .AddScoped<ICommandHandler<clsEditarServicioConexoCommand, clsServicioConexoDto>, clsEditarServicioConexoCommandHandler>()
+        .AddScoped<ICommandHandler<clsCrearServiciosConexosEnLoteCommand, clsLoteServiciosResultDto>, clsCrearServiciosConexosEnLoteCommandHandler>()
         .AddScoped<ICommandHandler<clsImportarServiciosConexosExcelCommand, clsImportarServiciosResultDto>, clsImportarServiciosConexosExcelCommandHandler>()
         .AddScoped<IQueryHandler<clsListarServiciosConexosQuery, clsPaginaServiciosDto>, clsListarServiciosConexosQueryHandler>()
         .AddScoped<IQueryHandler<clsExportarServiciosConexosExcelQuery, clsArchivoDto>, clsExportarServiciosConexosExcelQueryHandler>()
