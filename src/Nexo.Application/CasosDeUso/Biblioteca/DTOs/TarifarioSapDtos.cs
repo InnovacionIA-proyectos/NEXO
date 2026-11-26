@@ -23,7 +23,11 @@ public record clsConsultaTarifarioSap(
     /// contra el catálogo de municipios. Con los dos, el piso SICE-TAC oficial compara la ruta exacta por código; si falta
     /// alguno, por el texto del nombre de la ruta.</summary>
     string? OrigenDane = null,
-    string? DestinoDane = null);
+    string? DestinoDane = null,
+    /// <summary>Id de <c>tbl_municipios</c> del origen y del destino de la línea. Con ellos la consulta busca con los códigos SAP (<c>ZC_</c> y <c>ZTC_</c>) exactos del municipio;
+    /// sin ellos (líneas viejas) busca el municipio que se llama exactamente como el texto de la ruta. Nunca por «contiene».</summary>
+    int? OrigenMunicipioId = null,
+    int? DestinoMunicipioId = null);
 
 /// <summary>
 /// Resultado del motor: la tarifa de plaza seleccionada (si está vencida NUNCA se propone, solo se informa) y el candidato SICETAC

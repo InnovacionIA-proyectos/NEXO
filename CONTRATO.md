@@ -1131,6 +1131,12 @@ una línea de contenedor, unidad PORTACONTENEDORES). Si la línea los pide y no 
 **Devolución de contenedor.** El flete principal se busca con viaje VACÍO y 1 h + 1 h por defecto; la plaza SAP solo cuenta si coincide
 con la línea en consolidado, exclusivo y clase de contenedor.
 
+**Cómo se busca la ciudad.** Nunca se adivina por el nombre («Iza» está dentro de «Manizales», «Cali» dentro de «San Calixto»). La línea trae el municipio de su origen y de su destino
+(`origenMunicipioId`/`destinoMunicipioId`, escogidos del catálogo de municipios) y de él salen los códigos de cada fuente: SICE-TAC por código DANE; la plaza y el histórico de SAP por los
+códigos `ZC_` (ciudad) y `ZTC_` (zona) del municipio, comparados **exactos** (primero la tarifa directa `ZC_` y, si no hay, la de la zona `ZTC_`); la plaza propia por el id del municipio.
+Un municipio sin código SAP no trae tarifas SAP, y nunca las de otra ciudad. Solo en las líneas viejas que no traen municipio se usa el municipio que se llama **exactamente** como el texto
+de su ruta (sin tildes ni mayúsculas); la plaza propia sin id ya no busca por «contiene».
+
 **Orden de fuentes de plaza/histórico** — SAP oficial (match
 exacto) → SAP tolerante (por zona) → propia de NEXO (`tbl_tarifas_plaza`/
 `tbl_tarifas_plaza_historico`), ganando la primera VIGENTE (externa primero).

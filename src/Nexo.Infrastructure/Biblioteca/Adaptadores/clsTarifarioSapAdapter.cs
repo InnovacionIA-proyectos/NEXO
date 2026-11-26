@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text;
 using Nexo.Application.CasosDeUso.AjustesVigenciaPlaza.Interfaces;
+using Nexo.Application.CasosDeUso.Biblioteca;
 using Nexo.Application.CasosDeUso.Biblioteca.DTOs;
 using Nexo.Application.CasosDeUso.Biblioteca.Interfaces;
 using Nexo.Application.Common.Dtos;
+using Nexo.Domain.Catalogos.Entidades;
 using Nexo.Domain.Common;
 using Nexo.Domain.Costeo.Reglas;
 using Nexo.Domain.Enums;
@@ -47,9 +49,6 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
         [ClaseViaje.Extradimensionado] = 5,
     };
 
-    // "PTO" por "PUERTO" (zona SAP "ZC_PTO_BOLIVAR" vs ruta "Puerto Bolívar"). Lista corta a propósito: cada abreviatura nueva se agrega cuando aparezca un caso real.
-    private static readonly (string Abreviatura, string Completo)[] Abreviaturas = [("PTO", "PUERTO")];
-
     private readonly clsDbSolucionesTiDbContext? _dc;
     private readonly clsDwSiceDbContext? _dw;
     private readonly clsNexoDbContext _db;
@@ -91,11 +90,18 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
             : await IdVehiculoAsync(plaza.Codigo, ct) ?? await IdVehiculoAsync(c.ConfigVehiculo, ct);
         var carroceriaCod = await CodigoCarroceriaAsync(c.Carroceria, ct);
 
+        var catalogo = await CatalogoDeMunicipiosAsync(ct);
+        var municipiosOrigen = clsMunicipioDeLinea.Resolver(catalogo, c.OrigenMunicipioId, c.Origen);
+        var municipiosDestino = clsMunicipioDeLinea.Resolver(catalogo, c.DestinoMunicipioId, c.Destino);
+
         var (candidatas, criterio) = sinPlazaParaElVehiculo
             ? ([], "sin tarifa de plaza para este vehículo")
-            : await BuscarConZonasAsync(lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, c.Peso, origen, destino, ct);
+            : await BuscarConZonasAsync(lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, c.Peso, municipiosOrigen, municipiosDestino, ct);
 
-        var sicetac = await SicetacOficialAsync(c, origen, destino, claseContId, vehiculoId, carroceriaCod, ct);
+        // El piso SICE-TAC se compara por código DANE: el que trae la línea o, en las líneas viejas, el del municipio que se llama exactamente como su texto.
+        var sicetac = await SicetacOficialAsync(
+            c, origen, destino, c.OrigenDane ?? clsMunicipioDeLinea.DaneUnico(municipiosOrigen), c.DestinoDane ?? clsMunicipioDeLinea.DaneUnico(municipiosDestino),
+            claseContId, vehiculoId, carroceriaCod, ct);
 
         if (candidatas.Count == 0)
             return new clsResultadoTarifarioSap(null, Vencida: false, sicetac);
@@ -112,69 +118,28 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
         return new clsResultadoTarifarioSap(tarifa, vencida, sicetac);
     }
 
+    /// <summary>
+    /// Busca con el municipio de cada extremo de la línea (el que ya trae, o en las líneas viejas el que se llama exactamente como su texto) y sus códigos SAP exactos:
+    /// primero la tarifa directa (<c>ZC_</c>) y, si no hay, la de zona (<c>ZTC_</c>). Nada de «contiene».
+    /// </summary>
     private async Task<(List<clsSapTarifaPlaza> Candidatas, string Criterio)> BuscarConZonasAsync(
         int? lineaId, int? claseViajeId, int? claseContId, int? vehiculoId, string? carroceriaCod, decimal? peso,
-        string origen, string destino, CancellationToken ct)
+        IReadOnlyList<clsMunicipio> municipiosOrigen, IReadOnlyList<clsMunicipio> municipiosDestino, CancellationToken ct)
     {
-        var codigosOrigen = await CodigosDaneAsync(origen, ct);
-        var codigosDestino = await CodigosDaneAsync(destino, ct);
-
-        var candidatas = await BuscarAsync(
-            lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, peso,
-            t => codigosOrigen.Contains(t.Origen) || EF.Functions.Like(t.Origen, $"%{origen}%"),
-            t => codigosDestino.Contains(t.Destino) || EF.Functions.Like(t.Destino, $"%{destino}%"),
-            ct);
-        var criterio = $"directa · origen ~ '{origen}' · destino ~ '{destino}'";
-        if (candidatas.Count > 0) return (candidatas, criterio);
-
-        var zonas = await ZonasTarificacionAsync(ct);
-
-        // "Contiene" en las dos direcciones y con abreviaturas expandidas ("ZC_PTO_BOLIVAR" vs "Puerto Bolívar"); las zonas que no traen el nombre
-        // de la ciudad (p. ej. "VABURRA" = Medellín) se resuelven con tbl_municipios.NombreTarifasPlaza/ZonaTarificacion.
-        bool Coincide(string zonaTransporte, string texto)
+        foreach (var etapa in clsMunicipioDeLinea.EtapasSap(municipiosOrigen, municipiosDestino))
         {
-            var expandida = ExpandirAbreviaturas(zonaTransporte);
-            return expandida.Contains(texto) || texto.Contains(expandida);
+            var candidatas = await BuscarAsync(lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, peso, etapa.Origenes, etapa.Destinos, ct);
+            if (candidatas.Count > 0) return (candidatas, etapa.Criterio);
         }
-
-        var zonasOrigen = zonas.Where(z => Coincide(z.Transporte, origen)).Select(z => z.Zona).Distinct().ToList();
-        var zonasDestino = zonas.Where(z => Coincide(z.Transporte, destino)).Select(z => z.Zona).Distinct().ToList();
-
-        if (zonasOrigen.Count == 0) zonasOrigen = await ZonasPorMunicipioAsync(origen, ct);
-        if (zonasDestino.Count == 0) zonasDestino = await ZonasPorMunicipioAsync(destino, ct);
-
-        if (zonasOrigen.Count > 0 && zonasDestino.Count == 0)
-        {
-            foreach (var o in zonasOrigen)
-                candidatas.AddRange(await BuscarAsync(
-                    lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, peso,
-                    t => t.Origen == o,
-                    t => codigosDestino.Contains(t.Destino) || EF.Functions.Like(t.Destino, $"%{destino}%"),
-                    ct));
-            criterio = $"zona origen ({string.Join(",", zonasOrigen)}) · destino ~ '{destino}'";
-        }
-        else if (zonasOrigen.Count == 0 && zonasDestino.Count > 0)
-        {
-            foreach (var d in zonasDestino)
-                candidatas.AddRange(await BuscarAsync(
-                    lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, peso,
-                    t => codigosOrigen.Contains(t.Origen) || EF.Functions.Like(t.Origen, $"%{origen}%"),
-                    t => t.Destino == d,
-                    ct));
-            criterio = $"origen ~ '{origen}' · zona destino ({string.Join(",", zonasDestino)})";
-        }
-        else if (zonasOrigen.Count > 0 && zonasDestino.Count > 0)
-        {
-            foreach (var o in zonasOrigen)
-                foreach (var d in zonasDestino)
-                    candidatas.AddRange(await BuscarAsync(
-                        lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, peso,
-                        t => t.Origen == o, t => t.Destino == d, ct));
-            criterio = $"zonas ({string.Join(",", zonasOrigen)}) → ({string.Join(",", zonasDestino)})";
-        }
-
-        return (candidatas.GroupBy(t => t.Id).Select(g => g.First()).ToList(), criterio);
+        return ([], "sin municipio con código SAP para la ruta");
     }
+
+    private async Task<IReadOnlyList<clsMunicipio>> CatalogoDeMunicipiosAsync(CancellationToken ct) =>
+        (await _cache.GetOrCreateAsync("tarifario:municipios", async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = CacheTtl;
+            return (IReadOnlyList<clsMunicipio>)await _db.Municipios.AsNoTracking().ToListAsync(ct);
+        }))!;
 
     private static (clsCandidatoTarifaDto? Tarifa, bool Vencida) Seleccionar(
         clsConsultaTarifarioSap c, List<clsSapTarifaPlaza> candidatas, DateTime hoy,
@@ -303,11 +268,12 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
 
     private async Task<List<clsSapTarifaPlaza>> BuscarAsync(
         int? lineaId, int? claseViajeId, int? claseContId, int? vehiculoId, string? carroceriaCod, decimal? peso,
-        System.Linq.Expressions.Expression<Func<clsSapTarifaPlaza, bool>> filtroOrigen,
-        System.Linq.Expressions.Expression<Func<clsSapTarifaPlaza, bool>> filtroDestino,
-        CancellationToken ct)
+        IReadOnlyList<string> origenes, IReadOnlyList<string> destinos, CancellationToken ct)
     {
-        var query = _dc!.TarifasPlazaSap.Where(filtroOrigen).Where(filtroDestino);
+        // El origen y el destino de la tarifa tienen que ser EXACTAMENTE uno de los códigos SAP del municipio.
+        var codigosOrigen = origenes.ToList();
+        var codigosDestino = destinos.ToList();
+        var query = _dc!.TarifasPlazaSap.Where(t => codigosOrigen.Contains(t.Origen) && codigosDestino.Contains(t.Destino));
 
         if (lineaId is { } li) query = query.Where(t => t.LineaNegocio == li);
         if (claseViajeId is { } cv) query = query.Where(t => t.ClaseViaje == cv);
@@ -334,7 +300,7 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
     }
 
     private async Task<clsCandidatoTarifaDto?> SicetacOficialAsync(
-        clsConsultaTarifarioSap c, string origen, string destino,
+        clsConsultaTarifarioSap c, string origen, string destino, string? origenDane, string? destinoDane,
         int? claseContId, int? vehiculoId, string? carroceriaCod, CancellationToken ct)
     {
         if (_dw is null || c.ClaseViaje is null) return null;
@@ -376,9 +342,9 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
 
         // Con los dos municipios resueltos se compara exacto por código DANE: tblRutasSicetac lo guarda sin el cero a la izquierda del departamento (tbl_municipios "05001000" ~ DWSice "5001000").
         // El texto de la ruta es solo respaldo: "%YUMBO%-%CALI%" también coincide con "YUMBO - CALIMA" y se tomaría el valor más alto, de la ciudad equivocada.
-        var porDane = c.OrigenDane is not null && c.DestinoDane is not null;
-        var origenSinCeros = c.OrigenDane?.TrimStart('0');
-        var destinoSinCeros = c.DestinoDane?.TrimStart('0');
+        var porDane = origenDane is not null && destinoDane is not null;
+        var origenSinCeros = origenDane?.TrimStart('0');
+        var destinoSinCeros = destinoDane?.TrimStart('0');
         clsRutaSicetacDw? top = null;
         foreach (var unidad in unidades)
         {
@@ -404,7 +370,7 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
             "sicetac", valor,
             $"{top.NombreRuta} · {top.Configuracion} · {top.NombreTipoCarga} · {top.NombreUnidadTransporte} · vía estándar",
             $"oficial · periodo {periodo} · CARGADO · carga '{tipoCarga}' · unidad '{top.NombreUnidadTransporte}' · configuración {config}" +
-                (porDane ? $" · ruta DANE {c.OrigenDane}-{c.DestinoDane}" : string.Empty), 1,
+                (porDane ? $" · ruta DANE {origenDane}-{destinoDane}" : string.Empty), 1,
             ValorPisoBase: top.Valor, ValorTiemposLogisticos: valor - top.Valor, Configuracion: top.Configuracion);
     }
 
@@ -497,71 +463,6 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
                 .FirstOrDefaultAsync(ct);
         });
         return string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
-    }
-
-    private async Task<List<(string Zona, string Transporte)>> ZonasTarificacionAsync(CancellationToken ct)
-    {
-        var zonas = await _cache.GetOrCreateAsync("tarifario:zonas-tarificacion", async e =>
-        {
-            e.AbsoluteExpirationRelativeToNow = CacheTtl;
-            var lista = await _dc!.ZonasTarificacion.ToListAsync(ct);
-            return lista
-                .Select(z => (Zona: z.IdZonaTarificacion.Trim(), Transporte: Normalizar(z.IdZonaTransporte)))
-                .ToList();
-        });
-        return zonas!;
-    }
-
-    private static string ExpandirAbreviaturas(string zona)
-    {
-        foreach (var (abreviatura, completo) in Abreviaturas)
-            if (zona.Contains(abreviatura)) return zona.Replace(abreviatura, completo);
-        return zona;
-    }
-
-    /// <summary>
-    /// Antes de rendirse busca el municipio por nombre (contención en las 2 direcciones, como <see cref="CodigosDaneAsync"/>) y devuelve sus códigos de zona ya sembrados (<c>NombreTarifasPlaza</c>/<c>ZonaTarificacion</c>).
-    /// </summary>
-    private async Task<List<string>> ZonasPorMunicipioAsync(string textoNormalizado, CancellationToken ct)
-    {
-        var municipios = await _cache.GetOrCreateAsync("tarifario:municipios-zonas", async e =>
-        {
-            e.AbsoluteExpirationRelativeToNow = CacheTtl;
-            return await _db.Municipios.AsNoTracking()
-                .Where(m => m.NombreTarifasPlaza != null || m.ZonaTarificacion != null)
-                .Select(m => new { m.Municipio, m.NombreTarifasPlaza, m.ZonaTarificacion })
-                .ToListAsync(ct);
-        });
-
-        // Exacto primero, contención como último recurso (mismo motivo que clsTarifaPlazaInternaAdapter.ResolverMunicipiosAsync): "Buenaventura" contiene a "Ventura" (Cañar/Ecuador).
-        var exactos = municipios!.Where(m => Normalizar(m.Municipio) == textoNormalizado).ToList();
-        var candidatos = exactos.Count > 0
-            ? exactos
-            : municipios!.Where(m => { var n = Normalizar(m.Municipio); return n.Length > 0 && (textoNormalizado.Contains(n) || n.Contains(textoNormalizado)); }).ToList();
-
-        return candidatos
-            .SelectMany(m => new[] { m.NombreTarifasPlaza, m.ZonaTarificacion })
-            .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c!)
-            .Distinct()
-            .ToList();
-    }
-
-    private async Task<List<string>> CodigosDaneAsync(string ciudad, CancellationToken ct)
-    {
-        var municipios = await _cache.GetOrCreateAsync("prop:dane-municipios", async e =>
-        {
-            e.AbsoluteExpirationRelativeToNow = CacheTtl;
-            var todos = await _dc!.CentrosPobladosDane
-                .Select(d => new { d.CodigoCentroPoblado, d.NombreMunicipio })
-                .ToListAsync(ct);
-            return todos.Select(d => (Codigo: d.CodigoCentroPoblado.Trim(), Nombre: Normalizar(d.NombreMunicipio))).ToList();
-        });
-        return municipios!
-            .Where(m => m.Nombre.Contains(ciudad) || ciudad.Contains(m.Nombre))
-            .Select(m => m.Codigo)
-            .Distinct()
-            .ToList();
     }
 
     private static decimal? ParseValor(string valor) => clsImporteParser.Parse(valor);
