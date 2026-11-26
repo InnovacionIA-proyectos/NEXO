@@ -1,5 +1,6 @@
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Trabajos.Interfaces;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Ports;
@@ -24,6 +25,7 @@ public sealed class clsCostearLineaCommandHandler(
     IPendientesDeCosteoPort pendientes,
     ILineasCosteadasPort lineas,
     ICotizacionRepository cotizaciones,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsCostearLineaCommand, Unit>
 {
@@ -49,6 +51,7 @@ public sealed class clsCostearLineaCommandHandler(
                 command.TrabajoId, command.SolicitudId, command.LineaId, motivo), ct);
 
             await uow.SaveChangesAsync(ct);
+            await estadoDeSolicitud.RecalcularAsync(command.SolicitudId, ct);
             return Unit.Value;
         }
 
@@ -60,6 +63,8 @@ public sealed class clsCostearLineaCommandHandler(
             command.TrabajoId, command.LineaId, resultado.Valor!.Value, resultado.Fuente!), ct);
 
         await uow.SaveChangesAsync(ct);
+        // Después de confirmar: la última línea en terminar ve a todas las demás ya guardadas y deja la solicitud Autocosteada.
+        await estadoDeSolicitud.RecalcularAsync(command.SolicitudId, ct);
         return Unit.Value;
     }
 

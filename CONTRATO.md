@@ -655,7 +655,7 @@ interface SolicitudDto {
   id: UUID; clienteId: UUID; clienteNombre: string | null
   tipo: "Spot" | "Licitacion"; modalidad: ModalidadSolicitud | null
   deadline: FechaISO | null; probabilidadCierre: Decimal | null; valorEstimado: Decimal | null
-  scorePrioridad: Decimal; estado: "Pendiente" | "EnCosteo" | "Entregada" | "Descartada"
+  scorePrioridad: Decimal; estado: "Pendiente" | "EnCosteo" | "Autocosteada" | "Entregada" | "Descartada"
   createdAt: FechaISO; lineas: LineaSolicitudDto[]
   notas: string | null                           // observaciones comerciales
 }
@@ -665,7 +665,7 @@ interface BandejaItemDto {                       // fila de GET /api/solicitudes
   lineas: number; fleteTotal: Decimal | null; lineasSinFlete: number
   fechaCaptura: FechaISO
   atencion: "pendiente" | "automatico" | "administrador" | string
-  vigencia: "vigente" | "vencida"                // por Fecha Límite (deadline), no por antigüedad de la captura; sin deadline = "vigente"
+  vigencia: "vigente" | "vencida" | "no_aplica"  // por Fecha Límite (deadline), no por antigüedad de la captura; sin deadline = "vigente". Solo aplica en estado Pendiente o EnCosteo; Autocosteada, Entregada y Descartada = "no_aplica"
   resultado: "SinDefinir" | "Ganada" | "Perdida" | null // de la cotización; null si no hay. Con varias: la que tenga resultado distinto de SinDefinir (la más reciente), si no la más reciente
 }
 interface DesgloseScoreDto { total: number; urgencia: number; valor: number; probabilidad: number; tipo: number }
@@ -831,7 +831,7 @@ interface BibliotecaItemDto {
 
 interface CumplimientoDto {
   desde: FechaISO | null; hasta: FechaISO | null // eco del filtro (null = sin límite), igual que KpisPilotoDto
-  totalSolicitudes: number; pendientes: number; enCosteo: number; entregadas: number; descartadas: number
+  totalSolicitudes: number; pendientes: number; enCosteo: number; autocosteadas: number; entregadas: number; descartadas: number
   licitacionesTotal: number; licitacionesPerdidas: number; porcentajeLicitacionesPerdidas: number
   entregadasConDeadline: number; entregadasATiempo: number; cumplimientoSla: number
 }
@@ -963,14 +963,25 @@ Formato de cada endpoint:
 
 | Query | | Tipo | Restricción |
 |---|---|---|---|
-| `estado` | *opcional* | string | `EstadoSolicitud` |
-| `atencion` | *opcional* | string | `pendientes` \| `automatico` \| `administrador` \| `atendidas` \| `todas`. Sin filtros → cola de pendientes (ver abajo) |
+| `estado` | *opcional* | string | `EstadoSolicitud` (`Pendiente`, `EnCosteo`, `Autocosteada`, `Entregada`, `Descartada`). Con `estado` y sin `atencion`, **no** se aplican condiciones sobre las líneas: trae exactamente las de ese estado |
+| `atencion` | *opcional* | string | `encosteo` \| `pendientes` \| `automatico` \| `administrador` \| `atendidas` \| `todas`. Sin filtros → cola de pendientes (ver abajo). **`encosteo`**: solo por estado (Pendiente o EnCosteo), sin condiciones sobre las líneas: es el filtro «En costeo» de la Bandeja |
 | `desde`, `hasta` | *opcional* | fecha ISO | rango de fecha de captura |
-| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) vs. "ahora"; una solicitud **sin deadline cuenta como vigente** |
+| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) vs. "ahora"; una solicitud **sin deadline cuenta como vigente**. **Solo las solicitudes en costeo (Pendiente o EnCosteo) tienen vigencia**: Autocosteada, Entregada y Descartada llegan como `no_aplica` y no salen ni en `vigente` ni en `vencida` |
 | `resultado` | *opcional* | string | `esperando` \| `ganada` \| `perdida`. Valor desconocido → `400 RESULTADO_INVALIDO` |
 | `orderBy` | *opcional* | string | ignorado: siempre ordena por score |
 | `page` | *opcional* | int | ≥ 1, def. 1 |
 | `pageSize` | *opcional* | int | 1–200, def. 50 |
+
+**Estado «Autocosteada».** El estado de la solicitud **sigue a sus líneas**: si tiene al menos una línea y **todas** quedaron con flete automático (`estadoLinea = autoResuelta`) es `Autocosteada` y se guarda la fecha en que quedó así
+(`AutocosteadaAt`); si una `Autocosteada` deja de cumplirlo vuelve a `EnCosteo`. `Pendiente` y `EnCosteo` no cambian por sí solas; `Entregada` y `Descartada` nunca se tocan. Se recalcula tras cada cambio de las líneas:
+al capturar, al terminar el costeo en segundo plano (o al volver a costear una línea), al agregar o editar un flete a mano (**editar el flete de una línea automática la deja `revisada`**), al rechazar o deshacer el rechazo de una línea,
+al cambiar el vehículo, al aplicar propuestas y al cargar líneas nuevas. Abrir la Mesa **no** cambia una `Autocosteada` (sí pasa una `Pendiente` a `EnCosteo`).
+
+| Desde | Hacia | Cuándo |
+|---|---|---|
+| Pendiente / EnCosteo | Autocosteada | todas las líneas quedan con flete automático |
+| Autocosteada | EnCosteo | una línea deja de ser automática (flete a mano, rechazada, sin flete) |
+| Autocosteada | Entregada / Descartada | se entrega o se descarta como cualquier otra |
 
 **La misma consulta sirve a todos los roles.** Para `Comercial` se limita **antes** a las solicitudes
 que él mismo creó; el resto de los roles ve todo. Los filtros de
@@ -2264,12 +2275,14 @@ compartido con `kpis-piloto`.
 
 Qué filtra cada cosa:
 
-- **Pendientes, En costeo, Entregadas, Descartadas y Total** → solicitudes **creadas** en el
+- **Pendientes, En costeo, Autocosteadas, Entregadas, Descartadas y Total** → solicitudes **creadas** en el
   rango (`Solicitud.CreatedAt`). Para *Descartadas* no existe fecha de descarte: se aproxima
   por la de creación.
 - **Cumplimiento SLA** (`entregadasConDeadline`, `entregadasATiempo`, `cumplimientoSla`) →
-  cotizaciones **entregadas** en el rango (`EntregadaAt`). Es el % de cotizaciones entregadas
-  con `Deadline` informado que se entregaron a tiempo (`EntregadaAt <= Deadline`); la fórmula
+  cotizaciones **entregadas** en el rango (`EntregadaAt`) **más** las solicitudes que están `Autocosteada` con fecha límite, filtradas por la fecha en que quedaron así (`AutocosteadaAt`):
+  una autocosteada cuenta como atendida a tiempo si `AutocosteadaAt <= Deadline`. Las que después se entregan dejan de estar `Autocosteada` y las cuenta su entrega.
+  Es el % de las atendidas
+  con `Deadline` informado que llegaron a tiempo (las entregadas, con `EntregadaAt <= Deadline`); la fórmula
   no cambió (no cuenta las vencidas sin entregar: aceptado por negocio). Por eso una solicitud
   creada antes del rango pero entregada dentro **sí** cuenta en el SLA y **no** en la tarjeta.
 - **Licitaciones** (`licitacionesTotal`, `licitacionesPerdidas`, `porcentajeLicitacionesPerdidas`)
@@ -3173,7 +3186,7 @@ Viajan como el string exacto (ver [§1.6](#16-enums-se-mandan-y-devuelven-como-t
 RolUsuario            AdminBiblioteca · LiderProceso · ServiciosLogisticos · Admin · Comercial · AdminTarifas
 TipoSolicitud          Spot · Licitacion
 ModalidadSolicitud     Importacion · Exportacion · Nacional · Extradimensionada · CargaGeneral
-EstadoSolicitud        Pendiente · EnCosteo · Entregada · Descartada
+EstadoSolicitud        Pendiente · EnCosteo · Autocosteada · Entregada · Descartada
 TipologiaCarga         Contenedor · CargaSuelta · GranelSolido · GranelLiquido · Alimentos · Refrigerados · CargaSeca
 EstadoLinea            PorCostear · AutoResuelta · Revisada · Rechazada
 TipoPendienteDeCosteo  Tecnica · Manual

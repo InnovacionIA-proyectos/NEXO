@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Costeo;
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
@@ -26,6 +27,7 @@ public class clsRecostearLineaCommandTests
     private readonly Mock<ILineasCosteadasPort> _lineas = new();
     private readonly Mock<ICotizacionRepository> _cotizaciones = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<IEstadoDeSolicitudPort> _estado = new();
 
     private static readonly Guid Trabajo = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     private static readonly Guid clsSolicitud = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
@@ -39,7 +41,7 @@ public class clsRecostearLineaCommandTests
     }
 
     private clsRecostearLineaCommandHandler Handler() =>
-        new(_propuesta.Object, _pendientes.Object, _lineas.Object, _cotizaciones.Object, _uow.Object);
+        new(_propuesta.Object, _pendientes.Object, _lineas.Object, _cotizaciones.Object, _estado.Object, _uow.Object);
 
     private void CuandoLaPropuestaEs(clsDecisionDeFlujo d) =>
         _propuesta.Setup(p => p.ProponerParaLineaAsync(Linea, It.IsAny<CancellationToken>())).ReturnsAsync(d);
@@ -61,6 +63,19 @@ public class clsRecostearLineaCommandTests
         _pendientes.Verify(p => p.MarcarResueltoAsync(
             Trabajo, Linea, TipoPendienteDeCosteo.Manual, It.IsAny<CancellationToken>()), Times.Once);
         _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Si_ahora_resuelve_automatico_recalcula_el_estado_de_la_solicitud_y_si_no_lo_deja_como_estaba()
+    {
+        CuandoLaPropuestaEs(Automatica(1_100_000m, "plaza", "La plaza vigente supera el piso."));
+        await Handler().Handle(new clsRecostearLineaCommand(Trabajo, clsSolicitud, Linea));
+        _estado.Verify(e => e.RecalcularAsync(clsSolicitud, It.IsAny<CancellationToken>()), Times.Once);
+
+        _estado.Invocations.Clear();
+        CuandoLaPropuestaEs(ConsultaCompleta(null, null, "Ninguna fuente trae un valor."));
+        await Handler().Handle(new clsRecostearLineaCommand(Trabajo, clsSolicitud, Linea));
+        _estado.Verify(e => e.RecalcularAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

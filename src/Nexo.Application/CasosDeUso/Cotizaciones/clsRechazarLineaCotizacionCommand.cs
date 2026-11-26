@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Nexo.Application.CasosDeUso.Cotizaciones.DTOs;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Exceptions;
 using Nexo.Application.Common.Ports;
@@ -23,6 +24,7 @@ public sealed class clsRechazarLineaCotizacionCommandHandler(
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
     TimeProvider clock,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsRechazarLineaCotizacionCommand, clsLineaRechazoDto>
 {
@@ -61,6 +63,8 @@ public sealed class clsRechazarLineaCotizacionCommandHandler(
         auditoria.Registrar(usuarioActual.Id, "cotizaciones", c.Id, "rechazar_linea",
             JsonSerializer.Serialize(new { lineaSolicitudId = linea.Id, motivo }));
         await uow.SaveChangesAsync(ct);
+        // Una línea rechazada no tiene flete automático: una Autocosteada pasa a En Costeo.
+        await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
 
         return new clsLineaRechazoDto(linea.Id, "rechazada", motivo, linea.RechazadaAt);
     }

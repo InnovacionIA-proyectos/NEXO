@@ -35,6 +35,7 @@ public sealed class clsCambiarVehiculoLineaCommandHandler(
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
     TimeProvider clock,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsCambiarVehiculoLineaCommand, clsLineaVehiculoDto>
 {
@@ -80,6 +81,8 @@ public sealed class clsCambiarVehiculoLineaCommandHandler(
                 tipoVehiculo = vehiculo.TipoVehiculo, carroceria = vehiculo.Carroceria, fleteEliminado,
             }));
         await uow.SaveChangesAsync(ct);
+        // Sin flete la línea deja de ser automática: una Autocosteada pasa a En Costeo.
+        await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
 
         // La propuesta lee de la base: por eso va DESPUÉS de guardar el vehículo nuevo.
         var propuesta = await ProponerAsync(c.SolicitudId, linea.Id, ct);

@@ -53,7 +53,7 @@ public sealed class clsCapturarSolicitudCommandHandler(
     IConfiguracionesVehiculoPort vehiculosCatalogo, IAliasCatalogoPort aliasCatalogo, IVehiculosNexoPort vehiculosNexo,
     IMunicipiosRepository municipiosCatalogo, IClientesPort clientes, IClientesDwPort clientesDw,
     IPropuestaTarifaPort propuestas, IAuditoriaPort auditoria, ICurrentUserPort usuarioActual,
-    TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow, IServiceScopeFactory scopes)
+    TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow, IServiceScopeFactory scopes, IEstadoDeSolicitudPort estadoDeSolicitud)
     : ICommandHandler<clsCapturarSolicitudCommand, clsCapturaResultDto>
 {
     private const int UmbralCosteoDiferido = 10;
@@ -178,6 +178,8 @@ public sealed class clsCapturarSolicitudCommandHandler(
         }
 
         var (fletes, porCostear) = await AutoCostearAsync(solicitudes, propuestas, auditoria, uow, solicitud, usuarioActual.Id, ct);
+        // Con todas las líneas autocosteadas la solicitud queda Autocosteada.
+        await estadoDeSolicitud.RecalcularAsync(solicitud.Id, ct);
         return new clsCapturaResultDto(
             solicitud.Id, solicitud.Lineas.Count, rutasCreadas, vehiculosCreados, solicitud.ScorePrioridad,
             fletes, porCostear, CosteoEnProceso: false);
@@ -276,11 +278,13 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 var props = scope.ServiceProvider.GetRequiredService<IPropuestaTarifaPort>();
                 var audit = scope.ServiceProvider.GetRequiredService<IAuditoriaPort>();
                 var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var estado = scope.ServiceProvider.GetRequiredService<IEstadoDeSolicitudPort>();
 
                 var solicitud = await repo.ObtenerConLineasAsync(solicitudId, CancellationToken.None);
                 if (solicitud is null) return;
 
                 await AutoCostearAsync(repo, props, audit, unitOfWork, solicitud, usuarioId, CancellationToken.None);
+                await estado.RecalcularAsync(solicitudId, CancellationToken.None);
             }
             catch (Exception)
             {

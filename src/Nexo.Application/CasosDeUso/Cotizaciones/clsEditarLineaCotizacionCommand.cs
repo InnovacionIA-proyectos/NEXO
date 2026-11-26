@@ -1,6 +1,7 @@
 using System.Globalization;
 using Nexo.Application.CasosDeUso.Cotizaciones.DTOs;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Mappers;
 using Nexo.Application.CasosDeUso.ReglasSoloSicetac.Interfaces;
 using Nexo.Application.Common.Abstractions;
@@ -39,6 +40,7 @@ public sealed class clsEditarLineaCotizacionCommandHandler(
     IPropuestaTarifaPort propuestas,
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsEditarLineaCotizacionCommand, clsCotizacionDto>
 {
@@ -104,6 +106,9 @@ public sealed class clsEditarLineaCotizacionCommandHandler(
                 $"{{\"lineaSolicitudId\":\"{command.LineaSolicitudId}\",\"valorAnterior\":{anterior},\"fuenteAnterior\":\"{fuenteAnterior}\"," +
                 $"\"valorNuevo\":{command.ValorFlete},\"fuenteNueva\":\"{FuenteFlete.Manual}\",\"confirmadoSinPiso\":{(pisoVerificado ? "false" : "true")}}}"));
         await uow.SaveChangesAsync(ct);
+        // Un flete editado a mano ya no es automático: la línea pasa a Revisada y una Autocosteada vuelve a En Costeo.
+        await lineasSolicitud.MarcarRevisadasAsync([command.LineaSolicitudId], ct);
+        await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
         return c.ToDto();
     }
 }

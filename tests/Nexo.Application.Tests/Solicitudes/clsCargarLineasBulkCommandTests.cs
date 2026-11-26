@@ -25,6 +25,7 @@ public class clsCargarLineasBulkCommandTests
     private readonly Mock<IPublicadorDeMensajes> _publicador = new();
     private readonly Mock<IRegistroDeTrabajos> _trabajos = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<IEstadoDeSolicitudPort> _estado = new();
     private readonly clsFakeTimeProvider _clock = new();
 
     private static readonly Guid UsuarioId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -33,7 +34,7 @@ public class clsCargarLineasBulkCommandTests
     {
         _usuarioActual.SetupGet(u => u.Id).Returns(UsuarioId);
         return new(_solicitudes.Object, _auditoria.Object, _usuarioActual.Object,
-                   _publicador.Object, _trabajos.Object, _clock, _uow.Object);
+                   _publicador.Object, _trabajos.Object, _clock, _estado.Object, _uow.Object);
     }
 
     private static clsCargarLineasBulkCommand Comando(Guid solicitudId, int lineas = 3) =>
@@ -61,6 +62,21 @@ public class clsCargarLineasBulkCommandTests
         Assert.Equal(3, publicado.TotalLineas);
         Assert.Equal(UsuarioId, publicado.SolicitadoPor);
         Assert.Equal(_clock.Fijo, publicado.SolicitadoEn);
+    }
+
+    [Fact]
+    public async Task Las_lineas_nuevas_llegan_sin_costear_asi_que_se_recalcula_el_estado_de_la_solicitud_despues_de_guardar()
+    {
+        var solicitudId = Guid.NewGuid();
+        _solicitudes.Setup(r => r.ObtenerBasicoAsync(solicitudId, default))
+            .ReturnsAsync(new clsSolicitud { Id = solicitudId, Estado = EstadoSolicitud.Autocosteada });
+        var orden = new List<string>();
+        _uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => orden.Add("guardar")).ReturnsAsync(1);
+        _estado.Setup(e => e.RecalcularAsync(solicitudId, It.IsAny<CancellationToken>())).Callback(() => orden.Add("recalcular")).Returns(Task.CompletedTask);
+
+        await Handler().Handle(Comando(solicitudId));
+
+        Assert.Equal(new[] { "guardar", "recalcular" }, orden);
     }
 
     [Fact]

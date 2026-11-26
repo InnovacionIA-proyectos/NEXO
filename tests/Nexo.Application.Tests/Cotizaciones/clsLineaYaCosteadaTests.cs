@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
 using Nexo.Application.Common;
@@ -31,11 +32,11 @@ public class clsLineaYaCosteadaTests
 
     private clsAgregarLineaCotizacionCommandHandler Agregar() => new(
         _cotizaciones.Object, _lineasSolicitud.Object, _historicas.Object, _propuestas.Object,
-        _auditoria.Object, _usuario.Object, TimeProvider.System, _uow.Object);
+        _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private clsAplicarPropuestasCommandHandler Aplicar() => new(
         _cotizaciones.Object, _lineasSolicitud.Object, _propuestas.Object, _solicitudes.Object,
-        _auditoria.Object, _usuario.Object, _uow.Object);
+        _auditoria.Object, _usuario.Object, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private static clsCotizacionLinea Flete(Guid? lineaId) => new() { LineaSolicitudId = lineaId, ValorFlete = 1_000_000m, Fuente = FuenteFlete.Manual };
 
