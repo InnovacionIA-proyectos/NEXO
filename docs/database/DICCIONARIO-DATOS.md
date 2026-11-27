@@ -1,6 +1,6 @@
 # Diccionario de datos de NEXO
 
-Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada columna, sus llaves e índices y de dónde salen sus datos.
+Qué guarda cada una de las 47 tablas de la base de NEXO, qué significa cada columna, sus llaves e índices y de dónde salen sus datos.
 
 > **Dónde viven:** la aplicación usa la base propia, `dbTarifario_Nexo_Pruebas` (esquema `dbo`). Las pruebas del CI usan `dbInformesAutomatizados_Pruebas`, esquema `db_NEXO`, con la misma estructura de tablas. Detalle en [`database/README.md`](../../database/README.md#ambientes).
 
@@ -33,51 +33,52 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 15. [`tbl_tipos_mercancia_catalogo`](#15-tbl_tipos_mercancia_catalogo)
 16. [`tbl_tipos_carroceria_catalogo`](#16-tbl_tipos_carroceria_catalogo)
 17. [`tbl_servicios_conexos`](#17-tbl_servicios_conexos)
+18. [`tbl_servicios_conexos_zonas`](#18-tbl_servicios_conexos_zonas)
 
 **C. Solicitudes y costeo**
-18. [`tbl_solicitudes`](#18-tbl_solicitudes)
-19. [`tbl_lineas_solicitud`](#19-tbl_lineas_solicitud)
-20. [`tbl_lineas_pendientes_de_costeo`](#20-tbl_lineas_pendientes_de_costeo)
-21. [`tbl_trabajos_auto_costeo`](#21-tbl_trabajos_auto_costeo)
+19. [`tbl_solicitudes`](#19-tbl_solicitudes)
+20. [`tbl_lineas_solicitud`](#20-tbl_lineas_solicitud)
+21. [`tbl_lineas_pendientes_de_costeo`](#21-tbl_lineas_pendientes_de_costeo)
+22. [`tbl_trabajos_auto_costeo`](#22-tbl_trabajos_auto_costeo)
 
 **D. Cotizaciones**
-22. [`tbl_cotizaciones`](#22-tbl_cotizaciones)
-23. [`tbl_cotizacion_lineas`](#23-tbl_cotizacion_lineas)
-24. [`tbl_cotizacion_conexos`](#24-tbl_cotizacion_conexos)
+23. [`tbl_cotizaciones`](#23-tbl_cotizaciones)
+24. [`tbl_cotizacion_lineas`](#24-tbl_cotizacion_lineas)
+25. [`tbl_cotizacion_conexos`](#25-tbl_cotizacion_conexos)
 
 **E. Biblioteca de tarifas**
-25. [`tbl_tarifas_historicas`](#25-tbl_tarifas_historicas)
-26. [`tbl_reglas_solo_sicetac`](#26-tbl_reglas_solo_sicetac)
-27. [`tbl_ajustes_vigencia_plaza`](#27-tbl_ajustes_vigencia_plaza)
-28. [`tbl_tarifas_plaza`](#28-tbl_tarifas_plaza)
-29. [`tbl_tarifas_plaza_historico`](#29-tbl_tarifas_plaza_historico)
+26. [`tbl_tarifas_historicas`](#26-tbl_tarifas_historicas)
+27. [`tbl_reglas_solo_sicetac`](#27-tbl_reglas_solo_sicetac)
+28. [`tbl_ajustes_vigencia_plaza`](#28-tbl_ajustes_vigencia_plaza)
+29. [`tbl_tarifas_plaza`](#29-tbl_tarifas_plaza)
+30. [`tbl_tarifas_plaza_historico`](#30-tbl_tarifas_plaza_historico)
 
 **F. Priorización**
-30. [`tbl_cadena_priorizacion`](#30-tbl_cadena_priorizacion)
-31. [`tbl_parametros_score`](#31-tbl_parametros_score)
+31. [`tbl_cadena_priorizacion`](#31-tbl_cadena_priorizacion)
+32. [`tbl_parametros_score`](#32-tbl_parametros_score)
 
 **G. Plan de cargue (cubicación 3D)**
-32. [`tbl_planes_cargue`](#32-tbl_planes_cargue)
-33. [`tbl_rechazos_cubicacion_linea`](#33-tbl_rechazos_cubicacion_linea)
-34. [`tbl_items_plan_cargue`](#34-tbl_items_plan_cargue)
-35. [`tbl_colocaciones_cargue`](#35-tbl_colocaciones_cargue)
+33. [`tbl_planes_cargue`](#33-tbl_planes_cargue)
+34. [`tbl_rechazos_cubicacion_linea`](#34-tbl_rechazos_cubicacion_linea)
+35. [`tbl_items_plan_cargue`](#35-tbl_items_plan_cargue)
+36. [`tbl_colocaciones_cargue`](#36-tbl_colocaciones_cargue)
 
 **H. Auditoría**
-36. [`tbl_audit_log`](#36-tbl_audit_log)
+37. [`tbl_audit_log`](#37-tbl_audit_log)
 
 **I. Inteligencia artificial**
-37. [`tbl_ia_uso`](#37-tbl_ia_uso)
-38. [`tbl_asistente_conversaciones`](#38-tbl_asistente_conversaciones)
-39. [`tbl_asistente_mensajes`](#39-tbl_asistente_mensajes)
-40. [`tbl_asistente_herramientas_uso`](#40-tbl_asistente_herramientas_uso)
-41. [`tbl_asistente_acciones`](#41-tbl_asistente_acciones)
-42. [`tbl_asistente_preferencias`](#42-tbl_asistente_preferencias)
+38. [`tbl_ia_uso`](#38-tbl_ia_uso)
+39. [`tbl_asistente_conversaciones`](#39-tbl_asistente_conversaciones)
+40. [`tbl_asistente_mensajes`](#40-tbl_asistente_mensajes)
+41. [`tbl_asistente_herramientas_uso`](#41-tbl_asistente_herramientas_uso)
+42. [`tbl_asistente_acciones`](#42-tbl_asistente_acciones)
+43. [`tbl_asistente_preferencias`](#43-tbl_asistente_preferencias)
 
 **J. Mensajería e infraestructura**
-43. [`InboxState`](#43-inboxstate)
-44. [`OutboxMessage`](#44-outboxmessage)
-45. [`OutboxState`](#45-outboxstate)
-46. [`__EFMigrationsHistory`](#46-__efmigrationshistory)
+44. [`InboxState`](#44-inboxstate)
+45. [`OutboxMessage`](#45-outboxmessage)
+46. [`OutboxState`](#46-outboxstate)
+47. [`__EFMigrationsHistory`](#47-__efmigrationshistory)
 
 **[Apéndice: enums](#apéndice-enums)**
 
@@ -407,7 +408,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `Departamento` | `nvarchar(150)` | No |  | Nombre normalizado |
 | `Pais` | `nvarchar(2)` | No |  | `CO`, `VE` o `EC` |
 | `NombreTarifasPlaza` | `nvarchar(60)` | Sí |  | Código `ZC_...` con que SAP nombra el municipio en el Tarifario; `NULL` si SAP no tiene código para él. Un código pertenece a un solo municipio |
-| `ZonaTarificacion` | `nvarchar(60)` | Sí |  | Zona `ZTC_...` a la que `tblZonasTarificacionRelacion` asigna ese código; `NULL` si el código no está en la relación |
+| `ZonaTarificacion` | `nvarchar(60)` | Sí |  | Zona `ZTC_...` a la que `tblZonasTarificacionRelacion` asigna ese código; `NULL` si el código no está en la relación. También la usa `tbl_servicios_conexos_zonas` |
 
 **Llaves e índices:** PK `PK_tbl_municipios` (Id); Único `IX_tbl_municipios_CodigoDane_Pais` (CodigoDane, Pais); Índice `IX_tbl_municipios_NombreTarifasPlaza` (NombreTarifasPlaza).
 
@@ -551,7 +552,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 | `Categoria` | `nvarchar(20)` | No | `'logistico'` | `logistico` o `adicional` |
 | `Origen` | `nvarchar(150)` | No | `'NO APLICA'` | Ciudad (logísticos) u origen (adicionales). Texto plano, no FK: nombre canónico de `tbl_municipios` si cruza, texto del Excel si es un peaje o corredor |
 | `Destino` | `nvarchar(150)` | No | `'NO APLICA'` | Solo acompañamiento vehicular; misma regla que `Origen` |
-| `OrigenMunicipioId` | `int` | Sí |  | Municipio de `Origen` (`tbl_municipios.Id`), el mismo id que usan las líneas. `NULL` = sin municipio (precinto, o lo que todavía no se ha ligado) |
+| `OrigenMunicipioId` | `int` | Sí |  | Municipio de `Origen` (`tbl_municipios.Id`), el mismo id que usan las líneas. `NULL` = sin municipio: precinto, servicio de región (sus zonas van en `tbl_servicios_conexos_zonas`) o lo que todavía no se ha ligado |
 | `DestinoMunicipioId` | `int` | Sí |  | Municipio de `Destino`; misma regla. Vacío en almacenamiento e ITR |
 | `Puerto` | `nvarchar(50)` | No | `'NO APLICA'` | Terminal del puerto (solo ITR) |
 | `Ruta` | `nvarchar(50)` | No | `'NO APLICA'` | Tipo de ruta (solo servicios por ruta) |
@@ -568,18 +569,41 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 **Llaves e índices:** PK `PK_servicios_conexos` (Id); Único `UQ_servicios_conexos_dimensiones` (CodigoServicio, Origen, Destino, Puerto, Ruta, TipoMaquina); Índice `IX_servicios_conexos_ActualizadoPor` (ActualizadoPor); Índice `IX_servicios_conexos_CodigoServicio` (CodigoServicio); Índice `IX_servicios_conexos_OrigenMunicipioId` (OrigenMunicipioId); Índice `IX_servicios_conexos_DestinoMunicipioId` (DestinoMunicipioId); Check `CK_servicios_conexos_PrecioVenta` (vacío o ≥ 0).
 
 **FK salientes:** `ActualizadoPor` → `tbl_usuarios.Id` (NO ACTION); `OrigenMunicipioId` → `tbl_municipios.Id` (NO ACTION); `DestinoMunicipioId` → `tbl_municipios.Id` (NO ACTION).  
-**FK entrantes:** `tbl_cotizacion_conexos.ServicioConexoId` (NO ACTION).
+**FK entrantes:** `tbl_cotizacion_conexos.ServicioConexoId` (NO ACTION); `tbl_servicios_conexos_zonas.ServicioConexoId` (ON DELETE CASCADE).
 
 **De dónde salen los datos:**
-- Carga inicial: `database/seeder/servicios_conexos.csv` (1.351 filas).
-- `OrigenMunicipioId` (S9-HU-15.12): ligado en las 8 tarifas de almacenamiento por ciudad, en las 16 de «Eje Cafetero» (una por municipio de las zonas SAP de Pereira, Manizales y Armenia, con el mismo precio y el municipio en el nombre: «EJE CAFETERO - PEREIRA») y en las 21 de ITR, por la ciudad del puerto. El acompañamiento se liga en la parte 2 de la issue; el precinto no lleva municipio. Las bases existentes se actualizaron con `database/scripts/S9-HU-15.12_municipio_servicios_conexos.sql`.
+- Carga inicial: `database/seeder/servicios_conexos.csv` (1.336 filas).
+- `OrigenMunicipioId` (S9-HU-15.12): ligado en las 8 tarifas de almacenamiento por ciudad y en las 21 de ITR, por la ciudad del puerto. El acompañamiento se liga en la parte 2 de la issue; el precinto no lleva municipio. Las bases existentes se actualizaron con `database/scripts/S9-HU-15.12_municipio_servicios_conexos.sql`.
+- Servicios de región: «Eje Cafetero» y las rutas de acompañamiento que salen de «Cali - Yumbo» y «Cali - Yumbo - Palmira» no llevan municipio de origen; sus zonas SAP están en `tbl_servicios_conexos_zonas`. Cada uno es una sola fila con un solo precio.
 - CRUD e importación desde Excel en `/api/servicios-conexos`; cada cambio queda en `tbl_audit_log`.
+
+---
+
+## 18. `tbl_servicios_conexos_zonas`
+
+**Entidad:** pendiente (S9-HU-15.22) — **Para qué sirve:** Zonas SAP donde aplica un servicio de región. Un servicio de región es una sola tarifa, con un precio y un costo, que cubre varios municipios; en vez de repetir la fila por municipio, el servicio guarda aquí sus zonas. Una línea puede usar el servicio si la zona del municipio de su origen (o destino) está entre las zonas de ese extremo.
+
+| Columna | Tipo | Nullable | Default | Descripción |
+|---|---|---|---|---|
+| `ServicioConexoId` | `uniqueidentifier` | No |  | Servicio (`tbl_servicios_conexos.Id`) |
+| `Extremo` | `nvarchar(10)` | No |  | `Origen` o `Destino`: el extremo del servicio que cubre la zona. Ese extremo no lleva municipio en `tbl_servicios_conexos` |
+| `ZonaTarificacion` | `nvarchar(60)` | No |  | Zona SAP (`ZTC_...`), la misma de `tbl_municipios.ZonaTarificacion`. No es FK porque allí no es única; el backend valida que exista |
+| `CreatedAt` | `datetimeoffset` | No | `sysdatetimeoffset` | Fecha de creación (auditoría) |
+
+**Llaves e índices:** PK `PK_servicios_conexos_zonas` (ServicioConexoId, Extremo, ZonaTarificacion); Índice `IX_servicios_conexos_zonas_ZonaTarificacion` (ZonaTarificacion); Check `CK_servicios_conexos_zonas_Extremo` (`Origen` o `Destino`).
+
+**FK salientes:** `ServicioConexoId` → `tbl_servicios_conexos.Id` (ON DELETE CASCADE).  
+**FK entrantes:** ninguna.
+
+**De dónde salen los datos:**
+- Carga inicial: `database/seeder/servicios_conexos_zonas.csv` (21 filas): «Eje Cafetero» (almacenamiento) con origen en ZTC_PEREIRA, ZTC_MANIZALES y ZTC_ARMENIA, que tienen justo sus 16 municipios, y las 18 rutas de acompañamiento que salen de «Cali - Yumbo» o «Cali - Yumbo - Palmira» con origen en ZTC_CALI (Cali, Palmira y Yumbo).
+- Las bases existentes se actualizaron con `database/scripts/S9-HU-15.12_regiones_por_zona_sap.sql` (S9-HU-15.12, parte 2; decisión del 27-nov-2026).
 
 ---
 
 # C. Solicitudes y costeo
 
-## 18. `tbl_solicitudes`
+## 19. `tbl_solicitudes`
 
 **Entidad:** `clsSolicitud` — **Para qué sirve:** Cabecera de una solicitud de flete (spot o licitación) de un cliente, con el puntaje que la prioriza en la bandeja.
 
@@ -616,7 +640,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 19. `tbl_lineas_solicitud`
+## 20. `tbl_lineas_solicitud`
 
 **Entidad:** `clsLineaSolicitud` — **Para qué sirve:** Cada línea de carga de una solicitud: ruta, vehículo, peso y condiciones. Es la unidad que se costea o se cubica.
 
@@ -666,7 +690,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 20. `tbl_lineas_pendientes_de_costeo`
+## 21. `tbl_lineas_pendientes_de_costeo`
 
 **Entidad:** `clsLineaPendienteDeCosteo` — **Para qué sirve:** Líneas que el auto-costeo de un Excel no pudo resolver solo, con el motivo, para que alguien las resuelva. Un solo sitio para el motivo, para que no haya dos versiones que se contradigan.
 
@@ -692,7 +716,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 21. `tbl_trabajos_auto_costeo`
+## 22. `tbl_trabajos_auto_costeo`
 
 **Entidad:** `clsEstadoAutoCosteo` — **Para qué sirve:** Estado de la saga de MassTransit que auto-costea un Excel capturado: cuántas líneas se resolvieron y cuántas quedaron pendientes. Vive en esta base porque es la respuesta que consulta el cliente sobre su trabajo y un reinicio no puede borrarla.
 
@@ -724,7 +748,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 # D. Cotizaciones
 
-## 22. `tbl_cotizaciones`
+## 23. `tbl_cotizaciones`
 
 **Entidad:** `clsCotizacion` — **Para qué sirve:** Cabecera de la cotización de una solicitud: estado, resultado y total.
 
@@ -754,7 +778,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 23. `tbl_cotizacion_lineas`
+## 24. `tbl_cotizacion_lineas`
 
 **Entidad:** `clsCotizacionLinea` — **Para qué sirve:** Valor del flete cotizado para una línea de solicitud y de dónde salió.
 
@@ -780,7 +804,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 24. `tbl_cotizacion_conexos`
+## 25. `tbl_cotizacion_conexos`
 
 **Entidad:** `clsCotizacionConexo` — **Para qué sirve:** Servicio conexo aplicado a una línea de la cotización, con la cantidad, su costo y su precio de venta guardados al momento de agregarlo.
 
@@ -810,7 +834,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 # E. Biblioteca de tarifas
 
-## 25. `tbl_tarifas_historicas`
+## 26. `tbl_tarifas_historicas`
 
 **Entidad:** `clsTarifaHistorica` — **Para qué sirve:** Lo que realmente se cobró en cotizaciones ganadas ("Tarifas Ganadas"), para proponer tarifa por precedente.
 
@@ -837,7 +861,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 26. `tbl_reglas_solo_sicetac`
+## 27. `tbl_reglas_solo_sicetac`
 
 **Entidad:** `clsReglaSoloSicetac` — **Para qué sirve:** Ruta + vehículo donde la propuesta se resuelve SOLO con el piso SICE-TAC (no se compara con plaza ni histórico). Decisión manual de AdminTarifas/Admin, única por combinación.
 
@@ -862,7 +886,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 27. `tbl_ajustes_vigencia_plaza`
+## 28. `tbl_ajustes_vigencia_plaza`
 
 **Entidad:** `clsAjusteVigenciaPlaza` — **Para qué sirve:** Corrección local de la vigencia de una tarifa de plaza de SAP (`dbSolucionesTI.tblSAPTarifas`, de solo lectura). Una por tarifa.
 
@@ -887,7 +911,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 28. `tbl_tarifas_plaza`
+## 29. `tbl_tarifas_plaza`
 
 **Entidad:** `clsTarifaPlaza` — **Para qué sirve:** Tarifa de plaza gobernada por NEXO: recrea el formulario de captura del sistema externo. No es una copia de `tblSAPTarifas`. Única por sus 8 dimensiones; `Valor`, `Vigencia` y `DetallesTarifa` son lo que cambia con el tiempo.
 
@@ -924,7 +948,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 29. `tbl_tarifas_plaza_historico`
+## 30. `tbl_tarifas_plaza_historico`
 
 **Entidad:** `clsTarifaPlazaHistorico` — **Para qué sirve:** Foto del valor ANTERIOR de una tarifa de plaza cada vez que se actualiza (como `tblSAPTarifasLog` para `tblSAPTarifas`).
 
@@ -959,7 +983,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 # F. Priorización
 
-## 30. `tbl_cadena_priorizacion`
+## 31. `tbl_cadena_priorizacion`
 
 **Entidad:** `clsEstadoPriorizacion` — **Para qué sirve:** Estado de la saga de MassTransit que rearma el puntaje de una solicitud cuando cambian sus datos o pasa el tiempo. El reloj vive en el broker, así que escalar el API no lo duplica.
 
@@ -985,7 +1009,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 31. `tbl_parametros_score`
+## 32. `tbl_parametros_score`
 
 **Entidad:** `clsParametrosScore` — **Para qué sirve:** Fila única con los pesos y constantes de la fórmula del puntaje de prioridad.
 
@@ -1019,7 +1043,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 # G. Plan de cargue (cubicación 3D)
 
-## 32. `tbl_planes_cargue`
+## 33. `tbl_planes_cargue`
 
 **Entidad:** `clsPlanCargue` — **Para qué sirve:** Un plan de cargue optimizado para un vehículo: estrategia, algoritmo, utilización lograda e incidencias.
 
@@ -1055,7 +1079,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 33. `tbl_rechazos_cubicacion_linea`
+## 34. `tbl_rechazos_cubicacion_linea`
 
 **Entidad:** `clsRechazoCubicacionLinea` — **Para qué sirve:** por qué el Cubicador rechazó "crear plan desde línea" para una línea. Una fila por línea: un rechazo nuevo reemplaza al anterior y pedir el plan otra vez la borra.
 
@@ -1076,7 +1100,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 34. `tbl_items_plan_cargue`
+## 35. `tbl_items_plan_cargue`
 
 **Entidad:** `clsItemPlanCargue` — **Para qué sirve:** Mercancía a cargar dentro de un plan: dimensiones, peso y reglas físicas que el algoritmo debe respetar.
 
@@ -1121,7 +1145,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 35. `tbl_colocaciones_cargue`
+## 36. `tbl_colocaciones_cargue`
 
 **Entidad:** `clsColocacionCargue` — **Para qué sirve:** Dónde quedó cada unidad de un ítem dentro del vehículo (posición, orientación, secuencia), o por qué se rechazó.
 
@@ -1164,7 +1188,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 # H. Auditoría
 
-## 36. `tbl_audit_log`
+## 37. `tbl_audit_log`
 
 **Entidad:** `clsAuditLog` — **Para qué sirve:** Rastro de solo inserción: quién cambió qué y cuándo, sobre cualquier entidad.
 
@@ -1190,7 +1214,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 # I. Inteligencia artificial
 
-## 37. `tbl_ia_uso`
+## 38. `tbl_ia_uso`
 
 **Entidad:** `clsUsoIa` — **Para qué sirve:** Una fila por cada llamada a un modelo de lenguaje (Claude), con éxito o con error. Sirve para el gasto por función y por mes, el tope por usuario y por día, y la auditoría. **No guarda el contenido enviado ni la respuesta** (regla de seguridad de la IA): solo cifras y resultado.
 
@@ -1221,7 +1245,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 38. `tbl_asistente_conversaciones`
+## 39. `tbl_asistente_conversaciones`
 
 **Entidad:** `clsConversacionAsistente` — **Para qué sirve:** Una conversación con el asistente de cotización, de quien la inicia. Sus mensajes van en `tbl_asistente_mensajes`.
 
@@ -1245,7 +1269,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 39. `tbl_asistente_mensajes`
+## 40. `tbl_asistente_mensajes`
 
 **Entidad:** `clsMensajeAsistente` — **Para qué sirve:** Los mensajes de cada conversación, en orden.
 
@@ -1270,7 +1294,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 40. `tbl_asistente_herramientas_uso`
+## 41. `tbl_asistente_herramientas_uso`
 
 **Entidad:** `clsUsoHerramientaAsistente` — **Para qué sirve:** Una fila por cada herramienta que usó el asistente para responder: qué consultó, qué obtuvo y de qué fuente. Es la prueba de dónde salió cada valor que mostró.
 
@@ -1299,7 +1323,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 41. `tbl_asistente_acciones`
+## 42. `tbl_asistente_acciones`
 
 **Entidad:** `clsAccionAsistente` — **Para qué sirve:** Cambios que el asistente propone y la persona confirma o cancela: agregar o editar un flete, agregar conexos, rechazar una línea, cambiar el vehículo o guardar una preferencia. El asistente nunca escribe por su cuenta; cada fila es también la auditoría del cambio.
 
@@ -1330,7 +1354,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 42. `tbl_asistente_preferencias`
+## 43. `tbl_asistente_preferencias`
 
 **Entidad:** `clsPreferenciaAsistente` — **Para qué sirve:** Reglas y preferencias propias de cada persona para el asistente. El asistente las recibe al inicio de sus conversaciones y nunca reemplazan las reglas del sistema.
 
@@ -1355,7 +1379,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 # J. Mensajería e infraestructura
 
-## 43. `InboxState`
+## 44. `InboxState`
 
 **Entidad:** (MassTransit, `AddInboxStateEntity`) — **Para qué sirve:** Deduplicación de mensajes entrantes por consumidor: evita procesar dos veces un mensaje que el broker reentrega. Vive en esta base porque la atomicidad depende de guardar el mensaje y los datos en la misma transacción.
 
@@ -1383,7 +1407,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 44. `OutboxMessage`
+## 45. `OutboxMessage`
 
 **Entidad:** (MassTransit, `AddOutboxMessageEntity`) — **Para qué sirve:** Cola transaccional de mensajes salientes: se escriben en la misma transacción del caso de uso y un proceso aparte los publica al broker.
 
@@ -1421,7 +1445,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 45. `OutboxState`
+## 46. `OutboxState`
 
 **Entidad:** (MassTransit, `AddOutboxStateEntity`) — **Para qué sirve:** Un outbox por unidad lógica de trabajo (por ejemplo una saga): agrupa y ordena sus `OutboxMessage`.
 
@@ -1444,7 +1468,7 @@ Qué guarda cada una de las 46 tablas de la base de NEXO, qué significa cada co
 
 ---
 
-## 46. `__EFMigrationsHistory`
+## 47. `__EFMigrationsHistory`
 
 **Entidad:** (EF Core) — **Para qué sirve:** Libro de control de EF Core. El proyecto no usa migraciones (el esquema es `ESQUEMA_NEXO.sql`), pero la tabla existe en la base y el script la crea para que EF no intente migrar.
 
