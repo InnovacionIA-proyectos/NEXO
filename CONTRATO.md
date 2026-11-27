@@ -173,6 +173,7 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 | `POST` | `/api/servicios-conexos` | ServiciosLogisticos, AdminTarifas, Admin |
 | `GET` | `/api/servicios-conexos/exportar-excel` | Todos |
 | `POST` | `/api/servicios-conexos/importar-excel` | ServiciosLogisticos, AdminTarifas, Admin |
+| `POST` | `/api/servicios-conexos/lote` | ServiciosLogisticos, AdminTarifas, Admin |
 | `GET` | `/api/servicios-conexos/plantilla-excel/{tipo}` | Todos |
 | `PATCH` | `/api/servicios-conexos/{id}` | ServiciosLogisticos, AdminTarifas, Admin |
 
@@ -822,7 +823,10 @@ interface ServicioConexoDto {
   origen: string; destino: string; puerto: string; ruta: string; tipoMaquina: string // "NO APLICA" si no aplica a este servicio
   costoUnitario: Decimal; unidad: string; vigencia: Fecha; categoria: string; activo: boolean
   precioVenta: Decimal | null       // precio al cliente con su margen. null = sin precio de venta: al cotizar el servicio se usa su costo
+  origenMunicipioId: number | null  // id de tbl_municipios: la ciudad del almacenamiento, la del puerto del ITR o el origen del acompañamiento. null en el precinto y en los que aún no lo tienen
+  destinoMunicipioId: number | null // id de tbl_municipios: solo el acompañamiento lo usa
 }
+interface LoteServiciosResultDto { creadas: number; omitidas: { fila: number; motivo: string }[] }
 interface ImportarServiciosResultDto {
   filas: number; creadas: number; actualizadas: number; duplicadas: number; invalidas: number
   errores: string[] // detalle "Fila N: motivo" de cada fila inválida, máx. 20
@@ -2172,9 +2176,13 @@ archivo se puede editar y reimportar: `importar-excel` lee los códigos; las reg
 | `vigencia` | **requerido** | fecha | solo fecha `"2026-12-31"` |
 | `categoria` | *opcional* | string | `logistico` \| `adicional`, def. `logistico` |
 | `activo` | *opcional* | boolean | def. `true` |
+| `origenMunicipioId` | *según el tipo* | int | Id de `tbl_municipios`. **Obligatorio en Almacenamiento, ITR y Acompañamiento** (la ciudad de la bodega, la del puerto o el origen del trayecto). El precinto no lleva municipio: si lo mandan se ignora. El backend no lo adivina por el texto de `origen`: lo escoge la persona en el formulario |
+| `destinoMunicipioId` | *según el tipo* | int | Id de `tbl_municipios`. **Obligatorio en Acompañamiento**; los demás tipos no lo usan |
+
+El tipo se reconoce por el texto de `tipoServicio` (empieza por «Almacenamiento», «ITR» o «Acompañ…»).
 
 - **→** `201 ServicioConexoDto`
-- **Errores**: `400 CATEGORIA_INVALIDA` · `409 SERVICIO_DUPLICADO` (ya existe un servicio con las mismas 6 dimensiones: código, origen, destino, puerto, ruta, tipo de máquina)
+- **Errores**: `400 CATEGORIA_INVALIDA` · `400 MUNICIPIO_NO_ENCONTRADO` (falta el municipio que el tipo exige, o no existe en `tbl_municipios`) · `409 SERVICIO_DUPLICADO` (ya existe un servicio con las mismas 6 dimensiones: código, origen, destino, puerto, ruta, tipo de máquina)
 
 #### `PATCH /api/servicios-conexos/{id}`
 Actualización parcial: solo cambian los campos enviados y no nulos.
@@ -2182,8 +2190,19 @@ Actualización parcial: solo cambian los campos enviados y no nulos.
 - **Roles**: `ServiciosLogisticos`, `AdminTarifas`, `Admin`.
 - **Body**: los mismos campos que el POST, todos *opcionales*, mismas restricciones. Un `precioVenta` ausente o `null` **no se toca**; para **borrarlo** (dejar el servicio sin precio de venta) se envía
   `"limpiarPrecioVenta": true`. Cada cambio del precio de venta queda en `tbl_audit_log` (`servicios_conexos`, `editar`) con el valor de antes y de después; crear también lo registra.
+- **Municipios**: `origenMunicipioId` y `destinoMunicipioId` son opcionales al editar: ausentes no se tocan (así se puede editar un servicio que aún no tiene municipio, como los acompañamientos existentes) y los que vienen tienen que existir en `tbl_municipios`.
 - **→** `200 ServicioConexoDto`
-- **Errores**: `400 CATEGORIA_INVALIDA` · `400 PRECIO_VENTA_AMBIGUO` (`precioVenta` y `limpiarPrecioVenta` a la vez) · `404 SERVICIO_NO_ENCONTRADO`
+- **Errores**: `400 CATEGORIA_INVALIDA` · `400 MUNICIPIO_NO_ENCONTRADO` · `400 PRECIO_VENTA_AMBIGUO` (`precioVenta` y `limpiarPrecioVenta` a la vez) · `404 SERVICIO_NO_ENCONTRADO`
+
+#### `POST /api/servicios-conexos/lote`
+Carga masiva de la ventana de verificación del front: recibe las filas **ya verificadas**, cada una con el id del municipio que la persona escogió, y crea las válidas. Es **parcial**: una fila inválida no tumba el lote, se reporta como omitida
+con su posición y su motivo. Solo crea (no actualiza): lo que ya existe se omite.
+
+- **Roles**: `ServiciosLogisticos`, `AdminTarifas`, `Admin`.
+- **Body**: un arreglo de hasta **1.000** filas, cada una con los campos del `POST /api/servicios-conexos` (`codigoServicio`, `tipoServicio`, `origen`, `destino`, `puerto`, `ruta`, `tipoMaquina`, `costoUnitario`, `precioVenta`, `unidad`, `vigencia`, `categoria`, `activo`, `origenMunicipioId`, `destinoMunicipioId`) y las mismas reglas de municipio por tipo.
+- **→** `200 LoteServiciosResultDto`: `creadas` y `omitidas[]` con `fila` (desde 1, la posición en el arreglo) y `motivo`. Motivos: `"Fila N: el municipio de origen no está en el catálogo"` (o `de destino`) cuando falta o no existe;
+  `"Fila N: Ya existe un servicio …"` cuando ya está en el catálogo o se repite dentro del lote (misma combinación de las 6 dimensiones); `"Fila N: …"` por unidad, vigencia, costo o código inválidos.
+- **Errores**: `400 SERVICIOS_REQUERIDOS` (arreglo vacío) · `400 DEMASIADOS_SERVICIOS` (más de 1.000)
 
 #### `POST /api/servicios-conexos/importar-excel`
 Columnas: Codigo, Tipo Servicio, Origen, Destino, Puerto, Ruta, Tipo Maquina, Costo
@@ -2194,6 +2213,8 @@ combinación ya existe ACTUALIZA ese servicio en vez de crear uno nuevo — así
 archivo sirve para exportar, editar y recargar. La comparación de esa llave ignora
 mayúsculas y la forma Unicode de composición de tildes; sigue
 distinguiendo acentos (`café` ≠ `cafe`).
+
+**Municipios**: el Excel **no** trae ni cambia `origenMunicipioId` / `destinoMunicipioId` (el municipio no se adivina por el texto): las filas que crea quedan sin municipio y las que actualiza conservan el que tengan. Para cargar servicios con municipio se usa `POST /api/servicios-conexos/lote`.
 
 **Precio de venta**: una columna cuyo encabezado contiene «VENTA» (`PRECIO VENTA`, `VALOR VENTA`) es el precio de venta y **no** se toma como costo, aunque diga «VALOR». Un archivo sin esa
 columna, o con la celda vacía, **no borra** el precio de venta que ya tenga el servicio (para borrarlo se usa el PATCH). Un precio ilegible, negativo o de más de 16 dígitos enteros invalida solo esa fila.
@@ -3152,7 +3173,7 @@ no aparecen aquí están abiertos a los 6 roles. `GET /health` es anónimo y
 | `POST /api/catalogos/alias` · bandeja `/api/catalogos/vehiculos-cuarentena` (listar, `mapear`, `descartar`) | | | ✅ | | | ✅ |
 | Vigencia plaza SAP (`PATCH`, `POST masivo`, `DELETE`) | | ✅ | ✅ | | | ✅ |
 | `/api/reglas-solo-sicetac` (todo, incluidos `GET`, `plantilla-excel` y `exportar-excel`) | | ✅ | ✅ | | | ✅ |
-| `POST/PATCH /api/servicios-conexos`, `importar-excel` | | | ✅ | ✅ | | ✅ |
+| `POST/PATCH /api/servicios-conexos`, `lote`, `importar-excel` | | | ✅ | ✅ | | ✅ |
 | `/api/metricas/*` | | | ✅ | | ✅ | ✅ |
 | `/api/priorizacion/parametros` (`GET` y `PUT`) | | | | | | ✅ |
 | `GET /api/ia/uso/gasto` | | | | | | ✅ |

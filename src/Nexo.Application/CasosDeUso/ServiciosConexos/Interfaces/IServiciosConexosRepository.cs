@@ -12,6 +12,9 @@ public interface IServiciosConexosRepository
         string codigoServicio, string origen, string destino, string puerto, string ruta, string tipoMaquina,
         Guid? excluirId, CancellationToken ct);
 
+    /// <summary>Las combinaciones código|origen|destino|puerto|ruta|tipo de máquina que ya existen, para que un lote detecte los repetidos sin una consulta por fila.</summary>
+    Task<IReadOnlyList<string>> ClavesDimensionesAsync(CancellationToken ct);
+
     void Agregar(clsServicioConexo servicio);
 
     /// <summary>Deja en la auditoría el precio de venta que tenía el servicio y el que tiene ahora (se guarda con el resto de los cambios).</summary>

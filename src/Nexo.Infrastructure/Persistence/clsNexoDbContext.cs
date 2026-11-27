@@ -315,6 +315,10 @@ public class clsNexoDbContext : DbContext
             // Única real: un mismo CodigoServicio puede repetirse con dimensiones distintas (p. ej. Almacenamiento en dos ciudades), nunca con la misma combinación completa.
             e.HasIndex(x => new { x.CodigoServicio, x.Origen, x.Destino, x.Puerto, x.Ruta, x.TipoMaquina }).IsUnique();
             e.HasIndex(x => x.CodigoServicio);
+            e.HasIndex(x => x.OrigenMunicipioId);
+            e.HasIndex(x => x.DestinoMunicipioId);
+            e.HasOne<clsMunicipio>().WithMany().HasForeignKey(x => x.OrigenMunicipioId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<clsMunicipio>().WithMany().HasForeignKey(x => x.DestinoMunicipioId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.ActualizadoPorUsuario)
              .WithMany()
              .HasForeignKey(x => x.ActualizadoPor)

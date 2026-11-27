@@ -217,7 +217,7 @@ Cada conexo de la cotización trae **dos valores**, y no son lo mismo:
 - El `total` de la cotización suma **`valorVenta`**, no el costo. El correo de entrega y el Excel de la cotización muestran solo la venta.
 - **El margen de Cotifly se aplica solo al flete**, nunca a un servicio conexo.
 - El valor de un conexo **no se escribe a mano**: sale de la biblioteca de servicios.
-- `GET /api/servicios-conexos` trae `costoUnitario` y `precioVenta` (puede ser `null`: se cotiza al costo).
+- `GET /api/servicios-conexos` trae `costoUnitario` y `precioVenta` (puede ser `null`: se cotiza al costo), y `origenMunicipioId` / `destinoMunicipioId` (ids de `tbl_municipios`; `null` en el precinto y en los servicios que aún no los tienen).
 
 ## 8. Reglas de negocio ya decididas
 
