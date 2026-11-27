@@ -47,6 +47,7 @@ public sealed class clsCargarLineasBulkCommandHandler(
                 SolicitudId = s.Id,
                 RutaId = lr.RutaId,
                 ConfigVehiculoId = lr.ConfigVehiculoId,
+                Carroceria = clsCarroceriaDeLinea.Resolver(lr.Carroceria, null),
                 Tipologia = lr.Tipologia is null ? null : Enum.Parse<TipologiaCarga>(lr.Tipologia, ignoreCase: true),
                 Peso = lr.Peso,
                 ValorMercancia = lr.ValorMercancia,

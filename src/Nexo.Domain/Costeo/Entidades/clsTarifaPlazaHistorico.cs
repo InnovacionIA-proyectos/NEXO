@@ -16,6 +16,7 @@ public class clsTarifaPlazaHistorico
     public string? ClaseContenedor { get; set; }
     public int? PesoId { get; set; }
     public string? TipoVehiculo { get; set; }
+    public string? Carroceria { get; set; }
 
     public decimal Valor { get; set; }
     public DateOnly Vigencia { get; set; }

@@ -20,6 +20,7 @@ public class clsTarifaPlazaCommandsTests
     private readonly Mock<IRangosPesoRepository> _rangos = new();
     private readonly Mock<ILineasNegocioPort> _lineasNegocio = new();
     private readonly Mock<IClasesViajePort> _clasesViaje = new();
+    private readonly Mock<IVehiculosNexoPort> _vehiculosNexo = new();
     private readonly Mock<ICurrentUserPort> _usuarioActual = new();
     private readonly Mock<IUnitOfWork> _uow = new();
 
@@ -32,13 +33,15 @@ public class clsTarifaPlazaCommandsTests
         _lineasNegocio.Setup(l => l.ListarAsync(default)).ReturnsAsync([new clsLineaNegocioDto(1, "Oferta de Expedición Nacional")]);
         _clasesViaje.Setup(c => c.ListarAsync(default)).ReturnsAsync([new clsClaseViajeDto(1, "Carga Suelta")]);
         _usuarioActual.SetupGet(u => u.Id).Returns(Guid.NewGuid());
+        _vehiculosNexo.Setup(v => v.ListarCatalogoDeCarroceriasAsync(default)).ReturnsAsync(
+            [new clsCarroceriaDelCatalogo("FURGON", "Furgón"), new clsCarroceriaDelCatalogo("ESTACAS", "Estacas"), new clsCarroceriaDelCatalogo("PORTACONTENEDORES", "Portacontenedores")]);
     }
 
     private clsCrearTarifaPlazaCommandHandler CrearHandler() =>
-        new(_tarifas.Object, _municipios.Object, _rangos.Object, _lineasNegocio.Object, _clasesViaje.Object, _usuarioActual.Object, _uow.Object);
+        new(_tarifas.Object, _municipios.Object, _rangos.Object, _lineasNegocio.Object, _clasesViaje.Object, _vehiculosNexo.Object, _usuarioActual.Object, _uow.Object);
 
     private clsEditarTarifaPlazaCommandHandler EditarHandler() =>
-        new(_tarifas.Object, _municipios.Object, _rangos.Object, _lineasNegocio.Object, _clasesViaje.Object, _uow.Object);
+        new(_tarifas.Object, _municipios.Object, _rangos.Object, _lineasNegocio.Object, _clasesViaje.Object, _vehiculosNexo.Object, _uow.Object);
 
     private clsCrearTarifaPlazaCommand ComandoValido(string? tipoVehiculo = "3S3", int? pesoId = null) =>
         new("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, pesoId, tipoVehiculo, 1_500_000m, new DateOnly(2026, 12, 31), "Tarifa de prueba");
@@ -46,7 +49,7 @@ public class clsTarifaPlazaCommandsTests
     [Fact]
     public async Task Crea_una_tarifa_valida_por_tipo_de_vehiculo()
     {
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, default)).ReturnsAsync(false);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, null, default)).ReturnsAsync(false);
 
         var dto = await CrearHandler().Handle(ComandoValido());
 
@@ -62,7 +65,7 @@ public class clsTarifaPlazaCommandsTests
     {
         var rango = new clsRangoPeso { Id = 1, PesoMinimo = 3, PesoMaximo = 15000 };
         _rangos.Setup(r => r.ObtenerAsync(1, default)).ReturnsAsync(rango);
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, 1, null, null, default)).ReturnsAsync(false);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, 1, null, null, null, default)).ReturnsAsync(false);
 
         var dto = await CrearHandler().Handle(ComandoValido(tipoVehiculo: null, pesoId: 1));
 
@@ -78,7 +81,7 @@ public class clsTarifaPlazaCommandsTests
         // peso) — no son mutuamente excluyentes.
         var rango = new clsRangoPeso { Id = 1, PesoMinimo = 3, PesoMaximo = 15000 };
         _rangos.Setup(r => r.ObtenerAsync(1, default)).ReturnsAsync(rango);
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, 1, "3S3", null, default)).ReturnsAsync(false);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, 1, "3S3", null, null, default)).ReturnsAsync(false);
 
         var dto = await CrearHandler().Handle(ComandoValido(tipoVehiculo: "3S3", pesoId: 1));
 
@@ -94,7 +97,7 @@ public class clsTarifaPlazaCommandsTests
     [InlineData("   ")]
     public async Task Crear_acepta_detalles_vacios_o_nulos_y_los_guarda_como_texto_vacio(string? detalles)
     {
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, default)).ReturnsAsync(false);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, null, default)).ReturnsAsync(false);
         clsTarifaPlaza? guardada = null;
         _tarifas.Setup(t => t.Agregar(It.IsAny<clsTarifaPlaza>())).Callback<clsTarifaPlaza>(t => guardada = t);
 
@@ -108,7 +111,7 @@ public class clsTarifaPlazaCommandsTests
     [Fact]
     public async Task Crear_con_detalles_los_recorta_y_los_guarda()
     {
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, default)).ReturnsAsync(false);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, null, default)).ReturnsAsync(false);
 
         var dto = await CrearHandler().Handle(ComandoValido() with { DetallesTarifa = "  Con peaje  " });
 
@@ -157,7 +160,7 @@ public class clsTarifaPlazaCommandsTests
     [Fact]
     public async Task Combinacion_duplicada_lanza_TARIFA_PLAZA_DUPLICADA()
     {
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, default)).ReturnsAsync(true);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, null, default)).ReturnsAsync(true);
 
         var ex = await Assert.ThrowsAsync<clsConflictException>(() => CrearHandler().Handle(ComandoValido()));
 
@@ -186,14 +189,14 @@ public class clsTarifaPlazaCommandsTests
             Valor = 1_000_000m, Vigencia = new DateOnly(2026, 1, 1), DetallesTarifa = "vieja",
         };
         _tarifas.Setup(t => t.ObtenerAsync(id, default)).ReturnsAsync(existente);
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", id, default)).ReturnsAsync(false);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, id, default)).ReturnsAsync(false);
 
         var dto = await EditarHandler().Handle(new clsEditarTarifaPlazaCommand(
             id, "Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", 2_000_000m, new DateOnly(2026, 6, 1), "nueva"));
 
         Assert.Equal(2_000_000m, dto.Valor);
         Assert.Equal("nueva", dto.DetallesTarifa);
-        _tarifas.Verify(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", id, default), Times.Once);
+        _tarifas.Verify(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, id, default), Times.Once);
         _uow.Verify(u => u.SaveChangesAsync(default), Times.Once);
     }
 
@@ -211,7 +214,7 @@ public class clsTarifaPlazaCommandsTests
             Valor = 1_000_000m, Vigencia = new DateOnly(2026, 1, 1), DetallesTarifa = "vieja",
         };
         _tarifas.Setup(t => t.ObtenerAsync(id, default)).ReturnsAsync(existente);
-        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", id, default)).ReturnsAsync(false);
+        _tarifas.Setup(t => t.ExisteAsync("Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", null, id, default)).ReturnsAsync(false);
 
         var dto = await EditarHandler().Handle(new clsEditarTarifaPlazaCommand(
             id, "Oferta de Expedición Nacional", "Carga Suelta", 1, 2, null, null, "3S3", 2_000_000m, new DateOnly(2026, 6, 1), detalles));

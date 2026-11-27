@@ -50,6 +50,10 @@ public class clsSolicitud : IAuditable
     [Required]
     public Guid CreadoPor { get; set; }
 
+    /// <summary>Nombre del comercial que pidió la solicitud, tal como estaba al crearla: lo envía Cotifly o, si no viene, el del usuario autenticado.</summary>
+    [MaxLength(200)]
+    public string? NombreComercial { get; set; }
+
     [JsonIgnore]
     public clsUsuario? Creador { get; set; }
 

@@ -1,4 +1,5 @@
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
+using Nexo.Application.CasosDeUso.TarifasPlaza;
 using Nexo.Application.CasosDeUso.TarifasPlaza.DTOs;
 using Nexo.Application.CasosDeUso.TarifasPlaza.Interfaces;
 using Nexo.Application.Common.Exceptions;
@@ -26,11 +27,11 @@ public sealed class clsEfTarifasPlazaRepository(clsNexoDbContext db, ILineasNego
 
     public Task<bool> ExisteAsync(
         string lineaNegocio, string claseViaje, int origenMunicipioId, int destinoMunicipioId,
-        string? claseContenedor, int? pesoId, string? tipoVehiculo, Guid? excluirId, CancellationToken ct) =>
+        string? claseContenedor, int? pesoId, string? tipoVehiculo, string? carroceria, Guid? excluirId, CancellationToken ct) =>
         db.TarifasPlaza.AnyAsync(t =>
             t.LineaNegocio == lineaNegocio && t.ClaseViaje == claseViaje &&
             t.OrigenMunicipioId == origenMunicipioId && t.DestinoMunicipioId == destinoMunicipioId &&
-            t.ClaseContenedor == claseContenedor && t.PesoId == pesoId && t.TipoVehiculo == tipoVehiculo &&
+            t.ClaseContenedor == claseContenedor && t.PesoId == pesoId && t.TipoVehiculo == tipoVehiculo && t.Carroceria == carroceria &&
             (excluirId == null || t.Id != excluirId), ct);
 
     public void Agregar(clsTarifaPlaza tarifa) => db.TarifasPlaza.Add(tarifa);
@@ -64,6 +65,8 @@ public sealed class clsEfTarifasPlazaRepository(clsNexoDbContext db, ILineasNego
             var municipiosPorNombre = (await db.Municipios.AsNoTracking().ToListAsync(ct))
                 .GroupBy(m => clsTexto.Normalizar(m.Municipio))
                 .ToDictionary(g => g.Key, g => g.OrderBy(m => m.Pais == "CO" ? 0 : 1).ThenBy(m => m.Id).ToList());
+            var carrocerias = (await db.TiposCarroceriaCatalogo.AsNoTracking().Where(c => c.Activo).ToListAsync(ct))
+                .Select(c => new clsCarroceriaDelCatalogo(c.CodigoCarroceria.Trim(), c.NombreCarroceria.Trim())).ToList();
             var rangosPorTexto = (await db.RangosPeso.AsNoTracking().ToListAsync(ct))
                 .ToDictionary(FormatoRango, r => r, StringComparer.OrdinalIgnoreCase);
             var lineasNegocioValidas = (await lineasNegocio.ListarAsync(ct))
@@ -88,6 +91,7 @@ public sealed class clsEfTarifasPlazaRepository(clsNexoDbContext db, ILineasNego
                     var claseContenedor = ColOpcional(cols, "CLASE CONTENEDOR") is { } cc ? Str(row, cols, cc) : null;
                     var rangoTxt = ColOpcional(cols, "RANGO PESO") is { } rp ? Str(row, cols, rp) : null;
                     var tipoVehiculo = ColOpcional(cols, "TIPO VEHICULO") is { } tv ? Str(row, cols, tv) : null;
+                    var carroceriaTxt = ColOpcional(cols, "CARROCERIA") is { } cr ? Str(row, cols, cr) : null;
                     var depOrigenTxt = ColOpcional(cols, "DEPARTAMENTO ORIGEN") is { } dO ? Str(row, cols, dO) : null;
                     var depDestinoTxt = ColOpcional(cols, "DEPARTAMENTO DESTINO") is { } dD ? Str(row, cols, dD) : null;
                     var valor = Num(row, cols, "VALOR");
@@ -117,6 +121,8 @@ public sealed class clsEfTarifasPlazaRepository(clsNexoDbContext db, ILineasNego
 
                     var tipoVehiculoLimpio = string.IsNullOrWhiteSpace(tipoVehiculo) ? null : tipoVehiculo.Trim();
                     var claseContenedorLimpia = string.IsNullOrWhiteSpace(claseContenedor) ? null : claseContenedor.Trim();
+                    // La carrocería forma parte de la llave: sin ella, una fila de estacas sobrescribiría sin avisar la tarifa de furgón.
+                    var carroceria = clsResolucionDeTarifaPlaza.ResolverCarroceria(carroceriaTxt, claseViajeCanonica, carrocerias);
 
                     // Las filas de contenedor usan PesoId y TipoVehiculo a la vez; las nacionales solo TipoVehiculo. Solo es inválido que falten las dos.
                     if (rango is null && string.IsNullOrWhiteSpace(tipoVehiculoLimpio))
@@ -125,7 +131,7 @@ public sealed class clsEfTarifasPlazaRepository(clsNexoDbContext db, ILineasNego
                     var vigencia = clsLectorFechasExcel.Leer(celdaVigencia)
                         ?? throw new InvalidOperationException($"'{celdaVigencia.GetString().Trim()}' no es una fecha de vigencia válida");
 
-                    var clave = $"{lineaNegocioCanonica}|{claseViajeCanonica}|{origen.Id}|{destino.Id}|{claseContenedorLimpia}|{rango?.Id}|{tipoVehiculoLimpio}";
+                    var clave = $"{lineaNegocioCanonica}|{claseViajeCanonica}|{origen.Id}|{destino.Id}|{claseContenedorLimpia}|{rango?.Id}|{tipoVehiculoLimpio}|{carroceria}";
                     if (pendientes.TryGetValue(clave, out var yaEnLote))
                     {
                         AplicarValores(yaEnLote, valor.Value, vigencia, detalles);
@@ -136,7 +142,7 @@ public sealed class clsEfTarifasPlazaRepository(clsNexoDbContext db, ILineasNego
                     var existenteDb = await db.TarifasPlaza.FirstOrDefaultAsync(t =>
                         t.LineaNegocio == lineaNegocioCanonica && t.ClaseViaje == claseViajeCanonica &&
                         t.OrigenMunicipioId == origen.Id && t.DestinoMunicipioId == destino.Id &&
-                        t.ClaseContenedor == claseContenedorLimpia && t.PesoId == pesoIdBuscado && t.TipoVehiculo == tipoVehiculoLimpio, ct);
+                        t.ClaseContenedor == claseContenedorLimpia && t.PesoId == pesoIdBuscado && t.TipoVehiculo == tipoVehiculoLimpio && t.Carroceria == carroceria, ct);
 
                     if (existenteDb is null)
                     {
@@ -144,7 +150,7 @@ public sealed class clsEfTarifasPlazaRepository(clsNexoDbContext db, ILineasNego
                         {
                             LineaNegocio = lineaNegocioCanonica, ClaseViaje = claseViajeCanonica,
                             OrigenMunicipioId = origen.Id, DestinoMunicipioId = destino.Id,
-                            ClaseContenedor = claseContenedorLimpia, PesoId = rango?.Id, TipoVehiculo = tipoVehiculoLimpio,
+                            ClaseContenedor = claseContenedorLimpia, PesoId = rango?.Id, TipoVehiculo = tipoVehiculoLimpio, Carroceria = carroceria,
                             Valor = valor.Value, Vigencia = vigencia, DetallesTarifa = detalles.Trim(),
                             CreadoPor = usuarioId,
                         };

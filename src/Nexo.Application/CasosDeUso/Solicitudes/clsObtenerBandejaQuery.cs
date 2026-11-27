@@ -4,6 +4,7 @@ using Nexo.Application.Common;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Dtos;
 using Nexo.Domain.Catalogos.Entidades;
+using Nexo.Domain.Common;
 using Nexo.Domain.Enums;
 using Nexo.Domain.Priorizacion.Reglas;
 using Nexo.Domain.Reglas;
@@ -39,7 +40,7 @@ public sealed class clsObtenerBandejaQueryHandler(
         // Aislamiento por comercial: un Comercial solo ve lo que él mismo creó; los demás roles ven la bandeja completa.
         var creadoPorFiltro = usuarioActual.Rol == RolUsuario.Comercial ? usuarioActual.Id : (Guid?)null;
 
-        var filas = await solicitudes.BandejaFilasAsync(atencion, estado, filtro.Desde, filtro.Hasta, creadoPorFiltro, resultado, ct);
+        var filas = await solicitudes.BandejaFilasAsync(atencion, estado, filtro.Desde, filtro.Hasta, creadoPorFiltro, resultado, clsTexto.Limpiar(filtro.Q), ct);
 
         // La vigencia es la de la FECHA LÍMITE; sin Deadline cuenta como vigente, vencida = Deadline anterior a "ahora".
         // Solo aplica mientras la solicitud tiene trabajo pendiente (Pendiente o En Costeo): una Autocosteada, Entregada o Descartada es "no_aplica"
@@ -65,7 +66,7 @@ public sealed class clsObtenerBandejaQueryHandler(
                 var vigencia = !AplicaVigencia(f) ? "no_aplica" : Vigente(f) ? "vigente" : "vencida";
                 return new clsBandejaItemDto(
                     f.Id, f.clsCliente, f.Tipo.ToString(), f.Estado.ToString(), f.Deadline, f.ValorEstimado,
-                    score, f.Lineas, f.FleteTotal, f.SinFlete, f.CreatedAt, etiqueta, vigencia, f.Resultado?.ToString());
+                    score, f.Lineas, f.FleteTotal, f.SinFlete, f.CreatedAt, etiqueta, vigencia, f.Resultado?.ToString(), f.NombreComercial);
             })
             .OrderByDescending(x => x.ScorePrioridad)
             .ThenBy(x => x.Deadline)

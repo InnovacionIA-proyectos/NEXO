@@ -48,7 +48,7 @@ public sealed class clsObtenerCosteoQueryHandler(
             var piso = l.clsRuta is { } ruta
                 ? await tarifas.PisoVigenteAsync(
                     ruta.Origen, ruta.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, l.Tipologia,
-                    l.clsConfiguracionVehiculo?.Carroceria, ct)
+                    clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria), ct)
                 : null;
             var historicas = l.RutaId is { } rutaId2
                 ? await tarifas.HistoricasSugeridasAsync(rutaId2, l.Tipologia, ahora, 5, ct)
@@ -56,7 +56,7 @@ public sealed class clsObtenerCosteoQueryHandler(
 
             lineas.Add(new clsLineaCosteoDto(
                 l.Id, l.RutaId, l.clsRuta == null ? null : $"{l.clsRuta.Origen} → {l.clsRuta.Destino}",
-                l.Tipologia, l.Peso, l.clsConfiguracionVehiculo?.TipoVehiculo, l.clsConfiguracionVehiculo?.Carroceria,
+                l.Tipologia, l.Peso, l.clsConfiguracionVehiculo?.TipoVehiculo, clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria),
                 clsPosicionCargaDto.Desde(l.Dimensiones), piso, historicas, l.HorasCargue, l.HorasDescargue,
                 l.GrupoRutaId, l.IdRecomendacionVehiculo, l.ValorMercancia, l.NumeroLinea,
                 // Para que la Mesa sepa cuándo NO ofrecer "Editar flete" (con regla responde 409).

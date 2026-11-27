@@ -269,7 +269,7 @@ public class clsImportarTarifasPlazaExcelTests
             var ws = wb.Worksheets.First();
             var encabezados = ws.Row(1).CellsUsed().Select(c => c.GetString()).ToList();
             Assert.Equal(["LINEA DE NEGOCIO", "CLASE DE VIAJE", "ORIGEN", "DESTINO", "CLASE CONTENEDOR", "RANGO PESO",
-                "TIPO VEHICULO", "VALOR", "VIGENCIA", "DETALLES", "DEPARTAMENTO ORIGEN", "DEPARTAMENTO DESTINO"], encabezados);
+                "TIPO VEHICULO", "CARROCERIA", "VALOR", "VIGENCIA", "DETALLES", "DEPARTAMENTO ORIGEN", "DEPARTAMENTO DESTINO"], encabezados);
 
             // Se queda solo con la fila de esta prueba y se reimporta tal cual salió.
             foreach (var fila in ws.RowsUsed().Skip(1).Where(r => !r.Cell(7).GetString().StartsWith(p)).Reverse().ToList())
