@@ -227,6 +227,7 @@ public static class clsDependencyInjection
             services.AddScoped<ISapHistoricoPort, clsSapHistoricoNoConfiguradoAdapter>();
 
         services.AddScoped<ISolicitudesRepository, clsEfSolicitudesCatalogoRepository>();
+        services.AddScoped<IEstadoDeSolicitudPort, Nexo.Infrastructure.Solicitudes.Adaptadores.clsEstadoDeSolicitudAdapter>();
         services.AddScoped<IRutasCatalogoPort, clsEfRutasCatalogoRepository>();
         services.AddScoped<IConfiguracionesVehiculoPort, clsEfConfiguracionesVehiculoRepository>();
         services.AddScoped<IAliasCatalogoPort, clsEfAliasCatalogoRepository>();

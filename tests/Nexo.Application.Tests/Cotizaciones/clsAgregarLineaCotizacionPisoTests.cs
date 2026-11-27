@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
 using Nexo.Application.Common;
@@ -31,7 +32,7 @@ public class clsAgregarLineaCotizacionPisoTests
 
     private clsAgregarLineaCotizacionCommandHandler Handler() => new(
         _cotizaciones.Object, _lineasSolicitud.Object, _historicas.Object, _propuestas.Object,
-        _auditoria.Object, _usuario.Object, TimeProvider.System, _uow.Object);
+        _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private (Guid CotizacionId, Guid LineaId) Preparar(decimal? piso, decimal? historicoDeLaPropuesta = null, bool hayHistoricaSugeridaVigente = false)
     {

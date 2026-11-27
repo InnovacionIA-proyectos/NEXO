@@ -38,20 +38,32 @@ public sealed class clsMetricasAdapter(clsNexoDbContext db) : IMetricasPort
             .ToListAsync(ct);
         var aTiempo = entregadas.Count(x => x.Entregada <= x.Deadline);
 
+        // Una Autocosteada con fecha límite cuenta como atendida a tiempo si quedó autocosteada antes de ese límite; las que después se entregaron
+        // ya no están en este estado y las cuenta su entrega. El rango filtra por la fecha en que quedó autocosteada.
+        var autocosteadas = db.Solicitudes
+            .Where(s => s.Estado == EstadoSolicitud.Autocosteada && s.AutocosteadaAt != null && s.Deadline != null);
+        if (desde is not null) autocosteadas = autocosteadas.Where(s => s.AutocosteadaAt >= desde);
+        if (hasta is not null) autocosteadas = autocosteadas.Where(s => s.AutocosteadaAt <= hasta);
+        var autocosteadasConLimite = await autocosteadas
+            .Select(s => new { Atendida = s.AutocosteadaAt!.Value, Deadline = s.Deadline!.Value }).ToListAsync(ct);
+        var atendidas = entregadas.Count + autocosteadasConLimite.Count;
+        aTiempo += autocosteadasConLimite.Count(x => x.Atendida <= x.Deadline);
+
         var total = porEstado.Sum(x => x.N);
         return new clsCumplimientoDto(
             desde, hasta,
             total,
             Estado(EstadoSolicitud.Pendiente),
             Estado(EstadoSolicitud.EnCosteo),
+            Estado(EstadoSolicitud.Autocosteada),
             Estado(EstadoSolicitud.Entregada),
             Estado(EstadoSolicitud.Descartada),
             licitacionesTotal,
             licitacionesPerdidas,
             licitacionesTotal == 0 ? 0 : Math.Round(100.0 * licitacionesPerdidas / licitacionesTotal, 1),
-            entregadas.Count,
+            atendidas,
             aTiempo,
-            entregadas.Count == 0 ? 0 : Math.Round(100.0 * aTiempo / entregadas.Count, 1));
+            atendidas == 0 ? 0 : Math.Round(100.0 * aTiempo / atendidas, 1));
     }
 
     /// <summary>KPIs del piloto. El tiempo de resolución sale de clsEstadoAutoCosteo: saga Completado = TerminadoEn - SolicitadoEn;

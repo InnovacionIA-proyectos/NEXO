@@ -7,6 +7,7 @@ using Nexo.Domain.Catalogos.Entidades;
 using Nexo.Domain.Common;
 using Nexo.Domain.Enums;
 using Nexo.Domain.Priorizacion.Reglas;
+using Nexo.Domain.Reglas;
 using Nexo.Domain.Solicitudes.Entidades;
 
 namespace Nexo.Application.CasosDeUso.Solicitudes;
@@ -27,14 +28,14 @@ public sealed class clsObtenerBandejaQueryHandler(
         var parametros = await solicitudes.ParametrosScoreAsync(ct);
         var ahora = clock.GetUtcNow();
         var resultado = clsBandejaResultado.Parsear(filtro.Resultado);
-        // La vista por defecto ("pendientes") solo trae Pendiente/EnCosteo; con un resultado informado y sin atención explícita se trata como
-        // "todas", porque una cotización Ganada/Perdida/esperando ya es Entregada.
-        var atencion = (string.IsNullOrWhiteSpace(filtro.Atencion) ? (resultado is null ? "pendientes" : "todas") : filtro.Atencion)
-            .Trim().ToLowerInvariant();
-
         EstadoSolicitud? estado = null;
         if (!string.IsNullOrWhiteSpace(filtro.Estado) && Enum.TryParse<EstadoSolicitud>(filtro.Estado, ignoreCase: true, out var e) && Enum.IsDefined(e))
             estado = e;
+
+        // La vista por defecto ("pendientes") solo trae Pendiente/EnCosteo; con un resultado o un estado informado y sin atención explícita se trata como
+        // "todas": una cotización Ganada/Perdida/esperando ya es Entregada y un estado pedido por nombre no lleva condiciones sobre las líneas.
+        var atencion = (string.IsNullOrWhiteSpace(filtro.Atencion) ? (resultado is null && estado is null ? "pendientes" : "todas") : filtro.Atencion)
+            .Trim().ToLowerInvariant();
 
         // Aislamiento por comercial: un Comercial solo ve lo que él mismo creó; los demás roles ven la bandeja completa.
         var creadoPorFiltro = usuarioActual.Rol == RolUsuario.Comercial ? usuarioActual.Id : (Guid?)null;
@@ -42,10 +43,13 @@ public sealed class clsObtenerBandejaQueryHandler(
         var filas = await solicitudes.BandejaFilasAsync(atencion, estado, filtro.Desde, filtro.Hasta, creadoPorFiltro, resultado, clsTexto.Limpiar(filtro.Q), ct);
 
         // La vigencia es la de la FECHA LÍMITE; sin Deadline cuenta como vigente, vencida = Deadline anterior a "ahora".
+        // Solo aplica mientras la solicitud tiene trabajo pendiente (Pendiente o En Costeo): una Autocosteada, Entregada o Descartada es "no_aplica"
+        // y no sale ni en vigentes ni en vencidas.
         bool Vigente(clsBandejaFilaRaw f) => f.Deadline is null || f.Deadline >= ahora;
+        bool AplicaVigencia(clsBandejaFilaRaw f) => clsMaquinaEstados.EstaEnCosteo(f.Estado);
         var vigenciaFiltro = filtro.Vigencia?.Trim().ToLowerInvariant();
-        if (vigenciaFiltro == "vigente") filas = filas.Where(Vigente).ToList();
-        else if (vigenciaFiltro == "vencida") filas = filas.Where(f => !Vigente(f)).ToList();
+        if (vigenciaFiltro == "vigente") filas = filas.Where(f => AplicaVigencia(f) && Vigente(f)).ToList();
+        else if (vigenciaFiltro == "vencida") filas = filas.Where(f => AplicaVigencia(f) && !Vigente(f)).ToList();
 
         // El score persistido se congela al capturar; la urgencia depende del "ahora",
         // así que se recalcula al servir la bandeja para que el orden anti-FIFO no se
@@ -59,7 +63,7 @@ public sealed class clsObtenerBandejaQueryHandler(
                     : f.Revisadas > 0 ? "administrador"
                     : f.Auto > 0 ? "automatico"
                     : "manual";
-                var vigencia = Vigente(f) ? "vigente" : "vencida";
+                var vigencia = !AplicaVigencia(f) ? "no_aplica" : Vigente(f) ? "vigente" : "vencida";
                 return new clsBandejaItemDto(
                     f.Id, f.clsCliente, f.Tipo.ToString(), f.Estado.ToString(), f.Deadline, f.ValorEstimado,
                     score, f.Lineas, f.FleteTotal, f.SinFlete, f.CreatedAt, etiqueta, vigencia, f.Resultado?.ToString(), f.NombreComercial);

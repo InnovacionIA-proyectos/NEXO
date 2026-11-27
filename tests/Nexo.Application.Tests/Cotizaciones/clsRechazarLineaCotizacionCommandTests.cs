@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
 using Nexo.Application.Common;
@@ -26,10 +27,10 @@ public class clsRechazarLineaCotizacionCommandTests
     public clsRechazarLineaCotizacionCommandTests() => _usuario.SetupGet(u => u.Id).Returns(Usuario);
 
     private clsRechazarLineaCotizacionCommandHandler Rechazar() =>
-        new(_cotizaciones.Object, _lineas.Object, _auditoria.Object, _usuario.Object, TimeProvider.System, _uow.Object);
+        new(_cotizaciones.Object, _lineas.Object, _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private clsDeshacerRechazoLineaCotizacionCommandHandler Deshacer() =>
-        new(_cotizaciones.Object, _lineas.Object, _auditoria.Object, _usuario.Object, TimeProvider.System, _uow.Object);
+        new(_cotizaciones.Object, _lineas.Object, _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private (clsCotizacion C, clsLineaSolicitud Linea) Preparar(
         EstadoCotizacion estado = EstadoCotizacion.Borrador, EstadoLinea estadoLinea = EstadoLinea.PorCostear, bool conFlete = false)

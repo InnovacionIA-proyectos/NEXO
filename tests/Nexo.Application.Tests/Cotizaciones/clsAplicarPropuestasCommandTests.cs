@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
 using Nexo.Application.Common;
@@ -29,7 +30,7 @@ public class clsAplicarPropuestasCommandTests
 
     private clsAplicarPropuestasCommandHandler Handler() => new(
         _cotizaciones.Object, _lineasSolicitud.Object, _propuestas.Object, _solicitudes.Object,
-        _auditoria.Object, _usuarioActual.Object, _uow.Object);
+        _auditoria.Object, _usuarioActual.Object, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private clsCotizacion PrepararCotizacionVacia(Guid solicitudId)
     {

@@ -69,14 +69,15 @@ public sealed class clsEfSolicitudesCatalogoRepository(clsNexoDbContext db) : IS
 
         if (estado is { } e)
             consulta = consulta.Where(s => s.Estado == e);
-        else if (atencion == "pendientes")
+        else if (atencion is "pendientes" or "encosteo")
             consulta = consulta.Where(s => s.Estado == EstadoSolicitud.Pendiente || s.Estado == EstadoSolicitud.EnCosteo);
 
         if (desde is { } d) consulta = consulta.Where(s => s.CreatedAt >= d);
         if (hasta is { } h) consulta = consulta.Where(s => s.CreatedAt <= h);
         consulta = FiltrarPorTexto(consulta, q);
 
-        // Atención: sin flete = línea sin clsCotizacionLinea; auto = AutoResuelta; admin = Revisada.
+        // Atención: "encosteo" = solo por estado (Pendiente o En Costeo), sin condiciones sobre las líneas: ninguna solicitud abierta queda por fuera (cae al "_" de abajo).
+        // Las demás: sin flete = línea sin clsCotizacionLinea; auto = AutoResuelta; admin = Revisada.
         // "pendientes" = hay línea sin flete O (todas con flete y alguna Revisada): revisada entera pero aún no entregada.
         // También sigue apareciendo en "administrador"/"atendidas"; no aplica a "automatico". El filtro de estado ya excluye Entregada y Descartada.
         consulta = atencion switch

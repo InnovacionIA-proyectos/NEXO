@@ -44,6 +44,9 @@ public class clsSolicitud : IAuditable
 
     public EstadoSolicitud Estado { get; set; } = EstadoSolicitud.Pendiente;
 
+    /// <summary>Última vez que la solicitud quedó <see cref="EstadoSolicitud.Autocosteada"/>; el Tablero la compara con la fecha límite para el cumplimiento a tiempo.</summary>
+    public DateTimeOffset? AutocosteadaAt { get; set; }
+
     [Required]
     public Guid CreadoPor { get; set; }
 

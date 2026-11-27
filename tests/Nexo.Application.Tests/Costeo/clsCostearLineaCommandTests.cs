@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Costeo;
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
@@ -36,6 +37,7 @@ public class clsCostearLineaCommandTests
     private readonly Mock<ILineasCosteadasPort> _lineas = new();
     private readonly Mock<ICotizacionRepository> _cotizaciones = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<IEstadoDeSolicitudPort> _estado = new();
 
     private static readonly Guid Trabajo = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     private static readonly Guid clsSolicitud = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
@@ -50,7 +52,7 @@ public class clsCostearLineaCommandTests
     }
 
     private clsCostearLineaCommandHandler Handler() => new(
-        _propuesta.Object, _publicador.Object, _pendientes.Object, _lineas.Object, _cotizaciones.Object, _uow.Object);
+        _propuesta.Object, _publicador.Object, _pendientes.Object, _lineas.Object, _cotizaciones.Object, _estado.Object, _uow.Object);
 
     private static clsCostearLineaCommand Comando() => new(Trabajo, clsSolicitud, Linea);
 
@@ -80,6 +82,19 @@ public class clsCostearLineaCommandTests
         Assert.Equal(Linea, publicado.LineaId);
         Assert.Equal(1_500_000m, publicado.ValorPropuesto);
         Assert.Equal("sicetac", publicado.Fuente);
+    }
+
+    [Fact]
+    public async Task Despues_de_guardar_la_linea_recalcula_el_estado_de_la_solicitud_con_o_sin_flete()
+    {
+        CuandoLaPropuestaEs(Automatica(900_000m, "plaza", "Solo plaza.", ModoDecision.PlazaVigenteMayor));
+        await Handler().Handle(Comando());
+
+        CuandoLaPropuestaEs(ConsultaCompleta(null, null, "Ninguna fuente trae un valor."));
+        await Handler().Handle(Comando());
+
+        // Una vez por desenlace, siempre DESPUÉS de confirmar las líneas: la última en terminar ve a todas las demás ya guardadas.
+        _estado.Verify(e => e.RecalcularAsync(clsSolicitud, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]

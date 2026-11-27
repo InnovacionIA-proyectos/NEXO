@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Nexo.Application.CasosDeUso.Cotizaciones.DTOs;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Exceptions;
 using Nexo.Application.Common.Ports;
@@ -20,6 +21,7 @@ public sealed class clsDeshacerRechazoLineaCotizacionCommandHandler(
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
     TimeProvider clock,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsDeshacerRechazoLineaCotizacionCommand, clsLineaRechazoDto>
 {
@@ -47,6 +49,7 @@ public sealed class clsDeshacerRechazoLineaCotizacionCommandHandler(
         auditoria.Registrar(usuarioActual.Id, "cotizaciones", c.Id, "deshacer_rechazo_linea",
             JsonSerializer.Serialize(new { lineaSolicitudId = linea.Id, motivoAnterior }));
         await uow.SaveChangesAsync(ct);
+        await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
 
         return new clsLineaRechazoDto(linea.Id, "porCostear", null, null);
     }

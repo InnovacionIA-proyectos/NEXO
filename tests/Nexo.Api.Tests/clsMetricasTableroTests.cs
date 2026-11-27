@@ -59,10 +59,10 @@ public class clsMetricasTableroTests
 
     private sealed record clsSiembra(Guid ClienteId, Guid UsuarioId)
     {
-        public clsSolicitud Solicitud(DateTimeOffset creada, EstadoSolicitud estado, DateTimeOffset? deadline = null) => new()
+        public clsSolicitud Solicitud(DateTimeOffset creada, EstadoSolicitud estado, DateTimeOffset? deadline = null, DateTimeOffset? autocosteadaAt = null) => new()
         {
             ClienteId = ClienteId, CreadoPor = UsuarioId, Tipo = TipoSolicitud.Spot, Estado = estado,
-            CreatedAt = creada, Deadline = deadline,
+            CreatedAt = creada, Deadline = deadline, AutocosteadaAt = autocosteadaAt,
         };
 
         public clsCotizacion Entregada(clsSolicitud s, DateTimeOffset en) => new()
@@ -127,6 +127,35 @@ public class clsMetricasTableroTests
             Assert.Equal(2, j.GetProperty("entregadasConDeadline").GetInt32());
             Assert.Equal(1, j.GetProperty("entregadasATiempo").GetInt32());
             Assert.Equal(50.0, j.GetProperty("cumplimientoSla").GetDouble());
+        });
+    }
+
+    [Fact]
+    public async Task Las_autocosteadas_se_cuentan_y_cumplen_a_tiempo_si_quedaron_autocosteadas_antes_de_su_fecha_limite()
+    {
+        var desde = T(2034, 3, 1); var hasta = T(2034, 3, 31, 23, 59);
+        await ConDatos(p =>
+        {
+            // Autocosteada antes de su límite (a tiempo), después (tarde) y sin límite (no entra al cumplimiento).
+            var aTiempo = p.Solicitud(T(2034, 3, 10), EstadoSolicitud.Autocosteada, deadline: T(2034, 3, 20), autocosteadaAt: T(2034, 3, 12));
+            var tarde = p.Solicitud(T(2034, 3, 10), EstadoSolicitud.Autocosteada, deadline: T(2034, 3, 15), autocosteadaAt: T(2034, 3, 16));
+            var sinLimite = p.Solicitud(T(2034, 3, 11), EstadoSolicitud.Autocosteada, autocosteadaAt: T(2034, 3, 12));
+            // Una entregada a tiempo y una autocosteada fuera del rango (abril).
+            var entregada = p.Solicitud(T(2034, 3, 13), EstadoSolicitud.Entregada, deadline: T(2034, 3, 20));
+            var fuera = p.Solicitud(T(2034, 4, 10), EstadoSolicitud.Autocosteada, deadline: T(2034, 4, 20), autocosteadaAt: T(2034, 4, 12));
+            return ([aTiempo, tarde, sinLimite, entregada, fuera], [p.Entregada(entregada, T(2034, 3, 15))], []);
+        }, async () =>
+        {
+            var url = $"/api/metricas/cumplimiento?desde={Q(desde)}&hasta={Q(hasta)}";
+            var j = await (await _fx.Client("AdminTarifas").GetAsync(url)).Json();
+
+            Assert.Equal(3, j.GetProperty("autocosteadas").GetInt32());
+            Assert.Equal(1, j.GetProperty("entregadas").GetInt32());
+            Assert.Equal(4, j.GetProperty("totalSolicitudes").GetInt32());
+            // Atendidas con límite: la entregada + las dos autocosteadas con fecha límite; a tiempo: la entregada y la autocosteada a tiempo.
+            Assert.Equal(3, j.GetProperty("entregadasConDeadline").GetInt32());
+            Assert.Equal(2, j.GetProperty("entregadasATiempo").GetInt32());
+            Assert.Equal(66.7, j.GetProperty("cumplimientoSla").GetDouble());
         });
     }
 

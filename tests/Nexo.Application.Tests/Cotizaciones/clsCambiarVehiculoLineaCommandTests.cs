@@ -48,7 +48,7 @@ public class clsCambiarVehiculoLineaCommandTests
 
     private clsCambiarVehiculoLineaCommandHandler Handler() => new(
         _cotizaciones.Object, _lineas.Object, _vehiculos.Object, _alias.Object, _vehiculosNexo.Object, _propuestas.Object,
-        _auditoria.Object, _usuario.Object, TimeProvider.System, _uow.Object);
+        _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private (clsCotizacion C, clsLineaSolicitud L) Preparar(
         EstadoCotizacion estado = EstadoCotizacion.Borrador, EstadoLinea estadoLinea = EstadoLinea.Revisada, bool conFlete = true,

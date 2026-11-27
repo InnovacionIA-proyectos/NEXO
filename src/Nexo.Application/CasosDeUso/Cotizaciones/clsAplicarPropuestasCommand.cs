@@ -1,5 +1,6 @@
 using Nexo.Application.CasosDeUso.Cotizaciones.DTOs;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Mappers;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Dtos;
@@ -24,6 +25,7 @@ public sealed class clsAplicarPropuestasCommandHandler(
     ISolicitudesPort solicitudes,
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsAplicarPropuestasCommand, clsAplicarPropuestasResultDto>
 {
@@ -95,6 +97,8 @@ public sealed class clsAplicarPropuestasCommandHandler(
             }
             // Marca esas líneas como Revisada (gestión en la Mesa) para la bandeja.
             await lineasSolicitud.MarcarRevisadasAsync(lineasCosteadas, ct);
+            // Esas líneas ya no son automáticas: una Autocosteada pasa a En Costeo.
+            await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
         }
         return new clsAplicarPropuestasResultDto(c.ToDto(), agregadas);
     }

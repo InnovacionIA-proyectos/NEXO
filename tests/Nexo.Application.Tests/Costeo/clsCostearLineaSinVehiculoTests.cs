@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Costeo;
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
@@ -31,7 +32,7 @@ public class clsCostearLineaSinVehiculoTests
     private readonly Mock<IUnitOfWork> _uow = new();
 
     private clsCostearLineaCommandHandler Handler() => new(
-        _propuesta.Object, _publicador.Object, _pendientes.Object, _lineas.Object, _cotizaciones.Object, _uow.Object);
+        _propuesta.Object, _publicador.Object, _pendientes.Object, _lineas.Object, _cotizaciones.Object, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     [Fact]
     public async Task Linea_sin_vehiculo_queda_pendiente_con_el_motivo_literal_y_sin_flete()

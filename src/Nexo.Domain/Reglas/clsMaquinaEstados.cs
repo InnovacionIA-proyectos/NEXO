@@ -8,8 +8,9 @@ public static class clsMaquinaEstados
 {
     private static readonly Dictionary<EstadoSolicitud, EstadoSolicitud[]> SolicitudDestinos = new()
     {
-        [EstadoSolicitud.Pendiente] = [EstadoSolicitud.EnCosteo, EstadoSolicitud.Entregada, EstadoSolicitud.Descartada],
-        [EstadoSolicitud.EnCosteo] = [EstadoSolicitud.Entregada, EstadoSolicitud.Descartada],
+        [EstadoSolicitud.Pendiente] = [EstadoSolicitud.EnCosteo, EstadoSolicitud.Autocosteada, EstadoSolicitud.Entregada, EstadoSolicitud.Descartada],
+        [EstadoSolicitud.EnCosteo] = [EstadoSolicitud.Autocosteada, EstadoSolicitud.Entregada, EstadoSolicitud.Descartada],
+        [EstadoSolicitud.Autocosteada] = [EstadoSolicitud.EnCosteo, EstadoSolicitud.Entregada, EstadoSolicitud.Descartada],
         [EstadoSolicitud.Entregada] = [],   // terminal
         [EstadoSolicitud.Descartada] = [],  // terminal
     };
@@ -19,6 +20,10 @@ public static class clsMaquinaEstados
 
     /// <summary>Estados desde los que la solicitud aún admite edición/costeo.</summary>
     public static bool EsEditable(EstadoSolicitud estado) =>
+        estado is EstadoSolicitud.Pendiente or EstadoSolicitud.EnCosteo or EstadoSolicitud.Autocosteada;
+
+    /// <summary>La solicitud tiene trabajo pendiente para el administrador de tarifas (Pendiente o En Costeo); solo entonces tiene sentido su vigencia.</summary>
+    public static bool EstaEnCosteo(EstadoSolicitud estado) =>
         estado is EstadoSolicitud.Pendiente or EstadoSolicitud.EnCosteo;
 
     public static bool PuedeEntregar(EstadoCotizacion actual) => actual == EstadoCotizacion.Borrador;
