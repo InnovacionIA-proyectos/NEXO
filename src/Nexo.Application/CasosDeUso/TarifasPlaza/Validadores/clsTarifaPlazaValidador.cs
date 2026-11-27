@@ -3,7 +3,7 @@ using Nexo.Application.Common.Exceptions;
 namespace Nexo.Application.CasosDeUso.TarifasPlaza.Validadores;
 
 /// <summary>Forma de una tarifa de plaza. Que línea de negocio/clase de viaje existan en el
-/// catálogo real, y que la combinación de 7 dimensiones no esté repetida, son precondiciones
+/// catálogo real, y que la combinación de 8 dimensiones (con la carrocería) no esté repetida, son precondiciones
 /// del caso de uso — necesitan consultar catálogos/repositorio.</summary>
 public static class clsTarifaPlazaValidador
 {

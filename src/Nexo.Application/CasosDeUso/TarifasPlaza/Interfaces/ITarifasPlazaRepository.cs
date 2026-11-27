@@ -10,17 +10,17 @@ public interface ITarifasPlazaRepository
 
     Task<clsTarifaPlaza?> ObtenerAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Para validar duplicados al crear/editar por las 7 dimensiones; <paramref name="excluirId"/>
+    /// <summary>Para validar duplicados al crear/editar por las 8 dimensiones (con la carrocería); <paramref name="excluirId"/>
     /// se pasa al editar, para no chocar contra la fila que se está editando.</summary>
     Task<bool> ExisteAsync(
         string lineaNegocio, string claseViaje, int origenMunicipioId, int destinoMunicipioId,
-        string? claseContenedor, int? pesoId, string? tipoVehiculo, Guid? excluirId, CancellationToken ct);
+        string? claseContenedor, int? pesoId, string? tipoVehiculo, string? carroceria, Guid? excluirId, CancellationToken ct);
 
     void Agregar(clsTarifaPlaza tarifa);
 
     /// <summary>Elimina por Id; devuelve cuántas filas borró (0 o 1).</summary>
     Task<int> EliminarAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Carga masiva desde Excel: upsert por las 7 dimensiones (la última fila del archivo gana si se repite), con reporte de error por fila (tope 20 mensajes).</summary>
+    /// <summary>Carga masiva desde Excel: upsert por las 8 dimensiones (con la carrocería) (la última fila del archivo gana si se repite), con reporte de error por fila (tope 20 mensajes).</summary>
     Task<clsImportarTarifasPlazaResultDto> ImportarExcelAsync(Stream excel, Guid? usuarioId, CancellationToken ct);
 }

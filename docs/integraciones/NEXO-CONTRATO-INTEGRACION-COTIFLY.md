@@ -115,7 +115,7 @@ Cuando el Cubicador recomienda varios camiones, Cotifly manda **una línea por c
 |---|---|
 | `origen` / `destino` | Los de la ruta. Mandar también `origenMunicipioId` / `destinoMunicipioId` (§3): sin ellos el costeo no resuelve el municipio. Una ruta que ya existe solo recibe los ids que tenía vacíos: nunca se le cambia un municipio |
 | `tipoVehiculo` | El `codigoVehiculo` del camión (`2L2`, `C2`, `3S3`…) |
-| `carroceria` | El `codigoCarroceria` del camión (`FURGON`, `ESTACAS`…) |
+| `carroceria` | El `codigoCarroceria` del camión (`FURGON`, `ESTACAS`…). **NEXO la guarda en la línea aunque no mandes `tipoVehiculo`**, y en una línea de clase de viaje `Contenedor` siempre queda `PORTACONTENEDORES`, llegue lo que llegue |
 | `peso` | El `pesoTotalKg` **de ese camión**, en kg, **incluyendo la tara** (§8). Si no viene, NEXO toma la suma de las posiciones; sin ninguno de los dos, `400 PESO_REQUERIDO` |
 | `idRecomendacionVehiculo` | El de **ese** camión (texto, máx. 64) |
 | `grupoRutaId` | Un GUID **que genera Cotifly**, igual en todas las líneas de la misma recomendación y ruta; `null` en una línea suelta. NEXO lo guarda, nunca lo genera |

@@ -74,6 +74,7 @@ public sealed class clsCapturarSolicitudCommandHandler(
         var aliasVehiculo = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct);
         var aliasContenedor = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoContenedor, ct);
         var oficialidad = await Catalogos.clsOficialidadDeVehiculos.CargarAsync(vehiculosNexo, ct);
+        var carrocerias = await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct);
 
         var municipios = await clsResolucionDeCatalogos.CargarMunicipiosAsync(
             municipiosCatalogo, command.Lineas.Select((l, i) => (i + 1, l.OrigenMunicipioId, l.DestinoMunicipioId)), ct);
@@ -108,7 +109,12 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 lr.Origen, lr.Destino, rutasPorClave, rutasCatalogo, lr.OrigenMunicipioId, lr.DestinoMunicipioId, municipios);
             if (rutaCreada) rutasCreadas++;
 
-            var (vehiculo, vehiculoCreado) = clsResolucionDeCatalogos.ResolverVehiculo(lr.TipoVehiculo, lr.Carroceria, vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
+            // La carrocería se guarda en la línea aunque no venga vehículo; en Contenedor es siempre PORTACONTENEDORES, también en la configuración del vehículo si la línea trae uno.
+            var claseViajeLinea = ParseClaseViaje(lr.ClaseViaje);
+            var carroceriaLinea = clsCarroceriaDeLinea.ParaGuardar(claseViajeLinea, lr.Carroceria, carrocerias);
+            var (vehiculo, vehiculoCreado) = clsResolucionDeCatalogos.ResolverVehiculo(
+                lr.TipoVehiculo, clsCarroceriaDeLinea.EsContenedor(claseViajeLinea) ? clsCarroceriaDeLinea.Portacontenedores : lr.Carroceria,
+                vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
             if (vehiculoCreado) vehiculosCreados++;
 
             var ciudadLevante = clsResolucionDeCatalogos.Limpiar(lr.CiudadLevanteContenedor);
@@ -134,9 +140,10 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 clsRuta = ruta,
                 ConfigVehiculoId = vehiculo?.Id,
                 clsConfiguracionVehiculo = vehiculo,
+                Carroceria = carroceriaLinea,
                 Tipologia = ParseTipologia(lr.Tipologia),
                 LineaNegocio = lineaNegocio,
-                ClaseViaje = ParseClaseViaje(lr.ClaseViaje),
+                ClaseViaje = claseViajeLinea,
                 ClaseContenedor = clsResolucionDeCatalogos.ResolverClaseContenedor(lr.ClaseContenedor, aliasContenedor),
                 Exclusivo = lr.Exclusivo ?? false,
                 Consolidado = lr.Consolidado ?? false,
