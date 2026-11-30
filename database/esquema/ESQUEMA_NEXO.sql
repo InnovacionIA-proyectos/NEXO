@@ -343,7 +343,8 @@ CREATE TABLE [dbo].[tbl_servicios_conexos] (
     [Origen] nvarchar(150) NOT NULL DEFAULT (N'NO APLICA'),
     [Destino] nvarchar(150) NOT NULL DEFAULT (N'NO APLICA'),
     -- Municipio de Origen y de Destino (tbl_municipios.Id), el mismo id que usan las líneas (S9-HU-15.12).
-    -- NULL = sin municipio: el precinto (su ruta es un tipo) o lo que todavía no se ha ligado.
+    -- NULL = sin municipio: el precinto (su ruta es un tipo), un servicio de región (sus zonas SAP
+    -- van en tbl_servicios_conexos_zonas) o lo que todavía no se ha ligado.
     [OrigenMunicipioId] int NULL,
     [DestinoMunicipioId] int NULL,
     [Puerto] nvarchar(50) NOT NULL DEFAULT (N'NO APLICA'),
@@ -362,6 +363,21 @@ CREATE TABLE [dbo].[tbl_servicios_conexos] (
     , CONSTRAINT [PK_servicios_conexos] PRIMARY KEY ([Id])
     , CONSTRAINT [UQ_servicios_conexos_dimensiones] UNIQUE ([CodigoServicio], [Origen], [Destino], [Puerto], [Ruta], [TipoMaquina])
     , CONSTRAINT [CK_servicios_conexos_PrecioVenta] CHECK ([PrecioVenta] IS NULL OR [PrecioVenta] >= 0)
+);
+
+-- Zonas SAP donde aplica un servicio de región (S9-HU-15.12, parte 2). Un servicio de región es
+-- una sola tarifa, con un precio, que cubre varios municipios: «Eje Cafetero» (ZTC_PEREIRA,
+-- ZTC_MANIZALES y ZTC_ARMENIA) o las rutas de acompañamiento que salen de «Cali - Yumbo» (ZTC_CALI).
+-- ZonaTarificacion es la misma de tbl_municipios (no es FK porque allí no es única). Un extremo
+-- con zonas no lleva municipio en tbl_servicios_conexos (lo valida el backend).
+CREATE TABLE [dbo].[tbl_servicios_conexos_zonas] (
+    [ServicioConexoId] uniqueidentifier NOT NULL,
+    -- 'Origen' o 'Destino': el extremo del servicio que cubre la zona.
+    [Extremo] nvarchar(10) NOT NULL,
+    [ZonaTarificacion] nvarchar(60) NOT NULL,
+    [CreatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset())
+    , CONSTRAINT [PK_servicios_conexos_zonas] PRIMARY KEY ([ServicioConexoId], [Extremo], [ZonaTarificacion])
+    , CONSTRAINT [CK_servicios_conexos_zonas_Extremo] CHECK ([Extremo] IN (N'Origen', N'Destino'))
 );
 
 -- --- Solicitudes y costeo -------------------------------------------------------
@@ -1033,6 +1049,7 @@ CREATE INDEX [IX_servicios_conexos_ActualizadoPor] ON [dbo].[tbl_servicios_conex
 CREATE INDEX [IX_servicios_conexos_CodigoServicio] ON [dbo].[tbl_servicios_conexos] ([CodigoServicio]);
 CREATE INDEX [IX_servicios_conexos_OrigenMunicipioId] ON [dbo].[tbl_servicios_conexos] ([OrigenMunicipioId]);
 CREATE INDEX [IX_servicios_conexos_DestinoMunicipioId] ON [dbo].[tbl_servicios_conexos] ([DestinoMunicipioId]);
+CREATE INDEX [IX_servicios_conexos_zonas_ZonaTarificacion] ON [dbo].[tbl_servicios_conexos_zonas] ([ZonaTarificacion]);
 CREATE INDEX [IX_solicitudes_ClienteId] ON [dbo].[tbl_solicitudes] ([ClienteId]);
 CREATE INDEX [IX_solicitudes_CreadoPor] ON [dbo].[tbl_solicitudes] ([CreadoPor]);
 CREATE INDEX [IX_solicitudes_Deadline] ON [dbo].[tbl_solicitudes] ([Deadline]);
@@ -1091,6 +1108,7 @@ ALTER TABLE [dbo].[tbl_planes_cargue] ADD CONSTRAINT [FK_planes_cargue_vehiculos
 ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_usuarios_ActualizadoPor] FOREIGN KEY ([ActualizadoPor]) REFERENCES [dbo].[tbl_usuarios] ([Id]);
 ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_municipios_OrigenMunicipioId] FOREIGN KEY ([OrigenMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
 ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_municipios_DestinoMunicipioId] FOREIGN KEY ([DestinoMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
+ALTER TABLE [dbo].[tbl_servicios_conexos_zonas] ADD CONSTRAINT [FK_servicios_conexos_zonas_servicios_conexos_ServicioConexoId] FOREIGN KEY ([ServicioConexoId]) REFERENCES [dbo].[tbl_servicios_conexos] ([Id]) ON DELETE CASCADE;
 ALTER TABLE [dbo].[tbl_solicitudes] ADD CONSTRAINT [FK_solicitudes_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_diccionario_cliente] ADD CONSTRAINT [FK_diccionario_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_plantillas_mapeo_cliente] ADD CONSTRAINT [FK_plantillas_mapeo_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);

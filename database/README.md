@@ -26,7 +26,7 @@ de datos, solo en la base propia. Ver «Cambiar la estructura».
 
 | Ruta | Qué es |
 |---|---|
-| `esquema/ESQUEMA_NEXO.sql` | DDL de las 46 tablas: columnas, llaves, `CHECK`, índices y trigger. Es la única definición del esquema. |
+| `esquema/ESQUEMA_NEXO.sql` | DDL de las 47 tablas: columnas, llaves, `CHECK`, índices y trigger. Es la única definición del esquema. |
 | `seeder/` | Datos iniciales: `datos_base_nexo.sql` (usuario de sistema, roles del portal y parámetros del score) y un CSV por cada catálogo. |
 | `scripts/ejecutar_schema_y_seeders.py` | Crea las tablas y carga los datos iniciales en una base vacía. |
 | `scripts/S<sprint>-HU-<n>_<tema>.sql` | Cambios a bases que ya existen: columnas, restricciones o datos de una historia. Su encabezado dice qué hace, en qué base se corre cada parte y si hay que repetirlo después de un despliegue. Se pueden correr más de una vez. |
@@ -55,12 +55,12 @@ py scripts/ejecutar_schema_y_seeders.py --server 10.10.40.85,1433
 
 El script:
 
-1. Aplica `esquema/ESQUEMA_NEXO.sql`: crea las 46 tablas en el esquema `dbo`, con sus índices,
+1. Aplica `esquema/ESQUEMA_NEXO.sql`: crea las 47 tablas en el esquema `dbo`, con sus índices,
    llaves foráneas y el trigger de histórico de tarifas de plaza.
 2. Aplica `seeder/datos_base_nexo.sql`: usuario de sistema, los 9 mapeos de rol del portal y los
    parámetros del score.
 3. Carga los CSV de `seeder/` en el orden de sus llaves foráneas: municipios, bandas de peso, reglas
-   Solo-SICETAC, tarifas de plaza, servicios conexos, alias, mapeo de vehículos, rangos de peso de
+   Solo-SICETAC, tarifas de plaza, servicios conexos y sus zonas, alias, mapeo de vehículos, rangos de peso de
    contenedor, catálogo de carrocerías, configuraciones oficiales de vehículo y los términos
    generales del diccionario del cliente.
 

@@ -49,6 +49,7 @@ CARGAS = [
     ("reglas_solo_sicetac.csv", "tbl_reglas_solo_sicetac"),
     ("tarifas_plaza.csv", "tbl_tarifas_plaza"),
     ("servicios_conexos.csv", "tbl_servicios_conexos"),
+    ("servicios_conexos_zonas.csv", "tbl_servicios_conexos_zonas"),
     ("alias_elementos.csv", "tbl_alias_elementos"),
     ("mapeo_vehiculos.csv", "tbl_mapeo_vehiculo_tarifario"),
     ("rangos_peso_contenedor.csv", "tbl_rangos_peso_contenedor"),

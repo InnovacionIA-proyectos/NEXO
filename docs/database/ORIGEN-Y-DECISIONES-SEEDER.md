@@ -18,6 +18,7 @@ archivo a mano. Los Excel de negocio se guardan fuera del repositorio.
 | `reglas_solo_sicetac.csv` | `tbl_reglas_solo_sicetac` | 260 | `FLETES PLAZA.xlsx`, celdas marcadas «sice» |
 | `tarifas_plaza.csv` | `tbl_tarifas_plaza` | 107 | `FLETES PLAZA.xlsx`, hoja «Fletes puertos» |
 | `servicios_conexos.csv` | `tbl_servicios_conexos` | 1.336 | Excel de costos de conexos 2026 |
+| `servicios_conexos_zonas.csv` | `tbl_servicios_conexos_zonas` | 21 | Zonas SAP de los servicios de región (S9-HU-15.12) |
 | `alias_elementos.csv` | `tbl_alias_elementos` | 86 | Diccionario de configuraciones de vehículo de negocio, más 15 alias de la limpieza de la bandeja de cuarentena |
 | `mapeo_vehiculos.csv` | `tbl_mapeo_vehiculo_tarifario` | 15 | Revisión de cada vehículo contra SICE-TAC y Plaza/SAP |
 | `rangos_peso_contenedor.csv` | `tbl_rangos_peso_contenedor` | 10 | Rangos de peso de contenedores de negocio |
@@ -110,15 +111,19 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
 ## Servicios conexos (`servicios_conexos.csv`)
 
 - Cruce del Excel de costos de conexos 2026 contra `tbl_municipios`. Cuatro tipos de servicio:
-  Almacenamiento (24: 8 ciudades y la región «Eje Cafetero» como 16 filas), ITR por puerto, máquina
+  Almacenamiento (9: 8 ciudades y la región «Eje Cafetero»), ITR por puerto, máquina
   y movimiento (21), Precinto por ruta (5) y Acompañamiento vehicular por origen-destino (1.301).
-- «Eje Cafetero» (desde el 2026-11-26, S9-HU-15.12): una fila por municipio de las zonas SAP de
-  Pereira, Manizales y Armenia, con el mismo costo y la misma unidad, y el municipio en el nombre
-  («EJE CAFETERO - PEREIRA»). Así cada municipio de la región tiene su tarifa y no hay dos conexos
-  con los mismos textos. La fila original quedó como la de Pereira; las otras 15 tienen Id fijo.
+- Servicios de región (desde el 2026-11-27, S9-HU-15.12): un servicio que cubre varios municipios
+  es una sola fila, con un solo precio, y sus zonas SAP van en `servicios_conexos_zonas.csv`.
+  «Eje Cafetero» (almacenamiento) tiene origen en ZTC_PEREIRA, ZTC_MANIZALES y ZTC_ARMENIA, que
+  tienen justo sus 16 municipios. Las 18 rutas de acompañamiento que salen de «Cali - Yumbo» o
+  «Cali - Yumbo - Palmira» tienen origen en ZTC_CALI (Cali, Palmira y Yumbo); cada ruta sigue siendo
+  su propia fila porque va a un destino distinto. El 2026-11-26 el Eje Cafetero se había cargado como
+  16 filas con el mismo precio, una por municipio; se corrigió porque en la Biblioteca se veía como 16
+  servicios distintos y el precio había que cambiarlo 16 veces.
 - `OrigenMunicipioId` y `DestinoMunicipioId` guardan el id de `tbl_municipios`. Están llenos en
-  almacenamiento (Origen) e ITR (Origen, la ciudad del puerto); el acompañamiento se liga más
-  adelante y el precinto no lleva municipio.
+  almacenamiento por ciudad (Origen) e ITR (Origen, la ciudad del puerto); el acompañamiento se
+  liga más adelante, el precinto no lleva municipio y un extremo con zonas tampoco.
 - Una sola tabla con columnas de dimensión (`Origen`, `Destino`, `Puerto`, `Ruta`, `TipoMaquina`);
   la que no aplica a un servicio vale `NO APLICA`.
 - `CodigoServicio` es el código del Excel cuando existe (`PRE_BSAT`, `AVT_AUTO`...); si no, el

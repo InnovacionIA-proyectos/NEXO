@@ -9,11 +9,11 @@
   Parte B · quita los datos de prueba: borra «Almacenamiento Pereira» y «Almacenamiento Armenia» (creadas el
     17-nov-2026, ninguna cotización las usa) y devuelve «Almacenamiento Medellín» a $36.486,52, como en el seeder.
   Parte C · liga a su municipio las 8 tarifas de almacenamiento por ciudad y las 21 de ITR (por la ciudad del
-    puerto), y carga «Eje Cafetero» como una fila por municipio (16) con el mismo precio. Cada fila lleva el
-    municipio en el nombre («EJE CAFETERO - PEREIRA») porque el backend de hoy no acepta dos conexos con los mismos
-    textos. La fila que ya existía queda como la de Pereira. Las otras 15 tienen Id fijo, igual al del seeder.
+    puerto). «Eje Cafetero» no se liga aquí: es un servicio de región y lleva sus zonas SAP en
+    tbl_servicios_conexos_zonas (S9-HU-15.12_regiones_por_zona_sap.sql). La primera versión de este script lo
+    partía en 16 filas con el mismo precio, una por municipio; eso se corrigió el 27-nov-2026.
 
-  Pendiente para la parte 2 (con negocio): las regiones de acompañamiento y las rutas de acompañamiento.
+  Pendiente para la parte 2 (con negocio): las rutas de acompañamiento.
 
   Base: se puede correr completo en dbTarifario_Nexo_Pruebas, esquema [dbo] (la que usa la aplicación) y en
         dbInformesAutomatizados_Pruebas, esquema [db_NEXO] (la de las pruebas del CI; reemplazar [dbo] por
@@ -78,26 +78,7 @@ INSERT INTO @ciudades VALUES
     (N'GIRARDOTA', 51),
     (N'BUCARAMANGA', 846);
 
-DECLARE @eje TABLE (Id uniqueidentifier PRIMARY KEY, MunicipioId int NOT NULL, Origen nvarchar(150) NOT NULL);
-INSERT INTO @eje VALUES
-    ('07985404-264e-45b0-91e7-4aa4efb9750f', 832, N'EJE CAFETERO - PEREIRA'),
-    ('2ba17a7d-0114-5191-aa1b-ed1c6d5fb43a', 836, N'EJE CAFETERO - DOSQUEBRADAS'),
-    ('e2f10ffa-8e42-5552-ac98-31fd4a21503d', 844, N'EJE CAFETERO - SANTA ROSA DE CABAL'),
-    ('54978d77-f833-5d68-956d-358982e6594e', 839, N'EJE CAFETERO - LA VIRGINIA'),
-    ('7f21f903-c33d-5003-a96d-e43fc8bf18f3', 319, N'EJE CAFETERO - MANIZALES'),
-    ('e383f3af-6bdc-5be4-a877-e0ea9cec6b7f', 344, N'EJE CAFETERO - VILLAMARIA'),
-    ('b037d779-2136-5c2f-9d8c-2a22e7d41cd5', 324, N'EJE CAFETERO - CHINCHINA'),
-    ('a8e246a8-8b28-5718-9d51-e3e232c783fe', 335, N'EJE CAFETERO - PALESTINA'),
-    ('26b8cf73-b066-5564-bd83-d9ff166c0cbd', 820, N'EJE CAFETERO - ARMENIA'),
-    ('7f18262a-9fac-5c61-a4bc-bd79cd672b8d', 822, N'EJE CAFETERO - CALARCA'),
-    ('d42998a5-5cbd-507d-a5c1-40d80dd3b29b', 827, N'EJE CAFETERO - LA TEBAIDA'),
-    ('0bbe2beb-f3b9-5849-9917-6f5d7cf9441c', 823, N'EJE CAFETERO - CIRCASIA'),
-    ('a9b22fca-b0ae-55d7-ad62-c0769c5d883e', 828, N'EJE CAFETERO - MONTENEGRO'),
-    ('5d51cc5d-cdcc-5d30-bc01-5614b94408ca', 830, N'EJE CAFETERO - QUIMBAYA'),
-    ('fe804017-126a-5c4b-8b0e-57ea5725c004', 825, N'EJE CAFETERO - FILANDIA'),
-    ('7787013e-27fc-50f6-9601-1099d1a679fd', 831, N'EJE CAFETERO - SALENTO');
-DECLARE @base uniqueidentifier = '07985404-264e-45b0-91e7-4aa4efb9750f';
-DECLARE @ligadas int, @base_ok int, @nuevas int;
+DECLARE @ligadas int;
 
 BEGIN TRANSACTION;
 -- Almacenamiento por ciudad e ITR (la ciudad del puerto)
@@ -107,35 +88,14 @@ UPDATE s SET s.OrigenMunicipioId = c.MunicipioId, s.UpdatedAt = SYSDATETIMEOFFSE
  WHERE s.TipoServicio IN (N'Almacenamiento', N'ITR')
    AND ISNULL(s.OrigenMunicipioId, -1) <> c.MunicipioId;
 SET @ligadas = @@ROWCOUNT;
-
--- Eje Cafetero: la fila que ya existe queda como la de Pereira
-UPDATE s SET s.Origen = e.Origen, s.OrigenMunicipioId = e.MunicipioId, s.UpdatedAt = SYSDATETIMEOFFSET()
-  FROM [dbo].[tbl_servicios_conexos] s
-  JOIN @eje e ON e.Id = s.Id
- WHERE s.Id = @base
-   AND (s.Origen <> e.Origen OR ISNULL(s.OrigenMunicipioId, -1) <> e.MunicipioId);
-SET @base_ok = @@ROWCOUNT;
-
--- y las otras 15, copiando servicio, unidad, costo, precio de venta y vigencia de esa fila
-INSERT INTO [dbo].[tbl_servicios_conexos]
-       (Id, CodigoServicio, TipoServicio, Categoria, Origen, Destino, Puerto, Ruta, TipoMaquina, Unidad,
-        CostoUnitario, PrecioVenta, Vigencia, Activo, ActualizadoPor, OrigenMunicipioId, DestinoMunicipioId)
-SELECT e.Id, b.CodigoServicio, b.TipoServicio, b.Categoria, e.Origen, b.Destino, b.Puerto, b.Ruta, b.TipoMaquina, b.Unidad,
-       b.CostoUnitario, b.PrecioVenta, b.Vigencia, b.Activo, b.ActualizadoPor, e.MunicipioId, NULL
-  FROM @eje e
- CROSS JOIN [dbo].[tbl_servicios_conexos] b
- WHERE b.Id = @base AND e.Id <> @base
-   AND NOT EXISTS (SELECT 1 FROM [dbo].[tbl_servicios_conexos] x WHERE x.Id = e.Id);
-SET @nuevas = @@ROWCOUNT;
 COMMIT TRANSACTION;
-PRINT CONCAT(N'Parte C: ', @ligadas, N' tarifas de almacenamiento e ITR ligadas; Eje Cafetero: ', @base_ok,
-             N' fila existente ajustada y ', @nuevas, N' filas nuevas (0 si ya estaban).');
+PRINT CONCAT(N'Parte C: ', @ligadas, N' tarifas de almacenamiento e ITR ligadas (0 si ya estaban).');
 
 -- Comprobaciones
 SELECT TipoServicio, COUNT(*) AS Tarifas, SUM(CASE WHEN OrigenMunicipioId IS NOT NULL THEN 1 ELSE 0 END) AS ConMunicipio
   FROM [dbo].[tbl_servicios_conexos]
  WHERE TipoServicio IN (N'Almacenamiento', N'ITR')
- GROUP BY TipoServicio;                       -- esperado en la base de la app: Almacenamiento 24/24, ITR 21/21
+ GROUP BY TipoServicio;                       -- esperado en la base de la app: Almacenamiento 8 de 9 (Eje Cafetero va por zonas), ITR 21/21
 SELECT s.Origen, m.Municipio, m.Departamento, s.CostoUnitario
   FROM [dbo].[tbl_servicios_conexos] s
   LEFT JOIN [dbo].[tbl_municipios] m ON m.Id = s.OrigenMunicipioId
