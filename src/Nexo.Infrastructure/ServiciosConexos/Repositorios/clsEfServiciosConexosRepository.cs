@@ -47,6 +47,8 @@ public sealed class clsEfServiciosConexosRepository(clsNexoDbContext db) : IServ
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(s => s.TipoServicio).ThenBy(s => s.Origen)
             .Skip(Math.Max(0, (page - 1) * pageSize)).Take(pageSize)
+            .Include(s => s.Zonas)
+            .AsSplitQuery()
             .ToListAsync(ct);
         return new clsPaginaServiciosDto(items.Select(s => s.ToDto()).ToList(), total);
     }
@@ -85,7 +87,7 @@ public sealed class clsEfServiciosConexosRepository(clsNexoDbContext db) : IServ
         });
 
     public Task<clsServicioConexo?> ObtenerAsync(Guid id, CancellationToken ct) =>
-        db.ServiciosConexos.FirstOrDefaultAsync(s => s.Id == id, ct);
+        db.ServiciosConexos.Include(s => s.Zonas).FirstOrDefaultAsync(s => s.Id == id, ct);
 
     public async Task<clsImportarServiciosResultDto> ImportarExcelAsync(Stream archivo, Guid usuarioId, CancellationToken ct)
     {

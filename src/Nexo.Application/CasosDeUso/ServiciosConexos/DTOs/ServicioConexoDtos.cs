@@ -8,7 +8,9 @@ public record clsServicioConexoDto(
     string Origen, string Destino, string Puerto, string Ruta, string TipoMaquina,
     decimal CostoUnitario, string Unidad, DateOnly Vigencia, string Categoria, bool Activo, decimal? PrecioVenta = null,
     /// <summary>Id de <c>tbl_municipios</c> del origen y del destino del servicio; null en el precinto y en los que aún no lo tienen.</summary>
-    int? OrigenMunicipioId = null, int? DestinoMunicipioId = null);
+    int? OrigenMunicipioId = null, int? DestinoMunicipioId = null,
+    /// <summary>Zonas SAP (<c>ZTC_...</c>) que cubre el servicio de región en cada extremo; vacías si el servicio no tiene. Un extremo con zonas no lleva municipio.</summary>
+    IReadOnlyList<string>? OrigenZonas = null, IReadOnlyList<string>? DestinoZonas = null);
 
 /// <summary>Página del catálogo de servicios: los ítems de la página y el total que cumple el filtro.</summary>
 public record clsPaginaServiciosDto(IReadOnlyList<clsServicioConexoDto> Items, int Total);
@@ -25,7 +27,8 @@ public record clsImportarServiciosResultDto(
 public record clsServicioEnLoteDto(
     string? CodigoServicio, string? TipoServicio, string? Origen, string? Destino, string? Puerto, string? Ruta, string? TipoMaquina,
     decimal? CostoUnitario, decimal? PrecioVenta, string? Unidad, DateOnly? Vigencia, string? Categoria, bool? Activo,
-    int? OrigenMunicipioId, int? DestinoMunicipioId);
+    int? OrigenMunicipioId, int? DestinoMunicipioId,
+    IReadOnlyList<string>? OrigenZonas = null, IReadOnlyList<string>? DestinoZonas = null);
 
 /// <param name="Fila">La posición de la fila en el arreglo enviado, desde 1.</param>
 public record clsServicioOmitidoDto(int Fila, string Motivo);

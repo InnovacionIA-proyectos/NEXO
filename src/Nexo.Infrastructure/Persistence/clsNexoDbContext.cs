@@ -38,6 +38,7 @@ public class clsNexoDbContext : DbContext
     public DbSet<clsRecetaLecturaCliente> RecetasLectura => Set<clsRecetaLecturaCliente>();
     public DbSet<clsTarifaHistorica> TarifasHistoricas => Set<clsTarifaHistorica>();
     public DbSet<clsServicioConexo> ServiciosConexos => Set<clsServicioConexo>();
+    public DbSet<clsServicioConexoZona> ServiciosConexosZonas => Set<clsServicioConexoZona>();
     public DbSet<clsCotizacion> Cotizaciones => Set<clsCotizacion>();
     public DbSet<clsCotizacionLinea> CotizacionLineas => Set<clsCotizacionLinea>();
     public DbSet<clsCotizacionConexo> CotizacionConexos => Set<clsCotizacionConexo>();
@@ -323,6 +324,14 @@ public class clsNexoDbContext : DbContext
              .WithMany()
              .HasForeignKey(x => x.ActualizadoPor)
              .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<clsServicioConexoZona>(e =>
+        {
+            e.ToTable("tbl_servicios_conexos_zonas");
+            e.HasKey(x => new { x.ServicioConexoId, x.Extremo, x.ZonaTarificacion });
+            e.HasIndex(x => x.ZonaTarificacion);
+            e.HasOne(x => x.Servicio).WithMany(s => s.Zonas).HasForeignKey(x => x.ServicioConexoId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<clsCotizacion>(e =>

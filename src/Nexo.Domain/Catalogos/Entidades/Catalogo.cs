@@ -115,6 +115,31 @@ public class clsServicioConexo : IAuditable
     [JsonIgnore]
     public clsUsuario? ActualizadoPorUsuario { get; set; }
 
+    /// <summary>Zonas SAP (<c>tbl_municipios.ZonaTarificacion</c>) de un servicio de región, por extremo. Un extremo con zonas no lleva municipio.</summary>
+    [JsonIgnore]
+    public ICollection<clsServicioConexoZona> Zonas { get; set; } = new List<clsServicioConexoZona>();
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Una zona de tarificación SAP que cubre un extremo (origen o destino) de un servicio de región. La zona es la misma de <c>tbl_municipios</c>; no es FK porque allí no es única.</summary>
+public class clsServicioConexoZona
+{
+    public const string Origen = "Origen";
+    public const string Destino = "Destino";
+
+    public Guid ServicioConexoId { get; set; }
+
+    [JsonIgnore]
+    public clsServicioConexo? Servicio { get; set; }
+
+    /// <summary><see cref="Origen"/> o <see cref="Destino"/>.</summary>
+    [Required, MaxLength(10)]
+    public string Extremo { get; set; } = null!;
+
+    [Required, MaxLength(60)]
+    public string ZonaTarificacion { get; set; } = null!;
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

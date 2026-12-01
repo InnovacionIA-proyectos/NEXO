@@ -17,7 +17,9 @@ public sealed record clsEditarServicioConexoCommand(
     Guid ServicioId, string? CodigoServicio, string? TipoServicio, string? Origen, string? Destino,
     string? Puerto, string? Ruta, string? TipoMaquina, decimal? CostoUnitario, string? Unidad,
     DateOnly? Vigencia, string? Categoria, bool? Activo, decimal? PrecioVenta = null, bool LimpiarPrecioVenta = false,
-    int? OrigenMunicipioId = null, int? DestinoMunicipioId = null)
+    int? OrigenMunicipioId = null, int? DestinoMunicipioId = null,
+    /// <summary>Zonas SAP de cada extremo: <c>null</c> no las toca; una lista (aunque esté vacía) reemplaza las que había.</summary>
+    IReadOnlyList<string>? OrigenZonas = null, IReadOnlyList<string>? DestinoZonas = null)
     : ICommand<clsServicioConexoDto>;
 
 public sealed class clsEditarServicioConexoCommandHandler(
@@ -32,15 +34,18 @@ public sealed class clsEditarServicioConexoCommandHandler(
         if (command.LimpiarPrecioVenta && command.PrecioVenta is not null)
             throw new clsValidationFailedException("PRECIO_VENTA_AMBIGUO", "Envía precioVenta o limpiarPrecioVenta, no los dos a la vez.");
 
-        // Los municipios son opcionales al editar (null = no se tocan), pero los que vienen tienen que existir en el catálogo.
-        if (command.OrigenMunicipioId is not null || command.DestinoMunicipioId is not null)
-            clsMunicipiosDelServicio.ValidarOpcionales(command.OrigenMunicipioId, command.DestinoMunicipioId, await clsMunicipiosDelServicio.CargarAsync(municipios, ct));
+        // Municipios y zonas son opcionales al editar (lo que no viene no se toca), pero lo que viene tiene que existir en el catálogo y un extremo no lleva los dos.
+        IReadOnlyList<string>? origenZonas = null, destinoZonas = null;
+        if (command.OrigenMunicipioId is not null || command.DestinoMunicipioId is not null || command.OrigenZonas is not null || command.DestinoZonas is not null)
+            (origenZonas, destinoZonas) = clsMunicipiosDelServicio.ValidarEdicion(
+                command.OrigenMunicipioId, command.OrigenZonas, command.DestinoMunicipioId, command.DestinoZonas,
+                await clsMunicipiosDelServicio.CargarAsync(municipios, ct), clsMunicipiosDelServicio.Oracion);
 
         var precioVentaAntes = servicio.PrecioVenta;
         if (command.CodigoServicio is not null) servicio.CodigoServicio = command.CodigoServicio.Trim();
         if (command.TipoServicio is not null) servicio.TipoServicio = command.TipoServicio.Trim();
-        if (command.OrigenMunicipioId is { } origenMunicipioId) servicio.OrigenMunicipioId = origenMunicipioId;
-        if (command.DestinoMunicipioId is { } destinoMunicipioId) servicio.DestinoMunicipioId = destinoMunicipioId;
+        AplicarUbicacion(servicio, clsServicioConexoZona.Origen, command.OrigenMunicipioId, origenZonas, id => servicio.OrigenMunicipioId = id);
+        AplicarUbicacion(servicio, clsServicioConexoZona.Destino, command.DestinoMunicipioId, destinoZonas, id => servicio.DestinoMunicipioId = id);
         if (command.Origen is not null) servicio.Origen = Normalizar(command.Origen);
         if (command.Destino is not null) servicio.Destino = Normalizar(command.Destino);
         if (command.Puerto is not null) servicio.Puerto = Normalizar(command.Puerto);
@@ -67,6 +72,30 @@ public sealed class clsEditarServicioConexoCommandHandler(
 
         await uow.SaveChangesAsync(ct);
         return servicio.ToDto();
+    }
+
+    /// <summary>
+    /// El extremo lleva un municipio o zonas, nunca los dos: las zonas que llegan reemplazan las que había (y quitan el municipio); un municipio que llega quita las zonas
+    /// que no se mandaron. Lo que no viene no se toca.
+    /// </summary>
+    private static void AplicarUbicacion(
+        clsServicioConexo servicio, string extremo, int? municipio, IReadOnlyList<string>? zonas, Action<int?> poner)
+    {
+        if (zonas is not null)
+        {
+            var actuales = servicio.Zonas.Where(z => z.Extremo == extremo).ToList();
+            foreach (var z in actuales.Where(z => !zonas.Contains(z.ZonaTarificacion)))
+                servicio.Zonas.Remove(z);
+            foreach (var z in zonas.Where(z => actuales.All(a => a.ZonaTarificacion != z)))
+                servicio.Zonas.Add(new clsServicioConexoZona { ServicioConexoId = servicio.Id, Extremo = extremo, ZonaTarificacion = z });
+            if (zonas.Count > 0) poner(null);
+        }
+        if (municipio is { } id)
+        {
+            poner(id);
+            if (zonas is null)
+                foreach (var z in servicio.Zonas.Where(z => z.Extremo == extremo).ToList()) servicio.Zonas.Remove(z);
+        }
     }
 
     private static string Normalizar(string? dimension) =>
