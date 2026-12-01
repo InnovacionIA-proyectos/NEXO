@@ -713,6 +713,9 @@ interface LineaCosteoDto {
   destinoMunicipioId: number | null
   motivoRechazo: string | null      // por qué se rechazó la línea (máx. 500); null si no está rechazada. Una línea rechazada NO tiene flete, no suma al total y no cuenta como pendiente
   retornaContenedor: boolean        // true si la línea retorna el contenedor: la Mesa muestra aparte el retorno (1 h + 1 h) y su piso SICE-TAC propio
+  ciudadDevolucionContenedor: string | null  // ciudad a la que se devuelve el contenedor (el retorno va del destino de la línea a esta ciudad); null si la línea no retorna
+  levanteContenedorDiferente: boolean        // true si el levante es en otra ciudad que el origen de la línea
+  ciudadLevanteContenedor: string | null     // ciudad del levante (el aprovisionamiento va de esta ciudad al origen de la línea); null si el levante no es en otra ciudad
 }
 interface TiemposLogisticosDto { horasCargue: Decimal; horasDescargue: Decimal }
 interface SolicitudCosteoDto {
