@@ -1,12 +1,19 @@
 using Nexo.Application.Common.Exceptions;
-using Nexo.Domain.Catalogos.Entidades;
 using Nexo.Domain.Common;
 
 namespace Nexo.Application.CasosDeUso.ServiciosConexos;
 
+/// <summary>Lo que existe en <c>tbl_municipios</c>: sus ids y sus zonas de tarificación (en su forma canónica, indexadas sin mayúsculas).</summary>
+public sealed record clsCatalogoDeUbicaciones(IReadOnlySet<int> Municipios, IReadOnlyDictionary<string, string> Zonas);
+
+/// <summary>Lo que queda guardado en cada extremo: un municipio o una lista de zonas, nunca los dos.</summary>
+public sealed record clsUbicacionDelServicio(
+    int? OrigenMunicipioId, int? DestinoMunicipioId, IReadOnlyList<string> OrigenZonas, IReadOnlyList<string> DestinoZonas);
+
 /// <summary>
-/// Qué municipios lleva cada tipo de servicio y su validación. El municipio lo escoge la persona del catálogo de municipios: el backend nunca lo adivina por el nombre.
-/// Almacenamiento (la ciudad de la bodega) e ITR (la ciudad del puerto) llevan el de origen; el acompañamiento, origen y destino; el precinto no lleva ninguno.
+/// Dónde está cada extremo de un servicio y su validación. Lo escoge la persona del catálogo: el backend nunca lo adivina por el nombre.
+/// Almacenamiento (la ciudad de la bodega) e ITR (la ciudad del puerto) llevan el origen; el acompañamiento, origen y destino; el precinto no lleva ninguno.
+/// Cada extremo lleva un municipio o una lista de zonas SAP (un servicio de región), no los dos.
 /// </summary>
 public static class clsMunicipiosDelServicio
 {
@@ -24,36 +31,74 @@ public static class clsMunicipiosDelServicio
     }
 
     /// <summary>
-    /// Los ids que se guardan: solo los de los extremos que el tipo usa (los demás quedan vacíos). Exige que cada uno venga y exista en <paramref name="catalogo"/>.
-    /// <paramref name="mensajeDe"/> arma el texto del error con el extremo («origen» o «destino»).
+    /// Lo que se guarda: solo los extremos que el tipo usa (los demás quedan vacíos). Cada extremo exige un municipio del catálogo o zonas del catálogo.
+    /// <paramref name="mensaje"/> arma el texto final del error a partir de su causa («el municipio de origen no está en el catálogo»).
     /// </summary>
-    public static (int? Origen, int? Destino) Validar(
-        string? tipoServicio, int? origenId, int? destinoId, IReadOnlySet<int> catalogo, Func<string, string> mensajeDe)
+    public static clsUbicacionDelServicio Validar(
+        string? tipoServicio, int? origenId, IReadOnlyList<string>? origenZonas, int? destinoId, IReadOnlyList<string>? destinoZonas,
+        clsCatalogoDeUbicaciones catalogo, Func<string, string> mensaje)
     {
         var exige = DelTipo(tipoServicio);
-        int? origen = null, destino = null;
-        if (exige.Origen)
-        {
-            if (origenId is not { } o || !catalogo.Contains(o)) throw new clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", mensajeDe("origen"));
-            origen = o;
-        }
-        if (exige.Destino)
-        {
-            if (destinoId is not { } d || !catalogo.Contains(d)) throw new clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", mensajeDe("destino"));
-            destino = d;
-        }
-        return (origen, destino);
+        var (om, oz) = exige.Origen ? Extremo("origen", origenId, origenZonas, catalogo, mensaje, obligatorio: true) : (null, []);
+        var (dm, dz) = exige.Destino ? Extremo("destino", destinoId, destinoZonas, catalogo, mensaje, obligatorio: true) : (null, []);
+        return new(om, dm, oz, dz);
     }
 
-    /// <summary>En una edición los ids son opcionales (null = no se tocan); los que vienen tienen que existir.</summary>
-    public static void ValidarOpcionales(int? origenId, int? destinoId, IReadOnlySet<int> catalogo)
+    /// <summary>
+    /// En una edición todo es opcional (lo que no viene no se toca), pero lo que viene se valida igual. Devuelve las zonas canónicas de cada extremo
+    /// (<c>null</c> = no vinieron, no se tocan).
+    /// </summary>
+    public static (IReadOnlyList<string>? Origen, IReadOnlyList<string>? Destino) ValidarEdicion(
+        int? origenId, IReadOnlyList<string>? origenZonas, int? destinoId, IReadOnlyList<string>? destinoZonas,
+        clsCatalogoDeUbicaciones catalogo, Func<string, string> mensaje)
     {
-        if (origenId is { } o && !catalogo.Contains(o))
-            throw new clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", "El municipio de origen no está en el catálogo.");
-        if (destinoId is { } d && !catalogo.Contains(d))
-            throw new clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", "El municipio de destino no está en el catálogo.");
+        var (_, oz) = Extremo("origen", origenId, origenZonas, catalogo, mensaje, obligatorio: false);
+        var (_, dz) = Extremo("destino", destinoId, destinoZonas, catalogo, mensaje, obligatorio: false);
+        return (origenZonas is null ? null : oz, destinoZonas is null ? null : dz);
     }
 
-    public static async Task<IReadOnlySet<int>> CargarAsync(Solicitudes.Interfaces.IMunicipiosRepository municipios, CancellationToken ct) =>
-        (await municipios.ListarAsync(ct)).Select(m => m.Id).ToHashSet();
+    private static (int? Municipio, IReadOnlyList<string> Zonas) Extremo(
+        string nombre, int? id, IReadOnlyList<string>? zonas, clsCatalogoDeUbicaciones catalogo, Func<string, string> mensaje, bool obligatorio)
+    {
+        var pedidas = (zonas ?? []).Select(z => z?.Trim() ?? string.Empty).Where(z => z.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        if (id is not null && pedidas.Count > 0)
+            throw new clsValidationFailedException("MUNICIPIO_Y_ZONAS", mensaje($"el {nombre} lleva municipio o zonas, no los dos"));
+
+        if (pedidas.Count > 0)
+        {
+            var canonicas = new List<string>();
+            foreach (var z in pedidas)
+            {
+                if (!catalogo.Zonas.TryGetValue(z, out var canonica))
+                    throw new clsValidationFailedException("ZONA_NO_ENCONTRADA", mensaje($"la zona {z} no está en el catálogo de municipios"));
+                canonicas.Add(canonica);
+            }
+            return (null, canonicas.OrderBy(z => z, StringComparer.Ordinal).ToList());
+        }
+
+        if (id is { } m)
+        {
+            if (!catalogo.Municipios.Contains(m))
+                throw new clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", mensaje($"el municipio de {nombre} no está en el catálogo"));
+            return (m, []);
+        }
+
+        if (obligatorio)
+            throw new clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", mensaje($"el municipio de {nombre} no está en el catálogo"));
+        return (null, []);
+    }
+
+    /// <summary>«el origen lleva…» → «El origen lleva….» (el texto de un error de una sola creación o edición).</summary>
+    public static string Oracion(string causa) => char.ToUpperInvariant(causa[0]) + causa[1..] + ".";
+
+    public static async Task<clsCatalogoDeUbicaciones> CargarAsync(Solicitudes.Interfaces.IMunicipiosRepository municipios, CancellationToken ct)
+    {
+        var todos = await municipios.ListarAsync(ct);
+        var zonas = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var z in todos.Select(m => m.ZonaTarificacion?.Trim()).Where(z => !string.IsNullOrEmpty(z)))
+            zonas.TryAdd(z!, z!);
+        return new(todos.Select(m => m.Id).ToHashSet(), zonas);
+    }
 }

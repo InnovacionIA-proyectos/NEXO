@@ -43,7 +43,7 @@ public class clsServiciosConexosController(
         var dto = await crear.Handle(new clsCrearServicioConexoCommand(
             req.CodigoServicio, req.TipoServicio, req.Origen, req.Destino, req.Puerto, req.Ruta, req.TipoMaquina,
             req.CostoUnitario, req.Unidad, req.Vigencia, req.Categoria, req.Activo, req.PrecioVenta,
-            req.OrigenMunicipioId, req.DestinoMunicipioId), ct);
+            req.OrigenMunicipioId, req.DestinoMunicipioId, req.OrigenZonas, req.DestinoZonas), ct);
         return Created($"/api/servicios-conexos/{dto.Id}", dto);
     }
 
@@ -58,7 +58,7 @@ public class clsServiciosConexosController(
         => Ok(await editar.Handle(new clsEditarServicioConexoCommand(
             id, req.CodigoServicio, req.TipoServicio, req.Origen, req.Destino, req.Puerto, req.Ruta, req.TipoMaquina,
             req.CostoUnitario, req.Unidad, req.Vigencia, req.Categoria, req.Activo, req.PrecioVenta, req.LimpiarPrecioVenta ?? false,
-            req.OrigenMunicipioId, req.DestinoMunicipioId), ct));
+            req.OrigenMunicipioId, req.DestinoMunicipioId, req.OrigenZonas, req.DestinoZonas), ct));
 
     /// <summary>
     /// Crea los servicios que el front ya verificó, cada uno con el id del municipio de origen y de destino que escogió la persona (el backend no los adivina por el nombre).
@@ -72,7 +72,7 @@ public class clsServiciosConexosController(
         => Ok(await crearEnLote.Handle(new clsCrearServiciosConexosEnLoteCommand(
             servicios.Select(s => s is null ? null! : new clsServicioEnLoteDto(
                 s.CodigoServicio, s.TipoServicio, s.Origen, s.Destino, s.Puerto, s.Ruta, s.TipoMaquina, s.CostoUnitario, s.PrecioVenta, s.Unidad, s.Vigencia,
-                s.Categoria, s.Activo, s.OrigenMunicipioId, s.DestinoMunicipioId)).ToList()), ct));
+                s.Categoria, s.Activo, s.OrigenMunicipioId, s.DestinoMunicipioId, s.OrigenZonas, s.DestinoZonas)).ToList()), ct));
 
     /// <summary>Carga masiva desde Excel (.xlsx): columnas Codigo, Tipo Servicio, Origen,
     /// Destino, Puerto, Ruta, Tipo Maquina, Costo Unitario, Precio Venta, Unidad, Vigencia, Categoria, Activo.

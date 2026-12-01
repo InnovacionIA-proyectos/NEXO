@@ -828,6 +828,8 @@ interface ServicioConexoDto {
   precioVenta: Decimal | null       // precio al cliente con su margen. null = sin precio de venta: al cotizar el servicio se usa su costo
   origenMunicipioId: number | null  // id de tbl_municipios: la ciudad del almacenamiento, la del puerto del ITR o el origen del acompañamiento. null en el precinto y en los que aún no lo tienen
   destinoMunicipioId: number | null // id de tbl_municipios: solo el acompañamiento lo usa
+  origenZonas: string[]             // zonas SAP (ZTC_…) que cubre un servicio de región en el origen; [] si no tiene. Un extremo con zonas no lleva municipio
+  destinoZonas: string[]            // ídem para el destino
 }
 interface LoteServiciosResultDto { creadas: number; omitidas: { fila: number; motivo: string }[] }
 interface ImportarServiciosResultDto {
@@ -2192,11 +2194,12 @@ archivo se puede editar y reimportar: `importar-excel` lee los códigos; las reg
 | `activo` | *opcional* | boolean | def. `true` |
 | `origenMunicipioId` | *según el tipo* | int | Id de `tbl_municipios`. **Obligatorio en Almacenamiento, ITR y Acompañamiento** (la ciudad de la bodega, la del puerto o el origen del trayecto). El precinto no lleva municipio: si lo mandan se ignora. El backend no lo adivina por el texto de `origen`: lo escoge la persona en el formulario |
 | `destinoMunicipioId` | *según el tipo* | int | Id de `tbl_municipios`. **Obligatorio en Acompañamiento**; los demás tipos no lo usan |
+| `origenZonas`, `destinoZonas` | *opcional* | string[] | Zonas SAP (`ZTC_…`, las de `tbl_municipios.ZonaTarificacion`) que cubre un **servicio de región** en ese extremo: una sola tarifa, con un precio, que aplica en varios municipios (p. ej. «Eje Cafetero»). **En cada extremo va un municipio o zonas, no los dos**; con zonas el extremo no lleva municipio y la regla de municipio obligatorio no aplica. Se comparan sin mayúsculas y se guardan como están en el catálogo |
 
 El tipo se reconoce por el texto de `tipoServicio` (empieza por «Almacenamiento», «ITR» o «Acompañ…»).
 
 - **→** `201 ServicioConexoDto`
-- **Errores**: `400 CATEGORIA_INVALIDA` · `400 MUNICIPIO_NO_ENCONTRADO` (falta el municipio que el tipo exige, o no existe en `tbl_municipios`) · `409 SERVICIO_DUPLICADO` (ya existe un servicio con las mismas 6 dimensiones: código, origen, destino, puerto, ruta, tipo de máquina)
+- **Errores**: `400 CATEGORIA_INVALIDA` · `400 MUNICIPIO_NO_ENCONTRADO` (el extremo no trae ni municipio ni zonas, o el municipio no existe en `tbl_municipios`) · `400 MUNICIPIO_Y_ZONAS` (un extremo trae municipio y zonas) · `400 ZONA_NO_ENCONTRADA` (la zona no existe en `tbl_municipios.ZonaTarificacion`) · `409 SERVICIO_DUPLICADO` (ya existe un servicio con las mismas 6 dimensiones: código, origen, destino, puerto, ruta, tipo de máquina)
 
 #### `PATCH /api/servicios-conexos/{id}`
 Actualización parcial: solo cambian los campos enviados y no nulos.
@@ -2204,7 +2207,7 @@ Actualización parcial: solo cambian los campos enviados y no nulos.
 - **Roles**: `ServiciosLogisticos`, `AdminTarifas`, `Admin`.
 - **Body**: los mismos campos que el POST, todos *opcionales*, mismas restricciones. Un `precioVenta` ausente o `null` **no se toca**; para **borrarlo** (dejar el servicio sin precio de venta) se envía
   `"limpiarPrecioVenta": true`. Cada cambio del precio de venta queda en `tbl_audit_log` (`servicios_conexos`, `editar`) con el valor de antes y de después; crear también lo registra.
-- **Municipios**: `origenMunicipioId` y `destinoMunicipioId` son opcionales al editar: ausentes no se tocan (así se puede editar un servicio que aún no tiene municipio, como los acompañamientos existentes) y los que vienen tienen que existir en `tbl_municipios`.
+- **Municipios y zonas**: `origenMunicipioId`, `destinoMunicipioId`, `origenZonas` y `destinoZonas` son opcionales al editar: ausentes no se tocan (así se puede editar el precio de un servicio de región, o de uno que aún no tiene municipio, sin cambiarle la ubicación) y los que vienen tienen que existir. **Las zonas que llegan reemplazan las que había** (una lista vacía las quita) y dejan el extremo sin municipio; un municipio que llega, sin zonas, quita las zonas de ese extremo. Municipio y zonas del mismo extremo en la misma petición: `400 MUNICIPIO_Y_ZONAS`; zona inexistente: `400 ZONA_NO_ENCONTRADA`.
 - **→** `200 ServicioConexoDto`
 - **Errores**: `400 CATEGORIA_INVALIDA` · `400 MUNICIPIO_NO_ENCONTRADO` · `400 PRECIO_VENTA_AMBIGUO` (`precioVenta` y `limpiarPrecioVenta` a la vez) · `404 SERVICIO_NO_ENCONTRADO`
 
@@ -2214,7 +2217,7 @@ con su posición y su motivo. Solo crea (no actualiza): lo que ya existe se omit
 
 - **Roles**: `ServiciosLogisticos`, `AdminTarifas`, `Admin`.
 - **Body**: un arreglo de hasta **1.000** filas, cada una con los campos del `POST /api/servicios-conexos` (`codigoServicio`, `tipoServicio`, `origen`, `destino`, `puerto`, `ruta`, `tipoMaquina`, `costoUnitario`, `precioVenta`, `unidad`, `vigencia`, `categoria`, `activo`, `origenMunicipioId`, `destinoMunicipioId`) y las mismas reglas de municipio por tipo.
-- **→** `200 LoteServiciosResultDto`: `creadas` y `omitidas[]` con `fila` (desde 1, la posición en el arreglo) y `motivo`. Motivos: `"Fila N: el municipio de origen no está en el catálogo"` (o `de destino`) cuando falta o no existe;
+- **→** `200 LoteServiciosResultDto`: `creadas` y `omitidas[]` con `fila` (desde 1, la posición en el arreglo) y `motivo`. Motivos: `"Fila N: el municipio de origen no está en el catálogo"` (o `de destino`) cuando el extremo no trae ni municipio ni zonas, o el municipio no existe; `"Fila N: el origen lleva municipio o zonas, no los dos"` (o `el destino`); `"Fila N: la zona ZTC_X no está en el catálogo de municipios"`;
   `"Fila N: Ya existe un servicio …"` cuando ya está en el catálogo o se repite dentro del lote (misma combinación de las 6 dimensiones); `"Fila N: …"` por unidad, vigencia, costo o código inválidos.
 - **Errores**: `400 SERVICIOS_REQUERIDOS` (arreglo vacío) · `400 DEMASIADOS_SERVICIOS` (más de 1.000)
 
