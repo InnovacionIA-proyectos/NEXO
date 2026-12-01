@@ -48,6 +48,32 @@ public class clsObtenerCosteoAvisoSicetacTests
     }
 
     [Fact]
+    public async Task La_linea_trae_la_ciudad_de_devolucion_y_la_de_levante_del_contenedor()
+    {
+        var solicitud = SolicitudConUnaLinea();
+        var conRetorno = solicitud.Lineas.Single();
+        conRetorno.RetornaContenedor = true;
+        conRetorno.CiudadDevolucionContenedor = "Buenaventura";
+        conRetorno.LevanteContenedorDiferente = true;
+        conRetorno.CiudadLevanteContenedor = "Cartagena";
+        var sinRetorno = new clsLineaSolicitud { SolicitudId = SolicitudId, clsRuta = new clsRuta { Origen = "Cali", Destino = "Bogotá" }, Peso = 1000, NumeroLinea = 2 };
+        solicitud.Lineas.Add(sinRetorno);
+
+        var dto = await Handler(new Mock<ITarifasCosteoPort>(), solicitud, new HashSet<string>()).Handle(new clsObtenerCosteoQuery(SolicitudId));
+
+        var a = dto.Lineas.Single(l => l.LineaId == conRetorno.Id);
+        Assert.True(a.RetornaContenedor);
+        Assert.Equal("Buenaventura", a.CiudadDevolucionContenedor);
+        Assert.True(a.LevanteContenedorDiferente);
+        Assert.Equal("Cartagena", a.CiudadLevanteContenedor);
+        var b = dto.Lineas.Single(l => l.LineaId == sinRetorno.Id);
+        Assert.False(b.RetornaContenedor);
+        Assert.Null(b.CiudadDevolucionContenedor);
+        Assert.False(b.LevanteContenedorDiferente);
+        Assert.Null(b.CiudadLevanteContenedor);
+    }
+
+    [Fact]
     public async Task Sin_piso_por_periodo_desactualizado_el_costeo_trae_el_aviso()
     {
         var tarifas = new Mock<ITarifasCosteoPort>();
