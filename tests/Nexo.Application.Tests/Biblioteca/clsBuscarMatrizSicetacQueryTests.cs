@@ -23,25 +23,25 @@ public class clsBuscarMatrizSicetacQueryTests
     public async Task Reenvia_page_al_puerto()
     {
         _sicetac.Setup(s => s.BuscarAsync(
-                null, null, null, null, null, null, null, 50, 3, It.IsAny<CancellationToken>()))
+                null, null, null, null, null, null, null, 50, 3, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new clsMatrizSicetacResultDto(202601, 0, []));
 
         await Handler().Handle(new clsBuscarMatrizSicetacQuery(null, null, null, null, null, null, null, 50, 3));
 
         _sicetac.Verify(s => s.BuscarAsync(
-            null, null, null, null, null, null, null, 50, 3, It.IsAny<CancellationToken>()), Times.Once);
+            null, null, null, null, null, null, null, 50, 3, null, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Sin_page_explicito_pide_la_primera_pagina()
     {
         _sicetac.Setup(s => s.BuscarAsync(
-                null, null, null, null, null, null, null, 50, 1, It.IsAny<CancellationToken>()))
+                null, null, null, null, null, null, null, 50, 1, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new clsMatrizSicetacResultDto(202601, 0, []));
 
         await Handler().Handle(new clsBuscarMatrizSicetacQuery(null, null, null, null, null, null, null, 50));
 
         _sicetac.Verify(s => s.BuscarAsync(
-            null, null, null, null, null, null, null, 50, 1, It.IsAny<CancellationToken>()), Times.Once);
+            null, null, null, null, null, null, null, 50, 1, null, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

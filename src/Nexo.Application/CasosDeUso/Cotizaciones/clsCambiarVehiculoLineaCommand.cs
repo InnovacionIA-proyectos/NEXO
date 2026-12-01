@@ -35,6 +35,7 @@ public sealed class clsCambiarVehiculoLineaCommandHandler(
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
     TimeProvider clock,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsCambiarVehiculoLineaCommand, clsLineaVehiculoDto>
 {
@@ -61,6 +62,10 @@ public sealed class clsCambiarVehiculoLineaCommandHandler(
 
         var anterior = linea.ConfigVehiculoId;
         linea.ConfigVehiculoId = vehiculo.Id;
+        // La carrocería de la línea sigue a la del vehículo elegido; si este no trae, la línea conserva la suya. En Contenedor siempre es Portacontenedores.
+        linea.Carroceria = clsCarroceriaDeLinea.EsContenedor(linea.ClaseViaje)
+            ? clsCarroceriaDeLinea.Portacontenedores
+            : clsCarroceriaDeLinea.Resolver(vehiculo.Carroceria, await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct)) ?? linea.Carroceria;
 
         var fila = c.Lineas.FirstOrDefault(l => l.LineaSolicitudId == linea.Id);
         var fleteEliminado = fila is not null;
@@ -80,6 +85,8 @@ public sealed class clsCambiarVehiculoLineaCommandHandler(
                 tipoVehiculo = vehiculo.TipoVehiculo, carroceria = vehiculo.Carroceria, fleteEliminado,
             }));
         await uow.SaveChangesAsync(ct);
+        // Sin flete la línea deja de ser automática: una Autocosteada pasa a En Costeo.
+        await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
 
         // La propuesta lee de la base: por eso va DESPUÉS de guardar el vehículo nuevo.
         var propuesta = await ProponerAsync(c.SolicitudId, linea.Id, ct);

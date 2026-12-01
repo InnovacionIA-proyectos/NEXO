@@ -26,6 +26,22 @@ public static class clsResolucionDeTarifaPlaza
 
         return (ln.Descripcion, cv.Descripcion);
     }
+
+    /// <summary>
+    /// La carrocería de una tarifa: opcional, del catálogo de carrocerías (la lista de Nueva solicitud) y guardada con su código en mayúsculas (FURGON, PORTACONTENEDORES); se compara sin tildes ni
+    /// mayúsculas. En clase Contenedor solo se acepta Portacontenedores o vacío. Vacío = la tarifa aplica a cualquier carrocería.
+    /// </summary>
+    public static string? ResolverCarroceria(string? carroceria, string claseViaje, IReadOnlyList<Nexo.Application.CasosDeUso.Catalogos.Interfaces.clsCarroceriaDelCatalogo>? catalogo)
+    {
+        if (string.IsNullOrWhiteSpace(carroceria)) return null;
+        var buscada = clsTexto.Normalizar(carroceria);
+        var delCatalogo = catalogo?.FirstOrDefault(c => clsTexto.Normalizar(c.Codigo) == buscada || clsTexto.Normalizar(c.Nombre) == buscada)
+            ?? throw new clsValidationFailedException("CARROCERIA_INVALIDA", $"'{carroceria.Trim()}' no es una carrocería del catálogo.");
+        var codigo = delCatalogo.Codigo.Trim().ToUpperInvariant();
+        if (clsTexto.Normalizar(claseViaje) == clsTexto.Normalizar("Contenedor") && codigo != Solicitudes.clsCarroceriaDeLinea.Portacontenedores)
+            throw new clsValidationFailedException("CARROCERIA_INVALIDA", "En clase de viaje Contenedor la carrocería solo puede ser Portacontenedores o estar vacía.");
+        return codigo;
+    }
 }
 
 public static class clsTarifaPlazaMapper
@@ -35,7 +51,7 @@ public static class clsTarifaPlazaMapper
         t.OrigenMunicipioId, t.Origen?.Municipio ?? "", t.Origen?.ZonaTarificacion,
         t.DestinoMunicipioId, t.Destino?.Municipio ?? "", t.Destino?.ZonaTarificacion,
         t.ClaseContenedor, t.PesoId, t.Peso is null ? null : FormatoRango(t.Peso), t.TipoVehiculo,
-        t.Valor, t.Vigencia, t.DetallesTarifa, t.CreatedAt);
+        t.Valor, t.Vigencia, t.DetallesTarifa, t.CreatedAt, t.Carroceria);
 
     /// <summary>"3-15000" para banda cerrada, "10500+" para banda abierta (sin PesoMaximo); mismo formato del importador/exportador Excel.</summary>
     public static string FormatoRango(clsRangoPeso p) => p.PesoMaximo is { } max ? $"{p.PesoMinimo}-{max}" : $"{p.PesoMinimo}+";

@@ -85,6 +85,12 @@ public class clsServicioConexo : IAuditable
     [Required, MaxLength(60)]
     public string TipoMaquina { get; set; } = NoAplica;
 
+    /// <summary>Municipio de origen del servicio (<c>tbl_municipios.Id</c>): la ciudad del almacenamiento, la del puerto del ITR o el origen del acompañamiento. Null en el precinto y en los registros que aún no lo tienen.</summary>
+    public int? OrigenMunicipioId { get; set; }
+
+    /// <summary>Municipio de destino del servicio (<c>tbl_municipios.Id</c>): solo el acompañamiento lo usa.</summary>
+    public int? DestinoMunicipioId { get; set; }
+
     [Required, Range(typeof(decimal), "0", "9999999999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal CostoUnitario { get; set; }
 
@@ -92,7 +98,7 @@ public class clsServicioConexo : IAuditable
     [Range(typeof(decimal), "0", "9999999999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal? PrecioVenta { get; set; }
 
-    /// <summary>Unidad de cobro ("Por estiba" en Almacenamiento/ITR, "Por unidad" en el resto).</summary>
+    /// <summary>Unidad de cobro ("Por estiba" en Almacenamiento, "Por contenedor" en ITR, "Por unidad" en el resto).</summary>
     [Required, MaxLength(30)]
     public string Unidad { get; set; } = null!;
 

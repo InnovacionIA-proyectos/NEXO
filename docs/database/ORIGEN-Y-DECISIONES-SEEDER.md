@@ -13,11 +13,12 @@ archivo a mano. Los Excel de negocio se guardan fuera del repositorio.
 | Archivo | Tabla | Filas | Fuente |
 |---|---|---|---|
 | `datos_base_nexo.sql` | `tbl_usuarios`, `tbl_mapeo_rol_portal`, `tbl_parametros_score` | 1 + 9 + 1 | Datos que el modelo del backend declara con `HasData` |
-| `municipios.csv` | `tbl_municipios` | 3.804 | DW corporativo: `tblSAPDANE`, `tblZonasTarificacionRelacion`, `tblSAPTarifas` |
+| `municipios.csv` | `tbl_municipios` | 3.807 | DW corporativo: `tblSAPDANE`, `tblZonasTarificacionRelacion`, `tblSAPTarifas` |
 | `pesos.csv` | `tbl_pesos` | 8 | Bandas de negocio (`RANGOS PESOS APP`, `FLETES PLAZA.xlsx`) |
 | `reglas_solo_sicetac.csv` | `tbl_reglas_solo_sicetac` | 260 | `FLETES PLAZA.xlsx`, celdas marcadas «sice» |
 | `tarifas_plaza.csv` | `tbl_tarifas_plaza` | 107 | `FLETES PLAZA.xlsx`, hoja «Fletes puertos» |
 | `servicios_conexos.csv` | `tbl_servicios_conexos` | 1.336 | Excel de costos de conexos 2026 |
+| `servicios_conexos_zonas.csv` | `tbl_servicios_conexos_zonas` | 21 | Zonas SAP de los servicios de región (S9-HU-15.12) |
 | `alias_elementos.csv` | `tbl_alias_elementos` | 86 | Diccionario de configuraciones de vehículo de negocio, más 15 alias de la limpieza de la bandeja de cuarentena |
 | `mapeo_vehiculos.csv` | `tbl_mapeo_vehiculo_tarifario` | 15 | Revisión de cada vehículo contra SICE-TAC y Plaza/SAP |
 | `rangos_peso_contenedor.csv` | `tbl_rangos_peso_contenedor` | 10 | Rangos de peso de contenedores de negocio |
@@ -40,9 +41,16 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
 
 ## Municipios (`municipios.csv`)
 
-- 3.804 municipios: Colombia 1.128, Venezuela 1.424 y Ecuador 1.252.
+- 3.807 filas: Colombia 1.131, Venezuela 1.424 y Ecuador 1.252.
 - Cruce de `tblSAPDANE` (códigos DANE/DIVIPOLA), `tblZonasTarificacionRelacion` y
   `tblSAPTarifas`/`tblSAPTarifasLog` (`dbSolucionesTI`).
+- En Colombia cada fila es una cabecera municipal, salvo 8 corregimientos con movimiento comercial
+  que tienen fila propia: Doradal, Catambuco, Bolombolo, Paraguachón y Jerusalén (Sonsón) desde la
+  carga inicial, y Mingueo, Nueva Colonia y Zaragoza (Valle) desde el 2026-11-26 (S9-HU-19.11).
+  Usan su código DANE de centro poblado; Jerusalén usa `05756000-1` porque DANE no lo trae.
+- `NombreTarifasPlaza` y `ZonaTarificacion` se recalcularon el 2026-11-26 con cruce exacto (nunca
+  «contiene») y la revisión a mano de los 42 códigos que no cruzaron solos
+  (`municipios_revision_codigos_sap.csv`). El método está en el diccionario de datos.
 - La llave es un `Id` autoincremental y no `CodigoDane`: el código DANE se repite entre Venezuela y
   Ecuador. La llave natural es `(CodigoDane, Pais)`, pero con `Id` las demás tablas (por ejemplo,
   `tbl_tarifas_plaza`) no cargan una llave compuesta.
@@ -95,14 +103,27 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
   («CAJICA-ZIPAQUIRA-TOCANCIPA»), separadas en una fila por municipio (15).
 - `Vigencia`: el Excel no trae fecha por fila; se usó `2026-09-30` como fecha de referencia.
 - `DetallesTarifa`: la nota del Excel cuando existe; si no, un texto genérico.
+- `Carroceria`: vacía en las 107 filas. La hoja no distingue carrocería y una tarifa sin carrocería
+  aplica a cualquiera (columna agregada el 2026-11-26, S9-HU-19.8).
 - `tbl_tarifas_plaza_historico` no se carga: la llena el trigger `TRG_tarifas_plaza_historico`
   cuando se modifica una tarifa.
 
 ## Servicios conexos (`servicios_conexos.csv`)
 
 - Cruce del Excel de costos de conexos 2026 contra `tbl_municipios`. Cuatro tipos de servicio:
-  Almacenamiento por ciudad (9), ITR por puerto, máquina y movimiento (21), Precinto por ruta (5) y
-  Acompañamiento vehicular por origen-destino (1.301).
+  Almacenamiento (9: 8 ciudades y la región «Eje Cafetero»), ITR por puerto, máquina
+  y movimiento (21), Precinto por ruta (5) y Acompañamiento vehicular por origen-destino (1.301).
+- Servicios de región (desde el 2026-11-27, S9-HU-15.12): un servicio que cubre varios municipios
+  es una sola fila, con un solo precio, y sus zonas SAP van en `servicios_conexos_zonas.csv`.
+  «Eje Cafetero» (almacenamiento) tiene origen en ZTC_PEREIRA, ZTC_MANIZALES y ZTC_ARMENIA, que
+  tienen justo sus 16 municipios. Las 18 rutas de acompañamiento que salen de «Cali - Yumbo» o
+  «Cali - Yumbo - Palmira» tienen origen en ZTC_CALI (Cali, Palmira y Yumbo); cada ruta sigue siendo
+  su propia fila porque va a un destino distinto. El 2026-11-26 el Eje Cafetero se había cargado como
+  16 filas con el mismo precio, una por municipio; se corrigió porque en la Biblioteca se veía como 16
+  servicios distintos y el precio había que cambiarlo 16 veces.
+- `OrigenMunicipioId` y `DestinoMunicipioId` guardan el id de `tbl_municipios`. Están llenos en
+  almacenamiento por ciudad (Origen) e ITR (Origen, la ciudad del puerto); el acompañamiento se
+  liga más adelante, el precinto no lleva municipio y un extremo con zonas tampoco.
 - Una sola tabla con columnas de dimensión (`Origen`, `Destino`, `Puerto`, `Ruta`, `TipoMaquina`);
   la que no aplica a un servicio vale `NO APLICA`.
 - `CodigoServicio` es el código del Excel cuando existe (`PRE_BSAT`, `AVT_AUTO`...); si no, el
@@ -115,7 +136,7 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
   departamento.
 - `TipoMaquina` combina tipo de máquina y tipo de movimiento («Maquina 3.5 - 2 Movimientos»),
   porque juntos determinan el precio del ITR.
-- `Unidad`: «Por estiba» para Almacenamiento e ITR y «Por unidad» para los demás.
+- `Unidad`: «Por estiba» para Almacenamiento, «Por contenedor» para ITR (el negocio lo cobra por contenedor; cambió el 2026-11-26) y «Por unidad» para los demás.
 - `PrecioVenta` va vacío en el repositorio: los precios de venta no se versionan. Para cargarlos,
   se genera en local `servicios_conexos_precios.local.csv` a partir de los Excel de precios (con un
   script local que no se versiona, porque esos Excel no van al repositorio); el script de carga lo

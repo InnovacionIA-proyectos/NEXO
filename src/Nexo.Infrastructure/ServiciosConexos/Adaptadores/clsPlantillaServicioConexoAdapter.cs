@@ -18,7 +18,7 @@ public sealed class clsPlantillaServicioConexoAdapter : IPlantillaServicioConexo
 
             "ITR" => ("ITR",
                 new[] { "CODIGO", "TIPO SERVICIO", "ORIGEN", "PUERTO", "TIPO MAQUINA", "COSTO UNITARIO", "PRECIO VENTA", "VIGENCIA", "UNIDAD", "CATEGORIA", "ACTIVO" },
-                new[] { "ITR", "ITR", "", "", "", "", "", "", "Por estiba", "logistico", "SI" }),
+                new[] { "ITR", "ITR", "", "", "", "", "", "", "Por contenedor", "logistico", "SI" }),
 
             "PRECINTO" => ("Precinto - Barra Satelital",
                 new[] { "CODIGO", "TIPO SERVICIO", "RUTA", "COSTO UNITARIO", "PRECIO VENTA", "VIGENCIA", "UNIDAD", "CATEGORIA", "ACTIVO" },

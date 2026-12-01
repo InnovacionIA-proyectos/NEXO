@@ -315,6 +315,10 @@ public class clsNexoDbContext : DbContext
             // Única real: un mismo CodigoServicio puede repetirse con dimensiones distintas (p. ej. Almacenamiento en dos ciudades), nunca con la misma combinación completa.
             e.HasIndex(x => new { x.CodigoServicio, x.Origen, x.Destino, x.Puerto, x.Ruta, x.TipoMaquina }).IsUnique();
             e.HasIndex(x => x.CodigoServicio);
+            e.HasIndex(x => x.OrigenMunicipioId);
+            e.HasIndex(x => x.DestinoMunicipioId);
+            e.HasOne<clsMunicipio>().WithMany().HasForeignKey(x => x.OrigenMunicipioId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<clsMunicipio>().WithMany().HasForeignKey(x => x.DestinoMunicipioId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.ActualizadoPorUsuario)
              .WithMany()
              .HasForeignKey(x => x.ActualizadoPor)
@@ -575,7 +579,7 @@ public class clsNexoDbContext : DbContext
             // UseSqlOutputClause(false): tbl_tarifas_plaza tiene un trigger y SQL Server no permite la cláusula OUTPUT (la que usa EF por defecto) en tablas con triggers;
             // sin esto todo INSERT/UPDATE lanza "the target table has database triggers".
             e.ToTable("tbl_tarifas_plaza", tb => tb.UseSqlOutputClause(false));
-            e.HasIndex(x => new { x.LineaNegocio, x.ClaseViaje, x.OrigenMunicipioId, x.DestinoMunicipioId, x.ClaseContenedor, x.PesoId, x.TipoVehiculo }).IsUnique();
+            e.HasIndex(x => new { x.LineaNegocio, x.ClaseViaje, x.OrigenMunicipioId, x.DestinoMunicipioId, x.ClaseContenedor, x.PesoId, x.TipoVehiculo, x.Carroceria }).IsUnique();
             e.HasOne(x => x.Origen).WithMany().HasForeignKey(x => x.OrigenMunicipioId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Destino).WithMany().HasForeignKey(x => x.DestinoMunicipioId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Peso).WithMany().HasForeignKey(x => x.PesoId).OnDelete(DeleteBehavior.Restrict);

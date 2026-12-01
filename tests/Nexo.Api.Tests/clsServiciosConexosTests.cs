@@ -518,6 +518,49 @@ public class clsServiciosConexosTests : IDisposable
         Assert.Equal(columnasEsperadas, columnas);
     }
 
+    [Theory] // S9-HU-15.8: la unidad prellenada del ITR es «Por contenedor»; la de Almacenamiento sigue «Por estiba».
+    [InlineData("itr", "Por contenedor")]
+    [InlineData("almacenamiento", "Por estiba")]
+    public async Task PlantillaExcel_trae_la_unidad_de_cobro_de_su_tipo(string tipo, string unidad)
+    {
+        var resp = await _fx.Client().GetAsync($"/api/servicios-conexos/plantilla-excel/{tipo}");
+
+        using var wb = new XLWorkbook(new MemoryStream(await resp.Content.ReadAsByteArrayAsync()));
+        var ws = wb.Worksheets.First();
+        var columna = ws.Row(1).CellsUsed().Single(c => c.GetString() == "UNIDAD").Address.ColumnNumber;
+        Assert.Equal(unidad, ws.Cell(2, columna).GetString());
+    }
+
+    [Fact] // S9-HU-15.8: la plantilla de ITR, completada sin tocar la unidad, crea el ITR «Por contenedor».
+    public async Task PlantillaExcel_de_ITR_completada_sin_tocar_la_unidad_crea_el_ITR_por_contenedor()
+    {
+        var plantilla = await _fx.Client().GetAsync("/api/servicios-conexos/plantilla-excel/itr");
+        using var wb = new XLWorkbook(new MemoryStream(await plantilla.Content.ReadAsByteArrayAsync()));
+        var ws = wb.Worksheets.First();
+        int Col(string n) => ws.Row(1).CellsUsed().Single(c => c.GetString() == n).Address.ColumnNumber;
+        var codigo = Cod("ITRPL", 20);
+        ws.Cell(2, Col("CODIGO")).Value = codigo;
+        ws.Cell(2, Col("ORIGEN")).Value = "CARTAGENA";
+        ws.Cell(2, Col("PUERTO")).Value = "PUERTO PLANTILLA";
+        ws.Cell(2, Col("TIPO MAQUINA")).Value = "REACH STACKER";
+        ws.Cell(2, Col("COSTO UNITARIO")).Value = 1500;
+        ws.Cell(2, Col("VIGENCIA")).Value = "2026-12-31";
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+
+        var contenido = new MultipartFormDataContent();
+        var parte = new ByteArrayContent(ms.ToArray());
+        parte.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        contenido.Add(parte, "archivo", "itr.xlsx");
+
+        var resp = await _fx.Client("Admin").PostAsync("/api/servicios-conexos/importar-excel", contenido);
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal(1, (await resp.Json()).GetProperty("creadas").GetInt32());
+        Assert.Equal("Por contenedor", _fx.WithDb(db => db.ServiciosConexos.Single(s => s.CodigoServicio == codigo).Unidad));
+    }
+
     [Fact] // la fila 2 (valores fijos) nunca trae datos de apariencia real que se
            // cargarían como un registro si se sube la plantilla sin editar.
     public async Task PlantillaExcel_sin_editar_no_crea_ningun_registro_si_se_reimporta()

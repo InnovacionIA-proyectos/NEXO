@@ -24,4 +24,8 @@ public sealed class clsVehiculosNexoAdapter(clsNexoDbContext db) : IVehiculosNex
             .ToListAsync(ct);
         return filas.SelectMany(c => new[] { c.CodigoCarroceria, c.NombreCarroceria }).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
     }
+
+    public async Task<IReadOnlyList<clsCarroceriaDelCatalogo>> ListarCatalogoDeCarroceriasAsync(CancellationToken ct) =>
+        (await db.TiposCarroceriaCatalogo.AsNoTracking().Where(c => c.Activo).Select(c => new { c.CodigoCarroceria, c.NombreCarroceria }).ToListAsync(ct))
+            .Select(c => new clsCarroceriaDelCatalogo(c.CodigoCarroceria.Trim(), c.NombreCarroceria.Trim())).ToList();
 }

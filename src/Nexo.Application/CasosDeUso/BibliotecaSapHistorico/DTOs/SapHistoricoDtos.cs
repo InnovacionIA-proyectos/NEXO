@@ -31,7 +31,9 @@ public record clsSapTarifaHistoricoItemDto(
     DateTime FechaModificacion,
     // Ajuste local de vigencia (override de Nexo). Null = sin ajuste; la vigencia
     // efectiva de la tarifa es VigenciaAjustada si viene, o Vigencia (SAP) si no.
-    DateTime? VigenciaAjustada = null);
+    DateTime? VigenciaAjustada = null,
+    // true si el origen o el destino es una zona de tarificación (ZTC_) y no una ciudad (ZC_): el front las marca.
+    bool EsDeZona = false);
 
 /// <summary>Resultado paginado (por corte superior) del histórico/plaza SAP.</summary>
 public record clsSapHistoricoResultDto(

@@ -17,3 +17,12 @@ public record clsImportarReglasResultDto(int Filas, int Creadas, int Duplicadas,
 
 /// <summary>Un archivo generado para descarga (plantilla, exportación).</summary>
 public record clsArchivoDto(byte[] Contenido, string NombreArchivo, string ContentType);
+
+/// <summary>Una regla ya verificada por el front para <c>POST api/reglas-solo-sicetac/lote</c>: los dos extremos son códigos DANE de <c>tbl_municipios</c>.</summary>
+public record clsReglaEnLoteDto(string? OrigenDane, string? DestinoDane, string? TipoVehiculo);
+
+/// <param name="Fila">La posición de la regla en el arreglo enviado, desde 1.</param>
+public record clsOmitidaDeLoteDto(int Fila, string Motivo);
+
+/// <summary>Resultado de un lote: se crean las válidas y las demás se reportan con su motivo.</summary>
+public record clsLoteReglasResultDto(int Creadas, IReadOnlyList<clsOmitidaDeLoteDto> Omitidas);

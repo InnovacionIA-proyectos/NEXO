@@ -41,12 +41,14 @@ public class clsCambiarVehiculoLineaCommandTests
         _vehiculos.Setup(v => v.ListarAsync(It.IsAny<CancellationToken>())).ReturnsAsync([_anterior, _nuevo]);
         _vehiculosNexo.Setup(v => v.ListarCodigosAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _vehiculosNexo.Setup(v => v.ListarCarroceriasOficialesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _vehiculosNexo.Setup(v => v.ListarCatalogoDeCarroceriasAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+            [new clsCarroceriaDelCatalogo("FURGON", "Furgón"), new clsCarroceriaDelCatalogo("ESTACAS", "Estacas"), new clsCarroceriaDelCatalogo("PORTACONTENEDORES", "Portacontenedores")]);
         _vehiculos.Setup(v => v.ObtenerAsync(_nuevo.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_nuevo);
     }
 
     private clsCambiarVehiculoLineaCommandHandler Handler() => new(
         _cotizaciones.Object, _lineas.Object, _vehiculos.Object, _alias.Object, _vehiculosNexo.Object, _propuestas.Object,
-        _auditoria.Object, _usuario.Object, TimeProvider.System, _uow.Object);
+        _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private (clsCotizacion C, clsLineaSolicitud L) Preparar(
         EstadoCotizacion estado = EstadoCotizacion.Borrador, EstadoLinea estadoLinea = EstadoLinea.Revisada, bool conFlete = true,
@@ -274,5 +276,52 @@ public class clsCambiarVehiculoLineaCommandTests
         Assert.Equal(_nuevo.Id, ok.ConfigVehiculoId);
         Assert.Equal("VEHICULO_NO_RECONOCIDO", ex.Code);
         _vehiculos.Verify(v => v.Agregar(It.IsAny<clsConfiguracionVehiculo>()), Times.Never);   // nada en cuarentena
+    }
+
+    // S9-HU-19.9: la carrocería de la línea sigue a la del vehículo elegido.
+    [Fact]
+    public async Task La_carroceria_de_la_linea_pasa_a_ser_la_del_vehiculo_elegido()
+    {
+        var (c, l) = Preparar();
+        l.Carroceria = "ESTACAS";
+
+        await Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, _nuevo.Id, null, null));
+
+        Assert.Equal("FURGON", l.Carroceria);   // «Furgon» del vehículo nuevo, con el código del catálogo
+    }
+
+    [Fact]
+    public async Task Si_el_vehiculo_elegido_no_trae_carroceria_la_linea_conserva_la_suya()
+    {
+        var (c, l) = Preparar();
+        l.Carroceria = "ESTACAS";
+        var sinCarroceria = new clsConfiguracionVehiculo { TipoVehiculo = "3S3", Carroceria = null, EsCatalogoOficial = true };
+        _vehiculos.Setup(v => v.ObtenerAsync(sinCarroceria.Id, It.IsAny<CancellationToken>())).ReturnsAsync(sinCarroceria);
+
+        await Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, sinCarroceria.Id, null, null));
+
+        Assert.Equal("ESTACAS", l.Carroceria);
+    }
+
+    [Fact]
+    public async Task En_Contenedor_la_carroceria_siempre_queda_Portacontenedores_aunque_el_vehiculo_traiga_otra()
+    {
+        var (c, l) = Preparar();
+        l.ClaseViaje = ClaseViaje.Contenedor;
+        l.Carroceria = "PORTACONTENEDORES";
+
+        await Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, _nuevo.Id, null, null));
+
+        Assert.Equal("PORTACONTENEDORES", l.Carroceria);
+    }
+
+    [Fact]
+    public async Task Una_linea_sin_carroceria_la_toma_del_vehiculo_elegido()
+    {
+        var (c, l) = Preparar();
+
+        await Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, _nuevo.Id, null, null));
+
+        Assert.Equal("FURGON", l.Carroceria);
     }
 }

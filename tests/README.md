@@ -13,8 +13,9 @@ Cómo se corren las pruebas del backend y cómo se manejan los datos que crean e
 ## 1. Las pruebas corren contra la base real
 
 `Nexo.Api.Tests` se corre **contra la base real** definida en `.env`, nunca contra una base vacía o temporal: solo así se
-valida el comportamiento con datos y relaciones reales (ver `tests/Nexo.Api.Tests/Infra/clsApiFixture.cs`). Hoy esa base es
-la de QA (`dbInformesAutomatizados_Pruebas`, esquema `db_NEXO`); cambiará cuando QA pase a la base propia.
+valida el comportamiento con datos y relaciones reales (ver `tests/Nexo.Api.Tests/Infra/clsApiFixture.cs`). En el CI esa base
+es `dbInformesAutomatizados_Pruebas`, esquema `db_NEXO` (secretos `TEST_DB_CONNECTION` y `DATABASE_ESQUEMA`), que fue la de QA
+antes de pasar a la base propia. Ver «Ambientes» en [`database/README.md`](../database/README.md#ambientes).
 
 ### Opción 1: PowerShell (rápida, sin Docker)
 

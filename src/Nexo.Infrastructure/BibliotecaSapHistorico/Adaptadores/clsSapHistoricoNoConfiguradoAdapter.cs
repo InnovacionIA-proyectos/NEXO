@@ -13,7 +13,7 @@ public sealed class clsSapHistoricoNoConfiguradoAdapter : ISapHistoricoPort
 
     public Task<clsSapHistoricoResultDto> BuscarAsync(
         string? q, int? lineaNegocio, string? tipoVehiculo, string? tipoCarroseria, int? claseViaje,
-        int top, int page = 1, CancellationToken ct = default)
+        int top, int page = 1, IReadOnlyList<string>? origenes = null, IReadOnlyList<string>? destinos = null, CancellationToken ct = default)
         => throw Error();
 
     public Task<clsSapHistoricoFiltrosDto> FiltrosAsync(CancellationToken ct = default)
@@ -21,7 +21,7 @@ public sealed class clsSapHistoricoNoConfiguradoAdapter : ISapHistoricoPort
 
     public Task<clsSapHistoricoResultDto> BuscarPlazaAsync(
         string? q, int? lineaNegocio, string? tipoVehiculo, string? tipoCarroseria, int? claseViaje,
-        int top, int page = 1, CancellationToken ct = default)
+        int top, int page = 1, IReadOnlyList<string>? origenes = null, IReadOnlyList<string>? destinos = null, CancellationToken ct = default)
         => throw Error();
 
     public Task<clsSapHistoricoFiltrosDto> FiltrosPlazaAsync(CancellationToken ct = default)

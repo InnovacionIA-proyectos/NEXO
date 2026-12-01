@@ -25,6 +25,8 @@ public static class clsCapturarSolicitudValidador
             && !Enum.TryParse<ModalidadSolicitud>(command.Modalidad, ignoreCase: true, out _))
             throw new clsValidationFailedException("ENUM_INVALIDO", $"Valor inválido para 'modalidad': '{command.Modalidad}'.");
 
+        clsNombreComercial.Limpiar(command.NombreComercial);
+
         var numeroLinea = 0;
         foreach (var linea in command.Lineas)
         {

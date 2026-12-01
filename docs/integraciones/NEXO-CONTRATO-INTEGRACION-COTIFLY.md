@@ -115,7 +115,7 @@ Cuando el Cubicador recomienda varios camiones, Cotifly manda **una línea por c
 |---|---|
 | `origen` / `destino` | Los de la ruta. Mandar también `origenMunicipioId` / `destinoMunicipioId` (§3): sin ellos el costeo no resuelve el municipio. Una ruta que ya existe solo recibe los ids que tenía vacíos: nunca se le cambia un municipio |
 | `tipoVehiculo` | El `codigoVehiculo` del camión (`2L2`, `C2`, `3S3`…) |
-| `carroceria` | El `codigoCarroceria` del camión (`FURGON`, `ESTACAS`…) |
+| `carroceria` | El `codigoCarroceria` del camión (`FURGON`, `ESTACAS`…). **NEXO la guarda en la línea aunque no mandes `tipoVehiculo`**, y en una línea de clase de viaje `Contenedor` siempre queda `PORTACONTENEDORES`, llegue lo que llegue |
 | `peso` | El `pesoTotalKg` **de ese camión**, en kg, **incluyendo la tara** (§8). Si no viene, NEXO toma la suma de las posiciones; sin ninguno de los dos, `400 PESO_REQUERIDO` |
 | `idRecomendacionVehiculo` | El de **ese** camión (texto, máx. 64) |
 | `grupoRutaId` | Un GUID **que genera Cotifly**, igual en todas las líneas de la misma recomendación y ruta; `null` en una línea suelta. NEXO lo guarda, nunca lo genera |
@@ -125,7 +125,7 @@ Cuando el Cubicador recomienda varios camiones, Cotifly manda **una línea por c
 | `horasCargue` / `horasDescargue` | Opcionales, 0–240. Solo cuentan si vienen **las dos**; si falta una, la línea usa las de la cabecera (o 1 + 1 si es una devolución de contenedor) |
 
 Cabecera de la solicitud: `clienteId` **o** `clienteBp` (uno de los dos; con el DW configurado se usa `clienteBp` del resultado de §3), `tipo` (`spot` | `licitacion`), `modalidad`
-(opcional; un valor no reconocido da `400 ENUM_INVALIDO`), `deadline`, `valorEstimado`, `referencia`, `notas` (máx. 2000) y `horasCargue`/`horasDescargue` (0–240, 4 cada una
+(opcional; un valor no reconocido da `400 ENUM_INVALIDO`), `deadline`, `valorEstimado`, `referencia`, `notas` (máx. 2000), **`nombreComercial`** (máx. 200: el nombre completo del comercial que envía la solicitud; va en el nivel raíz del cuerpo, junto a `tipo`, `deadline` y `notas`; si no viene NEXO guarda el del usuario autenticado y se muestra en la Mesa y en la Bandeja) y `horasCargue`/`horasDescargue` (0–240, 4 cada una
 por defecto), que aplican a las líneas que no traen las suyas.
 
 ```json
@@ -198,7 +198,8 @@ Decidido: Cotifly **no replica** la importación; usa la de NEXO. Todas las ruta
 
 **Lo que Cotifly lee de cada línea** (campos opcionales al final del objeto): `numeroLinea`, `estadoLinea` (`porCostear` | `autoResuelta` | `revisada` | `rechazada`), `motivoPendiente`,
 `motivoRechazo`, `lineaNegocio` y `claseViaje` (con minúscula inicial: `puertoAInterior`, `cargaSuelta`…), `claseContenedor` (solo en clase de viaje `contenedor`),
-`origenMunicipioId`/`destinoMunicipioId`, `grupoRutaId`, `idRecomendacionVehiculo`, `valorMercancia`, `tieneReglaSoloSicetac`.
+`origenMunicipioId`/`destinoMunicipioId`, `grupoRutaId`, `idRecomendacionVehiculo`, `valorMercancia`, `tieneReglaSoloSicetac`, `retornaContenedor`.
+El `estado` de la solicitud puede ser `Pendiente`, `EnCosteo`, `Autocosteada` (todas sus líneas con flete automático; Cotifly lo sigue mostrando como «autocosteo»), `Entregada` o `Descartada`.
 Una línea **`rechazada`** no tiene flete ni suma al total: Cotifly **no** debe dejar la cotización «pendiente» por ella. Una línea `porCostear` trae el porqué en `motivoPendiente`.
 
 > ⚠️ **Nombres con prefijo `cls` en el JSON de lectura** (discrepancia conocida, `CONTRATO.md` §7): el texto de la ruta viaja como **`clsRuta`** (no `ruta`) en las líneas de
@@ -217,7 +218,7 @@ Cada conexo de la cotización trae **dos valores**, y no son lo mismo:
 - El `total` de la cotización suma **`valorVenta`**, no el costo. El correo de entrega y el Excel de la cotización muestran solo la venta.
 - **El margen de Cotifly se aplica solo al flete**, nunca a un servicio conexo.
 - El valor de un conexo **no se escribe a mano**: sale de la biblioteca de servicios.
-- `GET /api/servicios-conexos` trae `costoUnitario` y `precioVenta` (puede ser `null`: se cotiza al costo).
+- `GET /api/servicios-conexos` trae `costoUnitario` y `precioVenta` (puede ser `null`: se cotiza al costo), y `origenMunicipioId` / `destinoMunicipioId` (ids de `tbl_municipios`; `null` en el precinto y en los servicios que aún no los tienen).
 
 ## 8. Reglas de negocio ya decididas
 

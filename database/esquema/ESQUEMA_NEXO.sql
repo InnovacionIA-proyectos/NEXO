@@ -342,6 +342,11 @@ CREATE TABLE [dbo].[tbl_servicios_conexos] (
     [Categoria] nvarchar(20) NOT NULL DEFAULT (N'logistico'),
     [Origen] nvarchar(150) NOT NULL DEFAULT (N'NO APLICA'),
     [Destino] nvarchar(150) NOT NULL DEFAULT (N'NO APLICA'),
+    -- Municipio de Origen y de Destino (tbl_municipios.Id), el mismo id que usan las líneas (S9-HU-15.12).
+    -- NULL = sin municipio: el precinto (su ruta es un tipo), un servicio de región (sus zonas SAP
+    -- van en tbl_servicios_conexos_zonas) o lo que todavía no se ha ligado.
+    [OrigenMunicipioId] int NULL,
+    [DestinoMunicipioId] int NULL,
     [Puerto] nvarchar(50) NOT NULL DEFAULT (N'NO APLICA'),
     [Ruta] nvarchar(50) NOT NULL DEFAULT (N'NO APLICA'),
     [TipoMaquina] nvarchar(60) NOT NULL DEFAULT (N'NO APLICA'),
@@ -360,6 +365,21 @@ CREATE TABLE [dbo].[tbl_servicios_conexos] (
     , CONSTRAINT [CK_servicios_conexos_PrecioVenta] CHECK ([PrecioVenta] IS NULL OR [PrecioVenta] >= 0)
 );
 
+-- Zonas SAP donde aplica un servicio de región (S9-HU-15.12, parte 2). Un servicio de región es
+-- una sola tarifa, con un precio, que cubre varios municipios: «Eje Cafetero» (ZTC_PEREIRA,
+-- ZTC_MANIZALES y ZTC_ARMENIA) o las rutas de acompañamiento que salen de «Cali - Yumbo» (ZTC_CALI).
+-- ZonaTarificacion es la misma de tbl_municipios (no es FK porque allí no es única). Un extremo
+-- con zonas no lleva municipio en tbl_servicios_conexos (lo valida el backend).
+CREATE TABLE [dbo].[tbl_servicios_conexos_zonas] (
+    [ServicioConexoId] uniqueidentifier NOT NULL,
+    -- 'Origen' o 'Destino': el extremo del servicio que cubre la zona.
+    [Extremo] nvarchar(10) NOT NULL,
+    [ZonaTarificacion] nvarchar(60) NOT NULL,
+    [CreatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset())
+    , CONSTRAINT [PK_servicios_conexos_zonas] PRIMARY KEY ([ServicioConexoId], [Extremo], [ZonaTarificacion])
+    , CONSTRAINT [CK_servicios_conexos_zonas_Extremo] CHECK ([Extremo] IN (N'Origen', N'Destino'))
+);
+
 -- --- Solicitudes y costeo -------------------------------------------------------
 -- El flujo operativo: una solicitud (spot o licitación) del cliente, sus líneas
 -- de flete, y el rastro de qué líneas quedaron sin poder costearse solas.
@@ -376,8 +396,10 @@ CREATE TABLE [dbo].[tbl_solicitudes] (
     [ProbabilidadCierre] decimal(9,4) NULL,
     [ValorEstimado] decimal(18,2) NULL,
     [ScorePrioridad] decimal(6,2) NOT NULL DEFAULT ((0.0)),
-    [Estado] nvarchar(20) NOT NULL DEFAULT (N'Pendiente'),
+    [Estado] nvarchar(20) NOT NULL DEFAULT (N'Pendiente'), -- Pendiente, EnCosteo, Autocosteada (NEXO costeó solo todas las líneas), Entregada o Descartada
+    [AutocosteadaAt] datetimeoffset NULL, -- Última vez que la solicitud quedó Autocosteada; la usa el Tablero para el cumplimiento a tiempo (S9-HU-23.3)
     [CreadoPor] uniqueidentifier NOT NULL,
+    [NombreComercial] nvarchar(200) NULL, -- Nombre del comercial que pidió la solicitud, tal como estaba al crearla: lo envía Cotifly o, si no viene, el del usuario autenticado (S9-HU-20.9)
     [CreatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
     [UpdatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
     [RowVersion] timestamp NULL
@@ -393,6 +415,7 @@ CREATE TABLE [dbo].[tbl_lineas_solicitud] (
     [RutaId] uniqueidentifier NULL,
     [GrupoRutaId] uniqueidentifier NULL, -- Lo pone Cotifly, agrupa líneas de una misma ruta heterogénea
     [ConfigVehiculoId] uniqueidentifier NULL,
+    [Carroceria] nvarchar(100) NULL, -- Carrocería de la línea, tenga o no vehículo (código de tbl_tipos_carroceria_catalogo); en Contenedor siempre PORTACONTENEDORES (S9-HU-19.8)
     [IdRecomendacionVehiculo] nvarchar(64) NULL, -- Recomendación del Cubicador usada para esta línea
     [LineaNegocio] nvarchar(30) NULL,
     [ClaseViaje] nvarchar(20) NULL,
@@ -586,8 +609,12 @@ CREATE TABLE [dbo].[tbl_ajustes_vigencia_plaza] (
 -- ClaseContenedor es NULL cuando la tarifa no es de contenedor (ej. carga
 -- suelta nacional).
 --
--- Única por sus 7 dimensiones (línea de negocio + clase de viaje + origen +
--- destino + clase de contenedor + rango de peso + tipo de vehículo);
+-- Carroceria es opcional (S9-HU-19.8): una tarifa sin carrocería aplica a
+-- cualquier carrocería; una con carrocería, solo a las líneas que la tienen.
+--
+-- Única por sus 8 dimensiones (línea de negocio + clase de viaje + origen +
+-- destino + clase de contenedor + rango de peso + tipo de vehículo +
+-- carrocería);
 -- Valor/Vigencia/DetallesTarifa es lo que cambia con el tiempo para una misma
 -- combinación — ver tbl_tarifas_plaza_historico, que guarda cada valor
 -- anterior.
@@ -600,6 +627,7 @@ CREATE TABLE [dbo].[tbl_tarifas_plaza] (
     [ClaseContenedor] nvarchar(50) NULL,
     [PesoId] int NULL,
     [TipoVehiculo] nvarchar(40) NULL,
+    [Carroceria] nvarchar(100) NULL, -- Código de tbl_tipos_carroceria_catalogo (ej. FURGON); NULL = aplica a cualquier carrocería
     [Valor] decimal(18,2) NOT NULL,
     [Vigencia] date NOT NULL,
     [DetallesTarifa] nvarchar(2000) NOT NULL,
@@ -607,7 +635,7 @@ CREATE TABLE [dbo].[tbl_tarifas_plaza] (
     [CreatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset()),
     [UpdatedAt] datetimeoffset NOT NULL DEFAULT (sysdatetimeoffset())
     , CONSTRAINT [PK_tarifas_plaza] PRIMARY KEY ([Id])
-    , CONSTRAINT [UQ_tarifas_plaza_dimensiones] UNIQUE ([LineaNegocio], [ClaseViaje], [OrigenMunicipioId], [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo])
+    , CONSTRAINT [UQ_tarifas_plaza_dimensiones] UNIQUE ([LineaNegocio], [ClaseViaje], [OrigenMunicipioId], [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo], [Carroceria])
 );
 
 -- Snapshot del valor ANTERIOR de una tarifa de plaza, cada vez que se
@@ -624,6 +652,7 @@ CREATE TABLE [dbo].[tbl_tarifas_plaza_historico] (
     [ClaseContenedor] nvarchar(50) NULL,
     [PesoId] int NULL,
     [TipoVehiculo] nvarchar(40) NULL,
+    [Carroceria] nvarchar(100) NULL,
     [Valor] decimal(18,2) NOT NULL,
     [Vigencia] date NOT NULL,
     [DetallesTarifa] nvarchar(2000) NOT NULL,
@@ -1018,6 +1047,9 @@ CREATE UNIQUE INDEX [IX_reglas_solo_sicetac_Origen_Destino_TipoVehiculo] ON [dbo
 CREATE UNIQUE INDEX [IX_rutas_Origen_Destino] ON [dbo].[tbl_rutas] ([Origen], [Destino]);
 CREATE INDEX [IX_servicios_conexos_ActualizadoPor] ON [dbo].[tbl_servicios_conexos] ([ActualizadoPor]);
 CREATE INDEX [IX_servicios_conexos_CodigoServicio] ON [dbo].[tbl_servicios_conexos] ([CodigoServicio]);
+CREATE INDEX [IX_servicios_conexos_OrigenMunicipioId] ON [dbo].[tbl_servicios_conexos] ([OrigenMunicipioId]);
+CREATE INDEX [IX_servicios_conexos_DestinoMunicipioId] ON [dbo].[tbl_servicios_conexos] ([DestinoMunicipioId]);
+CREATE INDEX [IX_servicios_conexos_zonas_ZonaTarificacion] ON [dbo].[tbl_servicios_conexos_zonas] ([ZonaTarificacion]);
 CREATE INDEX [IX_solicitudes_ClienteId] ON [dbo].[tbl_solicitudes] ([ClienteId]);
 CREATE INDEX [IX_solicitudes_CreadoPor] ON [dbo].[tbl_solicitudes] ([CreadoPor]);
 CREATE INDEX [IX_solicitudes_Deadline] ON [dbo].[tbl_solicitudes] ([Deadline]);
@@ -1074,6 +1106,9 @@ ALTER TABLE [dbo].[OutboxMessage] ADD CONSTRAINT [FK_OutboxMessage_InboxState_In
 ALTER TABLE [dbo].[OutboxMessage] ADD CONSTRAINT [FK_OutboxMessage_OutboxState_OutboxId] FOREIGN KEY ([OutboxId]) REFERENCES [dbo].[OutboxState] ([OutboxId]);
 ALTER TABLE [dbo].[tbl_planes_cargue] ADD CONSTRAINT [FK_planes_cargue_vehiculos_cubicacion_VehiculoId] FOREIGN KEY ([VehiculoId]) REFERENCES [dbo].[tbl_vehiculos_cubicacion] ([Id]);
 ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_usuarios_ActualizadoPor] FOREIGN KEY ([ActualizadoPor]) REFERENCES [dbo].[tbl_usuarios] ([Id]);
+ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_municipios_OrigenMunicipioId] FOREIGN KEY ([OrigenMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
+ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_municipios_DestinoMunicipioId] FOREIGN KEY ([DestinoMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
+ALTER TABLE [dbo].[tbl_servicios_conexos_zonas] ADD CONSTRAINT [FK_servicios_conexos_zonas_servicios_conexos_ServicioConexoId] FOREIGN KEY ([ServicioConexoId]) REFERENCES [dbo].[tbl_servicios_conexos] ([Id]) ON DELETE CASCADE;
 ALTER TABLE [dbo].[tbl_solicitudes] ADD CONSTRAINT [FK_solicitudes_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_diccionario_cliente] ADD CONSTRAINT [FK_diccionario_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_plantillas_mapeo_cliente] ADD CONSTRAINT [FK_plantillas_mapeo_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
@@ -1093,12 +1128,12 @@ ALTER TABLE [dbo].[tbl_tarifas_plaza_historico] ADD CONSTRAINT [FK_tarifas_plaza
 -- 4. TRIGGERS
 -- =============================================================================
 
--- Cada vez que se actualiza el Valor, la Vigencia o los DetallesTarifa de una
--- fila de tbl_tarifas_plaza, archiva el valor ANTERIOR completo (todas sus
--- dimensiones) en tbl_tarifas_plaza_historico antes de perderlo. No dispara en un
--- UPDATE que no toque esas 3 columnas (ej. si algo más las vuelve a guardar
--- igual). Soporta actualizar varias filas en una sola sentencia (opera sobre
--- toda la pseudo-tabla "deleted", no fila por fila).
+-- Cada vez que se actualiza el Valor, la Vigencia, los DetallesTarifa o la
+-- Carroceria de una fila de tbl_tarifas_plaza, archiva el valor ANTERIOR completo
+-- (todas sus dimensiones) en tbl_tarifas_plaza_historico antes de perderlo. No
+-- dispara en un UPDATE que no toque esas 4 columnas. Soporta actualizar varias
+-- filas en una sola sentencia (opera sobre toda la pseudo-tabla "deleted", no
+-- fila por fila).
 GO
 CREATE TRIGGER [dbo].[TRG_tarifas_plaza_historico]
 ON [dbo].[tbl_tarifas_plaza]
@@ -1107,17 +1142,17 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF NOT (UPDATE(Valor) OR UPDATE(Vigencia) OR UPDATE(DetallesTarifa))
+    IF NOT (UPDATE(Valor) OR UPDATE(Vigencia) OR UPDATE(DetallesTarifa) OR UPDATE(Carroceria))
         RETURN;
 
     INSERT INTO [dbo].[tbl_tarifas_plaza_historico] (
         [Id], [TarifaPlazaId], [LineaNegocio], [ClaseViaje], [OrigenMunicipioId],
-        [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo], [Valor],
+        [DestinoMunicipioId], [ClaseContenedor], [PesoId], [TipoVehiculo], [Carroceria], [Valor],
         [Vigencia], [DetallesTarifa], [CreadoPor], [CreatedAt], [ReemplazadoAt]
     )
     SELECT
         NEWID(), d.[Id], d.[LineaNegocio], d.[ClaseViaje], d.[OrigenMunicipioId],
-        d.[DestinoMunicipioId], d.[ClaseContenedor], d.[PesoId], d.[TipoVehiculo], d.[Valor],
+        d.[DestinoMunicipioId], d.[ClaseContenedor], d.[PesoId], d.[TipoVehiculo], d.[Carroceria], d.[Valor],
         d.[Vigencia], d.[DetallesTarifa], d.[CreadoPor], d.[CreatedAt], sysdatetimeoffset()
     FROM deleted d;
 END;

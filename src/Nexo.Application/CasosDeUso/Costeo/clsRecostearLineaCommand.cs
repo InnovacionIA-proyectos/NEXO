@@ -1,5 +1,6 @@
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Trabajos.Interfaces;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Domain.Costeo.Reglas;
@@ -21,6 +22,7 @@ public sealed class clsRecostearLineaCommandHandler(
     IPendientesDeCosteoPort pendientes,
     ILineasCosteadasPort lineas,
     ICotizacionRepository cotizaciones,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsRecostearLineaCommand, Unit>
 {
@@ -39,6 +41,7 @@ public sealed class clsRecostearLineaCommandHandler(
         await AgregarFleteAutoCosteoAsync(cotizaciones, command.SolicitudId, command.LineaId, decision, ct);
         await pendientes.MarcarResueltoAsync(command.TrabajoId, command.LineaId, TipoPendienteDeCosteo.Manual, ct);
         await uow.SaveChangesAsync(ct);
+        await estadoDeSolicitud.RecalcularAsync(command.SolicitudId, ct);
 
         return Unit.Value;
     }

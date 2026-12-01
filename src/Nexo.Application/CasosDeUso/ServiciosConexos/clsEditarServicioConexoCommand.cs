@@ -1,6 +1,7 @@
 using Nexo.Application.CasosDeUso.ServiciosConexos.DTOs;
 using Nexo.Application.CasosDeUso.ServiciosConexos.Interfaces;
 using Nexo.Application.CasosDeUso.ServiciosConexos.Mappers;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Exceptions;
@@ -15,11 +16,12 @@ namespace Nexo.Application.CasosDeUso.ServiciosConexos;
 public sealed record clsEditarServicioConexoCommand(
     Guid ServicioId, string? CodigoServicio, string? TipoServicio, string? Origen, string? Destino,
     string? Puerto, string? Ruta, string? TipoMaquina, decimal? CostoUnitario, string? Unidad,
-    DateOnly? Vigencia, string? Categoria, bool? Activo, decimal? PrecioVenta = null, bool LimpiarPrecioVenta = false)
+    DateOnly? Vigencia, string? Categoria, bool? Activo, decimal? PrecioVenta = null, bool LimpiarPrecioVenta = false,
+    int? OrigenMunicipioId = null, int? DestinoMunicipioId = null)
     : ICommand<clsServicioConexoDto>;
 
 public sealed class clsEditarServicioConexoCommandHandler(
-    IServiciosConexosRepository repo, ICurrentUserPort usuarioActual, IUnitOfWork uow)
+    IServiciosConexosRepository repo, IMunicipiosRepository municipios, ICurrentUserPort usuarioActual, IUnitOfWork uow)
     : ICommandHandler<clsEditarServicioConexoCommand, clsServicioConexoDto>
 {
     public async Task<clsServicioConexoDto> Handle(clsEditarServicioConexoCommand command, CancellationToken ct = default)
@@ -30,9 +32,15 @@ public sealed class clsEditarServicioConexoCommandHandler(
         if (command.LimpiarPrecioVenta && command.PrecioVenta is not null)
             throw new clsValidationFailedException("PRECIO_VENTA_AMBIGUO", "Envía precioVenta o limpiarPrecioVenta, no los dos a la vez.");
 
+        // Los municipios son opcionales al editar (null = no se tocan), pero los que vienen tienen que existir en el catálogo.
+        if (command.OrigenMunicipioId is not null || command.DestinoMunicipioId is not null)
+            clsMunicipiosDelServicio.ValidarOpcionales(command.OrigenMunicipioId, command.DestinoMunicipioId, await clsMunicipiosDelServicio.CargarAsync(municipios, ct));
+
         var precioVentaAntes = servicio.PrecioVenta;
         if (command.CodigoServicio is not null) servicio.CodigoServicio = command.CodigoServicio.Trim();
         if (command.TipoServicio is not null) servicio.TipoServicio = command.TipoServicio.Trim();
+        if (command.OrigenMunicipioId is { } origenMunicipioId) servicio.OrigenMunicipioId = origenMunicipioId;
+        if (command.DestinoMunicipioId is { } destinoMunicipioId) servicio.DestinoMunicipioId = destinoMunicipioId;
         if (command.Origen is not null) servicio.Origen = Normalizar(command.Origen);
         if (command.Destino is not null) servicio.Destino = Normalizar(command.Destino);
         if (command.Puerto is not null) servicio.Puerto = Normalizar(command.Puerto);

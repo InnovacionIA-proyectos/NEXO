@@ -22,6 +22,7 @@ public sealed class clsCargarLineasBulkCommandHandler(
     IPublicadorDeMensajes publicador,
     IRegistroDeTrabajos trabajos,
     TimeProvider clock,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsCargarLineasBulkCommand, Guid>
 {
@@ -46,6 +47,7 @@ public sealed class clsCargarLineasBulkCommandHandler(
                 SolicitudId = s.Id,
                 RutaId = lr.RutaId,
                 ConfigVehiculoId = lr.ConfigVehiculoId,
+                Carroceria = clsCarroceriaDeLinea.Resolver(lr.Carroceria, null),
                 Tipologia = lr.Tipologia is null ? null : Enum.Parse<TipologiaCarga>(lr.Tipologia, ignoreCase: true),
                 Peso = lr.Peso,
                 ValorMercancia = lr.ValorMercancia,
@@ -72,6 +74,8 @@ public sealed class clsCargarLineasBulkCommandHandler(
             new clsAutoCosteoSolicitado(trabajoId, s.Id, nuevas.Count, usuarioActual.Id, ahora), ct);
 
         await uow.SaveChangesAsync(ct);
+        // Las líneas nuevas llegan sin costear: una Autocosteada pasa a En Costeo.
+        await estadoDeSolicitud.RecalcularAsync(s.Id, ct);
         return trabajoId;
     }
 }

@@ -116,7 +116,7 @@ public class clsCapturaSolicitudesController(
 
         var command = new clsCapturarSolicitudCommand(
             req.ClienteId, req.ClienteBp, req.Tipo, req.Modalidad, req.Deadline, req.ValorEstimado,
-            req.Referencia, req.HorasCargue, req.HorasDescargue, lineas, req.Notas);
+            req.Referencia, req.HorasCargue, req.HorasDescargue, lineas, req.Notas, req.NombreComercial);
         var result = await capturar.Handle(command, ct);
         return Created($"/api/solicitudes/{result.Id}", result);
     }

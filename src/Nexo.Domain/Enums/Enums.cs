@@ -7,7 +7,8 @@ public enum TipoSolicitud { Spot, Licitacion }
 
 public enum ModalidadSolicitud { Importacion, Exportacion, Nacional, Extradimensionada, CargaGeneral }
 
-public enum EstadoSolicitud { Pendiente, EnCosteo, Entregada, Descartada }
+/// <summary>Autocosteada: NEXO puso flete automático a todas las líneas; sigue a las líneas (ver <c>clsEstadoDeSolicitud</c>).</summary>
+public enum EstadoSolicitud { Pendiente, EnCosteo, Entregada, Descartada, Autocosteada }
 
 public enum TipologiaCarga { Contenedor, CargaSuelta, GranelSolido, GranelLiquido, Alimentos, Refrigerados, CargaSeca }
 

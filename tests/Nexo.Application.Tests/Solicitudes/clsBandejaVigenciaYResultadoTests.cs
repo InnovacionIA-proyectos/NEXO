@@ -31,7 +31,7 @@ public class clsBandejaVigenciaYResultadoTests
         _repo.Setup(r => r.ParametrosScoreAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new clsParametrosScore());
         _repo.Setup(r => r.BandejaFilasAsync(
                 It.IsAny<string?>(), It.IsAny<EstadoSolicitud?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-                It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(filas);
     }
 
@@ -146,7 +146,7 @@ public class clsBandejaVigenciaYResultadoTests
         await Handler().Handle(Consulta(atencion: null, resultado: resultado));
 
         _repo.Verify(r => r.BandejaFilasAsync(
-            "todas", null, null, null, null, resultado.Trim().ToLowerInvariant(), It.IsAny<CancellationToken>()), Times.Once);
+            "todas", null, null, null, null, resultado.Trim().ToLowerInvariant(), null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -160,7 +160,7 @@ public class clsBandejaVigenciaYResultadoTests
         await Handler().Handle(Consulta(atencion: atencion));
 
         _repo.Verify(r => r.BandejaFilasAsync(
-            "pendientes", null, null, null, null, null, It.IsAny<CancellationToken>()), Times.Once);
+            "pendientes", null, null, null, null, null, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class clsBandejaVigenciaYResultadoTests
         await Handler().Handle(Consulta(atencion: "administrador", resultado: "ganada"));
 
         _repo.Verify(r => r.BandejaFilasAsync(
-            "administrador", null, null, null, null, "ganada", It.IsAny<CancellationToken>()), Times.Once);
+            "administrador", null, null, null, null, "ganada", null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class clsBandejaVigenciaYResultadoTests
         Assert.Equal("RESULTADO_INVALIDO", ex.Code);
         _repo.Verify(r => r.BandejaFilasAsync(
             It.IsAny<string?>(), It.IsAny<EstadoSolicitud?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-            It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ------------------------------------------------------------------ rol Comercial
@@ -205,7 +205,7 @@ public class clsBandejaVigenciaYResultadoTests
 
         _repo.Verify(r => r.BandejaFilasAsync(
             It.IsAny<string?>(), It.IsAny<EstadoSolicitud?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-            yo, resultado, It.IsAny<CancellationToken>()), Times.Once);
+            yo, resultado, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -222,6 +222,6 @@ public class clsBandejaVigenciaYResultadoTests
 
         _repo.Verify(r => r.BandejaFilasAsync(
             It.IsAny<string?>(), It.IsAny<EstadoSolicitud?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-            null, "esperando", It.IsAny<CancellationToken>()), Times.Once);
+            null, "esperando", null, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -89,7 +89,7 @@ El proyecto no usa migraciones de EF Core. El esquema se crea una sola vez, cont
 `database/scripts/ejecutar_schema_y_seeders.py` hace las dos cosas en orden; el detalle está en
 [`database/README.md`](database/README.md).
 
-- `ESQUEMA_NEXO.sql` crea las tablas en el esquema `dbo` de la base propia (el QA actual usa `db_NEXO`; ver «Ambientes» en
+- `ESQUEMA_NEXO.sql` crea las tablas en el esquema `dbo` de la base propia (la base de las pruebas del CI usa `db_NEXO`; ver «Ambientes» en
   `database/README.md`), fija `ANSI_NULLS` y `QUOTED_IDENTIFIER` para los índices filtrados y crea los índices antes que las
   llaves foráneas.
 - `seeder/datos_base_nexo.sql` carga el usuario de sistema, el mapeo de roles del portal y los parámetros del puntaje, sin los

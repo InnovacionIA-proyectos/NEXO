@@ -1,5 +1,6 @@
 using Nexo.Application.CasosDeUso.Cotizaciones.DTOs;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Mappers;
 using Nexo.Application.CasosDeUso.Cotizaciones.Validadores;
 using Nexo.Application.Common.Abstractions;
@@ -29,6 +30,7 @@ public sealed class clsAgregarLineaCotizacionCommandHandler(
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
     TimeProvider clock,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsAgregarLineaCotizacionCommand, clsCotizacionDto>
 {
@@ -62,6 +64,9 @@ public sealed class clsAgregarLineaCotizacionCommandHandler(
             if (propuestaLinea?.Sicetac?.Valor is { } piso && command.ValorFlete < piso)
                 throw new clsValidationFailedException("FLETE_BAJO_PISO_SICETAC",
                     $"El flete ({clsMoneda.Pesos(command.ValorFlete)}) está por debajo del piso SICE-TAC ({clsMoneda.Pesos(piso)}). No se puede guardar un valor por debajo del piso.");
+
+            // El retorno del contenedor tiene su propio piso, aparte del del flete.
+            clsPisoDeRetorno.Validar(lineaSol.RetornaContenedor, propuestaLinea?.RetornoContenedor?.Valor, command.ValorRetornoContenedor, esEdicion: false, confirmarSinPiso: false);
         }
 
         var fuente = Enum.Parse<FuenteFlete>(command.Fuente, ignoreCase: true);
@@ -100,6 +105,8 @@ public sealed class clsAgregarLineaCotizacionCommandHandler(
             cotizaciones.DescartarCambiosPendientes();
             throw LineaYaCosteada();
         }
+        // Una línea con flete puesto por el administrador deja de ser automática: una Autocosteada pasa a En Costeo.
+        await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
         return c.ToDto();
     }
 

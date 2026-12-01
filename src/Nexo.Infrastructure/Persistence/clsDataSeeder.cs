@@ -119,6 +119,7 @@ public static class clsDataSeeder
             {
                 clsCliente = cliente,
                 Creador = creador,
+                NombreComercial = creador.Nombre,
                 Tipo = tipo,
                 Modalidad = mod,
                 Deadline = deadline,

@@ -59,6 +59,11 @@ public sealed class clsEfServiciosConexosRepository(clsNexoDbContext db) : IServ
             s.Puerto == puerto && s.Ruta == ruta && s.TipoMaquina == tipoMaquina &&
             (excluirId == null || s.Id != excluirId), ct);
 
+    public async Task<IReadOnlyList<string>> ClavesDimensionesAsync(CancellationToken ct) =>
+        await db.ServiciosConexos.AsNoTracking()
+            .Select(s => s.CodigoServicio + "|" + s.Origen + "|" + s.Destino + "|" + s.Puerto + "|" + s.Ruta + "|" + s.TipoMaquina)
+            .ToListAsync(ct);
+
     public void Agregar(clsServicioConexo servicio)
     {
         db.ServiciosConexos.Add(servicio);

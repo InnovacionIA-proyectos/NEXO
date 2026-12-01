@@ -12,7 +12,8 @@ public sealed record clsBandejaFilaRaw(
     decimal? ValorEstimado, decimal? ProbabilidadCierre, DateTimeOffset CreatedAt, int Lineas,
     decimal? FleteTotal, int SinFlete, int Auto, int Revisadas,
     /// <summary>Resultado de la cotización representativa (ver clsBandejaItemDto.Resultado).</summary>
-    ResultadoCotizacion? Resultado = null);
+    ResultadoCotizacion? Resultado = null,
+    string? NombreComercial = null);
 
 public interface ISolicitudesRepository
 {
@@ -35,10 +36,11 @@ public interface ISolicitudesRepository
     /// <summary>
     /// <paramref name="creadoPor"/>: no nulo restringe la bandeja a las solicitudes de ese usuario (aislamiento por comercial); nulo trae todas.
     /// <paramref name="resultado"/>: esperando | ganada | perdida, ya normalizado; null = sin filtro.
+    /// <paramref name="q"/>: texto a buscar (contiene) en el nombre del cliente, su NIT y el nombre del comercial, sin mayúsculas ni tildes; el NIT se compara solo con sus dígitos.
     /// </summary>
     Task<IReadOnlyList<clsBandejaFilaRaw>> BandejaFilasAsync(
         string? atencion, EstadoSolicitud? estado, DateTimeOffset? desde, DateTimeOffset? hasta,
-        Guid? creadoPor, string? resultado, CancellationToken ct);
+        Guid? creadoPor, string? resultado, string? q, CancellationToken ct);
 
     Task<clsParametrosScore> ParametrosScoreAsync(CancellationToken ct);
 

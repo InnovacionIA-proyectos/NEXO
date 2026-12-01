@@ -1,6 +1,7 @@
 using System.Globalization;
 using Nexo.Application.CasosDeUso.Cotizaciones.DTOs;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones.Mappers;
 using Nexo.Application.CasosDeUso.ReglasSoloSicetac.Interfaces;
 using Nexo.Application.Common.Abstractions;
@@ -20,6 +21,7 @@ namespace Nexo.Application.CasosDeUso.Cotizaciones;
 ///  · Nunca por debajo del piso SICE-TAC (400 FLETE_BAJO_PISO_SICETAC, misma regla que al agregar).
 ///  · Si el piso NO se puede verificar (sin fila en DWSice, período distinto al del mes actual o consulta fallida): 409 PISO_SICETAC_NO_VERIFICABLE,
 ///    salvo <c>ConfirmarSinPiso</c>, que queda en la auditoría.
+///  · El retorno del contenedor tiene su piso propio (400 RETORNO_BAJO_PISO_SICETAC); sin piso de retorno verificable se pide <c>ConfirmarSinPiso</c> (409 PISO_RETORNO_NO_VERIFICABLE).
 ///  · Al guardar la fuente PASA A MANUAL (el valor ya lo fija una persona) y la auditoría guarda el valor y la fuente ANTERIORES.
 /// </summary>
 /// <param name="LineaSolicitudId">La línea del PLIEGO (clsLineaSolicitud), no el Id de la fila de la cotización; la misma que usa "agregar".</param>
@@ -38,6 +40,7 @@ public sealed class clsEditarLineaCotizacionCommandHandler(
     IPropuestaTarifaPort propuestas,
     IAuditoriaPort auditoria,
     Common.ICurrentUserPort usuarioActual,
+    IEstadoDeSolicitudPort estadoDeSolicitud,
     IUnitOfWork uow)
     : ICommandHandler<clsEditarLineaCotizacionCommand, clsCotizacionDto>
 {
@@ -84,6 +87,11 @@ public sealed class clsEditarLineaCotizacionCommandHandler(
                 "confirme (confirmarSinPiso = true) si quiere guardarlo sin verificar el piso.");
         }
 
+        // El retorno del contenedor tiene su propio piso, aparte del del flete.
+        clsPisoDeRetorno.Validar(
+            lineaSolicitud?.RetornaContenedor ?? false, propuesta?.RetornoContenedor?.Valor, command.ValorRetornoContenedor,
+            esEdicion: true, command.ConfirmarSinPiso);
+
         var anterior = linea.ValorFlete;
         var fuenteAnterior = linea.Fuente;
         linea.ValorFlete = command.ValorFlete;
@@ -98,6 +106,9 @@ public sealed class clsEditarLineaCotizacionCommandHandler(
                 $"{{\"lineaSolicitudId\":\"{command.LineaSolicitudId}\",\"valorAnterior\":{anterior},\"fuenteAnterior\":\"{fuenteAnterior}\"," +
                 $"\"valorNuevo\":{command.ValorFlete},\"fuenteNueva\":\"{FuenteFlete.Manual}\",\"confirmadoSinPiso\":{(pisoVerificado ? "false" : "true")}}}"));
         await uow.SaveChangesAsync(ct);
+        // Un flete editado a mano ya no es automático: la línea pasa a Revisada y una Autocosteada vuelve a En Costeo.
+        await lineasSolicitud.MarcarRevisadasAsync([command.LineaSolicitudId], ct);
+        await estadoDeSolicitud.RecalcularAsync(c.SolicitudId, ct);
         return c.ToDto();
     }
 }

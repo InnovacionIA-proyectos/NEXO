@@ -44,8 +44,15 @@ public class clsSolicitud : IAuditable
 
     public EstadoSolicitud Estado { get; set; } = EstadoSolicitud.Pendiente;
 
+    /// <summary>Última vez que la solicitud quedó <see cref="EstadoSolicitud.Autocosteada"/>; el Tablero la compara con la fecha límite para el cumplimiento a tiempo.</summary>
+    public DateTimeOffset? AutocosteadaAt { get; set; }
+
     [Required]
     public Guid CreadoPor { get; set; }
+
+    /// <summary>Nombre del comercial que pidió la solicitud, tal como estaba al crearla: lo envía Cotifly o, si no viene, el del usuario autenticado.</summary>
+    [MaxLength(200)]
+    public string? NombreComercial { get; set; }
 
     [JsonIgnore]
     public clsUsuario? Creador { get; set; }

@@ -18,6 +18,7 @@ public class clsReglasSoloSicetacController(
     IQueryHandler<clsListarReglasSoloSicetacQuery, IReadOnlyList<clsReglaSoloSicetacDto>> listar,
     ICommandHandler<clsCrearReglaSoloSicetacCommand, clsReglaSoloSicetacDto> crear,
     ICommandHandler<clsEliminarReglaSoloSicetacCommand, bool> eliminar,
+    ICommandHandler<clsCrearReglasSoloSicetacEnLoteCommand, clsLoteReglasResultDto> crearEnLote,
     ICommandHandler<clsImportarReglasSoloSicetacExcelCommand, clsImportarReglasResultDto> importarExcel,
     IQueryHandler<clsObtenerPlantillaReglasSoloSicetacQuery, clsArchivoDto> plantillaExcel,
     IQueryHandler<clsExportarReglasSoloSicetacExcelQuery, clsArchivoDto> exportarExcel)
@@ -40,6 +41,17 @@ public class clsReglasSoloSicetacController(
         return Created($"/api/reglas-solo-sicetac/{dto.Id}", dto);
     }
 
+    /// <summary>
+    /// Crea las reglas que el front ya verificó, con el código DANE de origen y de destino. Es parcial: crea las válidas y reporta las omitidas
+    /// (duplicada, código que no existe en <c>tbl_municipios</c>, vehículo no válido) con su posición en el arreglo. Hasta 1.000 por lote.
+    /// </summary>
+    [HttpPost("lote")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<clsLoteReglasResultDto>> CrearEnLote([FromBody] List<clsReglaEnLoteRequest> reglas, CancellationToken ct = default)
+        => Ok(await crearEnLote.Handle(new clsCrearReglasSoloSicetacEnLoteCommand(
+            reglas.Select(r => new clsReglaEnLoteDto(r?.OrigenDane, r?.DestinoDane, r?.TipoVehiculo)).ToList()), ct));
+
     /// <summary>Elimina una regla "solo SICE-TAC" por su id.</summary>
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -51,7 +63,7 @@ public class clsReglasSoloSicetacController(
         return NoContent();
     }
 
-    /// <summary>Carga masiva desde Excel (.xlsx) con columnas Origen, Destino, Tipo de vehículo.</summary>
+    /// <summary>Carga masiva desde Excel (.xlsx): el origen y el destino tienen que ser códigos DANE de <c>tbl_municipios</c> (columnas «Código DANE origen» y «Código DANE destino») y el tipo de vehículo del catálogo.</summary>
     [HttpPost("importar-excel")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -62,7 +74,7 @@ public class clsReglasSoloSicetacController(
         return Ok(await importarExcel.Handle(new clsImportarReglasSoloSicetacExcelCommand(stream), ct));
     }
 
-    /// <summary>Plantilla Excel descargable para la carga masiva (columnas Origen, Destino, Tipo de vehículo).</summary>
+    /// <summary>Plantilla Excel descargable para la carga masiva (las mismas siete columnas de la exportación).</summary>
     [HttpGet("plantilla-excel")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> PlantillaExcel(CancellationToken ct = default)
@@ -71,7 +83,7 @@ public class clsReglasSoloSicetacController(
         return File(archivo.Contenido, archivo.ContentType, archivo.NombreArchivo);
     }
 
-    /// <summary>Descarga las reglas cargadas con las columnas de <c>importar-excel</c>, para editarlas y reimportarlas; las existentes se reportan como duplicadas (no se pisan).</summary>
+    /// <summary>Descarga las reglas cargadas con el municipio, el departamento y el código DANE de origen y destino, para editarlas y reimportarlas; las existentes se reportan como duplicadas (no se pisan).</summary>
     [HttpGet("exportar-excel")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ExportarExcel(CancellationToken ct = default)

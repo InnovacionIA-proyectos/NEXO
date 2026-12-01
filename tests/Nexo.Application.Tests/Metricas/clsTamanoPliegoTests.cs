@@ -58,7 +58,7 @@ public class clsTamanoPliegoTests
         var desde = new DateTimeOffset(2031, 3, 1, 0, 0, 0, TimeSpan.Zero);
         var hasta = new DateTimeOffset(2031, 3, 31, 0, 0, 0, TimeSpan.Zero);
         puerto.Setup(p => p.CumplimientoAsync(desde, hasta, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new clsCumplimientoDto(desde, hasta, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0));
+            .ReturnsAsync(new clsCumplimientoDto(desde, hasta, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0));
 
         var dto = await new clsObtenerCumplimientoQueryHandler(puerto.Object).Handle(new clsObtenerCumplimientoQuery(desde, hasta));
 

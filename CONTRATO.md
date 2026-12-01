@@ -159,6 +159,7 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 |---|---|---|
 | `GET` | `/api/reglas-solo-sicetac` | AdminTarifas, AdminBiblioteca, Admin |
 | `POST` | `/api/reglas-solo-sicetac` | AdminTarifas, AdminBiblioteca, Admin |
+| `POST` | `/api/reglas-solo-sicetac/lote` | AdminTarifas, AdminBiblioteca, Admin |
 | `GET` | `/api/reglas-solo-sicetac/exportar-excel` | AdminTarifas, AdminBiblioteca, Admin |
 | `POST` | `/api/reglas-solo-sicetac/importar-excel` | AdminTarifas, AdminBiblioteca, Admin |
 | `GET` | `/api/reglas-solo-sicetac/plantilla-excel` | AdminTarifas, AdminBiblioteca, Admin |
@@ -172,6 +173,7 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 | `POST` | `/api/servicios-conexos` | ServiciosLogisticos, AdminTarifas, Admin |
 | `GET` | `/api/servicios-conexos/exportar-excel` | Todos |
 | `POST` | `/api/servicios-conexos/importar-excel` | ServiciosLogisticos, AdminTarifas, Admin |
+| `POST` | `/api/servicios-conexos/lote` | ServiciosLogisticos, AdminTarifas, Admin |
 | `GET` | `/api/servicios-conexos/plantilla-excel/{tipo}` | Todos |
 | `PATCH` | `/api/servicios-conexos/{id}` | ServiciosLogisticos, AdminTarifas, Admin |
 
@@ -654,9 +656,10 @@ interface SolicitudDto {
   id: UUID; clienteId: UUID; clienteNombre: string | null
   tipo: "Spot" | "Licitacion"; modalidad: ModalidadSolicitud | null
   deadline: FechaISO | null; probabilidadCierre: Decimal | null; valorEstimado: Decimal | null
-  scorePrioridad: Decimal; estado: "Pendiente" | "EnCosteo" | "Entregada" | "Descartada"
+  scorePrioridad: Decimal; estado: "Pendiente" | "EnCosteo" | "Autocosteada" | "Entregada" | "Descartada"
   createdAt: FechaISO; lineas: LineaSolicitudDto[]
   notas: string | null                           // observaciones comerciales
+  nombreComercial: string | null                 // el comercial que pidió la solicitud, tal como estaba al crearla (Mesa: «Comercial: <nombre>»); null en las que no lo tienen
 }
 interface BandejaItemDto {                       // fila de GET /api/solicitudes
   id: UUID; clsCliente: string; tipo: string; estado: string   // ⚠️ el campo viaja como `clsCliente`, no `cliente` (§7 #5)
@@ -664,8 +667,9 @@ interface BandejaItemDto {                       // fila de GET /api/solicitudes
   lineas: number; fleteTotal: Decimal | null; lineasSinFlete: number
   fechaCaptura: FechaISO
   atencion: "pendiente" | "automatico" | "administrador" | string
-  vigencia: "vigente" | "vencida"                // por Fecha Límite (deadline), no por antigüedad de la captura; sin deadline = "vigente"
+  vigencia: "vigente" | "vencida" | "no_aplica"  // por Fecha Límite (deadline), no por antigüedad de la captura; sin deadline = "vigente". Solo aplica en estado Pendiente o EnCosteo; Autocosteada, Entregada y Descartada = "no_aplica"
   resultado: "SinDefinir" | "Ganada" | "Perdida" | null // de la cotización; null si no hay. Con varias: la que tenga resultado distinto de SinDefinir (la más reciente), si no la más reciente
+  nombreComercial: string | null                 // el comercial que pidió la solicitud (columna «Comercial» para los roles administradores)
 }
 interface DesgloseScoreDto { total: number; urgencia: number; valor: number; probabilidad: number; tipo: number }
 interface CatalogoLineaResueltoDto {             // respuesta de resolver-catalogos
@@ -673,6 +677,7 @@ interface CatalogoLineaResueltoDto {             // respuesta de resolver-catalo
   rutaId: UUID; configVehiculoId: UUID | null
   rutaCreada: boolean
   clsVehiculoCreado: boolean                     // ⚠️ así se serializa hoy (artefacto del renombrado "cls"); se esperaría "vehiculoCreado"
+  carroceria: string | null                      // la carrocería de la línea como se guarda (código del catálogo), tenga o no vehículo; se reenvía en `lineas:bulk`
 }
 interface PosicionCargaDto {                     // pieza/bulto, dimensiones en CENTÍMETROS
   descripcion: string | null; cantidad: number
@@ -687,7 +692,8 @@ interface PisoSicetacDto {
 interface HistoricaSugeridaDto { id: UUID; valor: Decimal; fecha: Fecha; tipologia: TipologiaCarga | null; vigencia: string }
 interface LineaCosteoDto {
   lineaId: UUID; rutaId: UUID | null; clsRuta: string | null; tipologia: TipologiaCarga | null   // ⚠️ viaja como `clsRuta`, no `ruta` (§7 #6)
-  peso: Decimal | null; tipoVehiculo: string | null; carroceria: string | null
+  peso: Decimal | null; tipoVehiculo: string | null
+  carroceria: string | null                     // la de la línea (código del catálogo: FURGON, PORTACONTENEDORES…), tenga o no vehículo; si la línea no la trae, la de su configuración de vehículo. En Contenedor siempre PORTACONTENEDORES
   posiciones: PosicionCargaDto[]
   pisoSicetac: PisoSicetacDto | null // null también cuando el período más reciente cargado en DWSice NO es el del mes actual (ver avisoSicetac)
   historicas: HistoricaSugeridaDto[]
@@ -706,6 +712,7 @@ interface LineaCosteoDto {
   origenMunicipioId: number | null  // id de tbl_municipios (el de GET /ciudades); null si la ruta no resolvió municipio
   destinoMunicipioId: number | null
   motivoRechazo: string | null      // por qué se rechazó la línea (máx. 500); null si no está rechazada. Una línea rechazada NO tiene flete, no suma al total y no cuenta como pendiente
+  retornaContenedor: boolean        // true si la línea retorna el contenedor: la Mesa muestra aparte el retorno (1 h + 1 h) y su piso SICE-TAC propio
 }
 interface TiemposLogisticosDto { horasCargue: Decimal; horasDescargue: Decimal }
 interface SolicitudCosteoDto {
@@ -796,6 +803,7 @@ interface SapTarifaHistoricoItemDto {                    // histórico y plaza S
   devolucion: boolean | null; consolidado: boolean | null; exclusivo: boolean | null
   detallesTarifa: string | null; fechaCreacion: FechaISO; fechaModificacion: FechaISO
   vigenciaAjustada: FechaISO | null                       // override local; null = rige la vigencia SAP
+  esDeZona: boolean                                       // true si el origen o el destino es una zona de tarificación (ZTC_) y no una ciudad (ZC_): el front la marca
 }
 interface SapHistoricoResultDto { total: number; items: SapTarifaHistoricoItemDto[] }
 interface OpcionFiltroDto { valor: string; etiqueta: string }
@@ -815,7 +823,10 @@ interface ServicioConexoDto {
   origen: string; destino: string; puerto: string; ruta: string; tipoMaquina: string // "NO APLICA" si no aplica a este servicio
   costoUnitario: Decimal; unidad: string; vigencia: Fecha; categoria: string; activo: boolean
   precioVenta: Decimal | null       // precio al cliente con su margen. null = sin precio de venta: al cotizar el servicio se usa su costo
+  origenMunicipioId: number | null  // id de tbl_municipios: la ciudad del almacenamiento, la del puerto del ITR o el origen del acompañamiento. null en el precinto y en los que aún no lo tienen
+  destinoMunicipioId: number | null // id de tbl_municipios: solo el acompañamiento lo usa
 }
+interface LoteServiciosResultDto { creadas: number; omitidas: { fila: number; motivo: string }[] }
 interface ImportarServiciosResultDto {
   filas: number; creadas: number; actualizadas: number; duplicadas: number; invalidas: number
   errores: string[] // detalle "Fila N: motivo" de cada fila inválida, máx. 20
@@ -828,7 +839,7 @@ interface BibliotecaItemDto {
 
 interface CumplimientoDto {
   desde: FechaISO | null; hasta: FechaISO | null // eco del filtro (null = sin límite), igual que KpisPilotoDto
-  totalSolicitudes: number; pendientes: number; enCosteo: number; entregadas: number; descartadas: number
+  totalSolicitudes: number; pendientes: number; enCosteo: number; autocosteadas: number; entregadas: number; descartadas: number
   licitacionesTotal: number; licitacionesPerdidas: number; porcentajeLicitacionesPerdidas: number
   entregadasConDeadline: number; entregadasATiempo: number; cumplimientoSla: number
 }
@@ -960,14 +971,26 @@ Formato de cada endpoint:
 
 | Query | | Tipo | Restricción |
 |---|---|---|---|
-| `estado` | *opcional* | string | `EstadoSolicitud` |
-| `atencion` | *opcional* | string | `pendientes` \| `automatico` \| `administrador` \| `atendidas` \| `todas`. Sin filtros → cola de pendientes (ver abajo) |
+| `estado` | *opcional* | string | `EstadoSolicitud` (`Pendiente`, `EnCosteo`, `Autocosteada`, `Entregada`, `Descartada`). Con `estado` y sin `atencion`, **no** se aplican condiciones sobre las líneas: trae exactamente las de ese estado |
+| `atencion` | *opcional* | string | `encosteo` \| `pendientes` \| `automatico` \| `administrador` \| `atendidas` \| `todas`. Sin filtros → cola de pendientes (ver abajo). **`encosteo`**: solo por estado (Pendiente o EnCosteo), sin condiciones sobre las líneas: es el filtro «En costeo» de la Bandeja |
 | `desde`, `hasta` | *opcional* | fecha ISO | rango de fecha de captura |
-| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) vs. "ahora"; una solicitud **sin deadline cuenta como vigente** |
+| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) vs. "ahora"; una solicitud **sin deadline cuenta como vigente**. **Solo las solicitudes en costeo (Pendiente o EnCosteo) tienen vigencia**: Autocosteada, Entregada y Descartada llegan como `no_aplica` y no salen ni en `vigente` ni en `vencida` |
 | `resultado` | *opcional* | string | `esperando` \| `ganada` \| `perdida`. Valor desconocido → `400 RESULTADO_INVALIDO` |
+| `q` | *opcional* | string | máx. 150. Busca el texto (**contiene**, sin distinguir mayúsculas ni tildes) en **todas** las solicitudes —no solo en la página— por **nombre del cliente**, **NIT** o **nombre del comercial** (`nombreComercial`). El NIT se compara solo con sus dígitos: «900123456» encuentra «900.123.456-7» (solo cuando lo escrito parece un NIT). Se combina con `estado`, `atencion`, `vigencia` y demás filtros; `total` y las páginas corresponden a lo encontrado. Un Comercial solo encuentra entre las suyas. `%` y `_` se buscan como texto |
 | `orderBy` | *opcional* | string | ignorado: siempre ordena por score |
 | `page` | *opcional* | int | ≥ 1, def. 1 |
 | `pageSize` | *opcional* | int | 1–200, def. 50 |
+
+**Estado «Autocosteada».** El estado de la solicitud **sigue a sus líneas**: si tiene al menos una línea y **todas** quedaron con flete automático (`estadoLinea = autoResuelta`) es `Autocosteada` y se guarda la fecha en que quedó así
+(`AutocosteadaAt`); si una `Autocosteada` deja de cumplirlo vuelve a `EnCosteo`. `Pendiente` y `EnCosteo` no cambian por sí solas; `Entregada` y `Descartada` nunca se tocan. Se recalcula tras cada cambio de las líneas:
+al capturar, al terminar el costeo en segundo plano (o al volver a costear una línea), al agregar o editar un flete a mano (**editar el flete de una línea automática la deja `revisada`**), al rechazar o deshacer el rechazo de una línea,
+al cambiar el vehículo, al aplicar propuestas y al cargar líneas nuevas. Abrir la Mesa **no** cambia una `Autocosteada` (sí pasa una `Pendiente` a `EnCosteo`).
+
+| Desde | Hacia | Cuándo |
+|---|---|---|
+| Pendiente / EnCosteo | Autocosteada | todas las líneas quedan con flete automático |
+| Autocosteada | EnCosteo | una línea deja de ser automática (flete a mano, rechazada, sin flete) |
+| Autocosteada | Entregada / Descartada | se entrega o se descarta como cualquier otra |
 
 **La misma consulta sirve a todos los roles.** Para `Comercial` se limita **antes** a las solicitudes
 que él mismo creó; el resto de los roles ve todo. Los filtros de
@@ -1024,6 +1047,7 @@ esta es la forma de seguirla. **No se mezcla en Pendientes.**
 |---|---|---|---|
 | `rutaId` | *opcional* | UUID | ruta del catálogo (obtenerla con `resolver-catalogos`) |
 | `configVehiculoId` | *opcional* | UUID | |
+| `carroceria` | *opcional* | string | máx. 100. La que devolvió `resolver-catalogos` (o el código o nombre de una carrocería del catálogo). **Se guarda en la línea aunque no tenga `configVehiculoId`** |
 | `tipologia` | *opcional* | string | `TipologiaCarga` |
 | `peso` | *opcional* | decimal | 0–999999.99 kg |
 | `valorMercancia` | *opcional* | decimal | monetario |
@@ -1123,6 +1147,11 @@ con un único candidato válido también se guarda. Sin ningún valor, o con un 
 `vehiculoRelajado = true` y una `advertencia`: se muestra pero no entra al recomendado ni puede activar Solo SICE-TAC ni plaza vigente
 mayor. Si todos los candidatos están relajados, no hay valor propuesto.
 
+**Carrocería.** La carrocería de la línea es la que se guardó en ella (aunque no tenga vehículo) y, si está vacía, la de su configuración de vehículo: es la que usa el piso SICE-TAC y la plaza.
+En la **plaza propia** (`tbl_tarifas_plaza`) la carrocería es un **filtro estricto**, que tampoco se relaja en el nivel tolerante: una tarifa con carrocería solo aplica a líneas con esa carrocería, una línea sin carrocería solo toma tarifas sin carrocería
+y una tarifa sin carrocería aplica a cualquiera. Si aplican una tarifa con la carrocería de la línea y otra sin carrocería, gana la de la carrocería aunque valga menos.
+Al **cambiar el vehículo** de una línea (`PUT .../vehiculo`) su carrocería pasa a ser la del vehículo elegido; si este no trae, la línea conserva la suya; en Contenedor siempre queda Portacontenedores.
+
 **Retorno del contenedor y levante.** `retornoContenedor` y `aprovisionamientoContenedor` se calculan en el servidor para los tres caminos,
 con SICE-TAC de viaje VACÍO, 1 h + 1 h, el mismo vehículo y la misma unidad de transporte (carrocería) de la línea (sin carrocería solo en
 una línea de contenedor, unidad PORTACONTENEDORES). Si la línea los pide y no hay piso exacto, la línea completa queda pendiente
@@ -1130,6 +1159,12 @@ una línea de contenedor, unidad PORTACONTENEDORES). Si la línea los pide y no 
 
 **Devolución de contenedor.** El flete principal se busca con viaje VACÍO y 1 h + 1 h por defecto; la plaza SAP solo cuenta si coincide
 con la línea en consolidado, exclusivo y clase de contenedor.
+
+**Cómo se busca la ciudad.** Nunca se adivina por el nombre («Iza» está dentro de «Manizales», «Cali» dentro de «San Calixto»). La línea trae el municipio de su origen y de su destino
+(`origenMunicipioId`/`destinoMunicipioId`, escogidos del catálogo de municipios) y de él salen los códigos de cada fuente: SICE-TAC por código DANE; la plaza y el histórico de SAP por los
+códigos `ZC_` (ciudad) y `ZTC_` (zona) del municipio, comparados **exactos** (primero la tarifa directa `ZC_` y, si no hay, la de la zona `ZTC_`); la plaza propia por el id del municipio.
+Un municipio sin código SAP no trae tarifas SAP, y nunca las de otra ciudad. Solo en las líneas viejas que no traen municipio se usa el municipio que se llama **exactamente** como el texto
+de su ruta (sin tildes ni mayúsculas); la plaza propia sin id ya no busca por «contiene».
 
 **Orden de fuentes de plaza/histórico** — SAP oficial (match
 exacto) → SAP tolerante (por zona) → propia de NEXO (`tbl_tarifas_plaza`/
@@ -1576,6 +1611,7 @@ tal como llegó (limpio de espacios).
 | `horasCargue` | *opcional* | decimal | 0–240 |
 | `horasDescargue` | *opcional* | decimal | 0–240 |
 | `notas` | *opcional* | string | máx. 2000. Observaciones comerciales (distinto de `referencia`) |
+| `nombreComercial` | *opcional* | string | máx. **200**. Nombre completo del comercial que envía la solicitud (Cotifly lo manda). Va en el nivel raíz del cuerpo, no es un header ni va dentro de `lineas`. Se guarda tal como llega (sin espacios sobrantes); vacío o solo espacios cuenta como no enviado y se guarda el nombre del usuario autenticado. Más de 200 → `400 VALIDATION_ERROR` |
 | `lineas` | **requerido** | array | mínimo 1 |
 
 | Cada línea | | Tipo | Restricción |
@@ -1586,7 +1622,7 @@ tal como llegó (limpio de espacios).
 | `destinoMunicipioId` | *opcional* | int | ídem, para `destino` |
 | `peso` | **condicional** | decimal | 0–999999.99 kg. **Requerido (> 0) si las posiciones no traen peso** |
 | `tipoVehiculo` | *opcional* | string | máx. 100 |
-| `carroceria` | *opcional* | string | máx. 100 |
+| `carroceria` | *opcional* | string | máx. 100. **Se guarda en la línea aunque no venga `tipoVehiculo`**, con el código del catálogo de carrocerías si el texto es el código o el nombre de una (`Furgón` → `FURGON`) y, si no, el texto en mayúsculas y sin tildes. **En clase de viaje `contenedor` queda siempre `PORTACONTENEDORES`** (también en la configuración del vehículo si la línea trae uno), llegue lo que llegue, desde el portal, el Excel o Cotifly |
 | `tipologia` | *opcional* | string | `TipologiaCarga` |
 | `lineaNegocio` | *opcional* | string | máx. 100. Una de las seis: `Nacional`, `Puerto a interior`, `Interior a puerto`, `Devolución de contenedor`, `Andino`, `Licitaciones` (también como `puertoAInterior`, mayúsculas o con guiones). Vacío = sin línea de negocio. **Cualquier otro texto es `400 LINEA_NEGOCIO_INVALIDO`** (con el número de línea y el valor recibido). `normalizar-valores` traduce el texto del cliente al valor de NEXO |
 | `claseViaje` | *opcional* | string | máx. 50 |
@@ -1769,6 +1805,9 @@ línea (no confía en lo que diga el navegador) y valida:
 - **Nunca bajo el piso SICE-TAC**, con cualquier `fuente` (tarifario, histórica o
   manual): `valorFlete < piso` → `400 FLETE_BAJO_PISO_SICETAC`. Se bloquea con aviso, no
   pide confirmación. Sin piso para la línea, se guarda normal.
+- **El retorno del contenedor tiene su propio piso** (el del viaje vacío SICE-TAC, `retornoContenedor` de la propuesta), aparte del piso del flete: `valorRetornoContenedor` menor que ese piso →
+  `400 RETORNO_BAJO_PISO_SICETAC` («El retorno ($X) está por debajo del piso SICE-TAC del viaje vacío ($Y). No se puede guardar un valor por debajo del piso»). Si la línea retorna contenedor
+  (`retornaContenedor`) y la propuesta trae piso de retorno, el retorno es **obligatorio**: vacío o en 0 se rechaza con el mismo error. Si la línea retorna y la propuesta no trae piso de retorno, se guarda sin pedir confirmación.
 - **Fuente `historica`**: se acepta si hay una "histórica sugerida" vigente (≤ 1 semana)
   **o** si `valorFlete` coincide con el histórico de la propuesta de esa línea
   (ventana de 3 meses). Si no viene de ninguna de las dos → `409 HISTORICA_VENCIDA`.
@@ -1776,7 +1815,7 @@ línea (no confía en lo que diga el navegador) y valida:
 - Una línea de solicitud tiene **un solo flete por cotización**: agregarle otro responde `409 LINEA_YA_COSTEADA` (para cambiarlo, `PUT .../lineas/{lineaSolicitudId}`). También aplica a dos pedidos simultáneos: gana uno y el otro recibe el 409. Los fletes sin `lineaSolicitudId` no tienen ese límite.
 
 - **→** `200 CotizacionDto`
-- **Errores**: `400 FUENTE_INVALIDA` · `400 LINEA_INVALIDA` · `400 FLETE_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 LINEA_RECHAZADA` · `409 LINEA_YA_COSTEADA` · `409 HISTORICA_VENCIDA`
+- **Errores**: `400 FUENTE_INVALIDA` · `400 LINEA_INVALIDA` · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 LINEA_RECHAZADA` · `409 LINEA_YA_COSTEADA` · `409 HISTORICA_VENCIDA`
 
 #### `PUT /api/cotizaciones/{id}/lineas/{lineaSolicitudId}` — editar un flete
 Edita el flete **de cualquier fuente**. Modifica **la misma fila** de la cotización: `POST .../lineas` siempre
@@ -1805,10 +1844,12 @@ No recibe `fuente`. Reglas:
 - **Si el piso no se puede verificar, no se guarda en silencio** (`409 PISO_SICETAC_NO_VERIFICABLE`): la ruta no tiene fila en DWSice, el
   período más reciente cargado no es el del mes actual, o la consulta falló. El mensaje dice la causa cuando es el período. Quien
   edita decide: reintenta con `confirmarSinPiso = true` y queda registrado en la auditoría.
+- **El retorno del contenedor tampoco baja de su piso** (`400 RETORNO_BAJO_PISO_SICETAC`): `valorRetornoContenedor` menor que el piso del viaje vacío se rechaza (también un 0); vacío significa «no se toca» y conserva el valor guardado, que ya pasó la validación. Se valida aparte del flete.
+  Si la línea retorna contenedor y el piso del retorno no se puede verificar, al enviar un `valorRetornoContenedor` se pide confirmación con **`409 PISO_RETORNO_NO_VERIFICABLE`** (código propio, distinto del del flete); se reintenta con `confirmarSinPiso = true`.
 - Solo cotización `Borrador`.
 
 - **→** `200 CotizacionDto` (misma cantidad de líneas, total recalculado)
-- **Errores**: `400 VALIDATION_ERROR` · `400 FLETE_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE`
+- **Errores**: `400 VALIDATION_ERROR` · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE` · `409 PISO_RETORNO_NO_VERIFICABLE`
 
 > `POST .../lineas` (agregar) no tiene esta confirmación: sin piso verificable guarda el valor sin aviso. Es un comportamiento
 > conocido, cubierto por una prueba y pendiente de decisión de negocio.
@@ -1957,9 +1998,12 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 |---|---|---|---|
 | `q` | *opcional* | string | texto de ruta |
 | `periodo` | *opcional* | int | def. el más reciente |
-| `configuracion`, `tipoCarga`, `unidadTransporte`, `condicionCarga`, `viaEstandar` | *opcional* | string | valores de `/filtros` |
+| `origen`, `destino` | *opcional* | string | **Código DANE** del municipio (el de `GET /api/captura-solicitudes/ciudades`), con o sin el cero inicial: `05045000` y `5045000` dan lo mismo. La matriz los guarda sin el cero; el backend se lo quita al parámetro y compara **exacto**. Se puede usar uno solo (solo las que salen de, o solo las que llegan a, esa ciudad) o los dos |
+| `configuracion`, `tipoCarga`, `unidadTransporte`, `condicionCarga`, `viaEstandar` | *opcional* | string | valores de `/filtros` (`tipoCarga`: granel sólido, contenedor cargado, contenedor vacío…) |
 | `top` | *opcional* | int | 1–500, def. 50 (tamaño de página) |
 | `page` | *opcional* | int | ≥ 1, def. 1 |
+
+`q` se conserva como siempre (texto dentro del nombre de la ruta). El periodo, si no se envía, es el más reciente: la tabla del DW solo guarda el periodo vigente.
 
 - **→** `200 MatrizSicetacResultDto`
 - **Errores**: `503 DWSICE_SIN_DATOS`
@@ -1980,6 +2024,7 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 | Query | | Tipo | Restricción |
 |---|---|---|---|
 | `q` | *opcional* | string | código DIVIPOLA origen/destino o detalle |
+| `origen`, `destino` | *opcional* | **int** | **Id del municipio** (`tbl_municipios.Id`, el de `GET /api/captura-solicitudes/ciudades`). Con él el backend toma del catálogo los dos códigos SAP del municipio, `ZC_` (ciudad) y `ZTC_` (zona), y trae las filas cuyo ORIGEN (o DESTINO) es **exactamente** uno de ellos: se muestran juntas las directas y las de zona (`esDeZona`). Nunca «contiene»: Iza no trae las de Manizales. Con solo `origen` salen las que salen de esa ciudad; con solo `destino`, las que llegan. Un municipio sin códigos SAP no trae filas |
 | `lineaNegocio` | *opcional* | **int** | código numérico (de `/filtros`) |
 | `tipoVehiculo`, `tipoCarroseria` | *opcional* | string | código SAP (de `/filtros`) |
 | `claseViaje` | *opcional* | **int** | código numérico (de `/filtros`) |
@@ -1987,6 +2032,7 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 | `page` | *opcional* | int | ≥ 1, def. 1 |
 
 - **→** `200 SapHistoricoResultDto`
+- **Errores**: `400 MUNICIPIO_NO_ENCONTRADO` (el id de `origen` o `destino` no está en el catálogo) · `503 SOLUCIONESTI_NO_CONFIGURADO`
 
 #### `GET /api/biblioteca-sap-historico/filtros`
 - **Roles**: Todos. **→** `200 SapHistoricoFiltrosDto`
@@ -1995,7 +2041,7 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 
 #### `GET /api/biblioteca-sap-plaza`
 - **Roles**: Todos. Rate limit estricto.
-- **Query**: los mismos que el histórico (§3.6) + `page` *opcional* (≥ 1, def. 1).
+- **Query**: los mismos que el histórico (§3.6), incluidos `origen` y `destino` (id del municipio) + `page` *opcional* (≥ 1, def. 1).
 - **→** `200 SapHistoricoResultDto`
 
 #### `GET /api/biblioteca-sap-plaza/filtros`
@@ -2063,26 +2109,48 @@ Quita el ajuste; la tarifa vuelve a regirse por la vigencia de SAP.
 - **→** `204`
 - **Errores**: `404 REGLA_NO_ENCONTRADA`
 
+#### `POST /api/reglas-solo-sicetac/lote`
+Crea las reglas que el front **ya verificó** (pantalla de verificación de la carga masiva). Es **parcial**: crea las válidas y reporta las omitidas; nunca falla por una fila mala.
+
+| Body (arreglo, máx. 1.000) | | Tipo | Descripción |
+|---|---|---|---|
+| `origenDane` | **requerido** | string | Código DANE de `tbl_municipios` (8 dígitos; si llega sin el cero inicial, como lo deja Excel en un número, se completa: `5001000` → `05001000`) |
+| `destinoDane` | **requerido** | string | Ídem |
+| `tipoVehiculo` | **requerido** | string | Un tipo del catálogo de vehículos de SAP |
+
+```ts
+POST /api/reglas-solo-sicetac/lote
+[{ origenDane: "05001000", destinoDane: "11001000", tipoVehiculo: "3S3" }, ...]
+interface LoteReglasResultDto { creadas: number, omitidas: { fila: number, motivo: string }[] }   // fila: posición en el arreglo, desde 1
+```
+- **Se omite** (con su `motivo`): una regla que **ya existe** (o repetida en el mismo envío), un origen o destino que **no es un código DANE de `tbl_municipios`** («El origen 'X' no es un código DANE del catálogo de municipios»), un tipo de vehículo que no está en el catálogo o un dato vacío.
+- **→** `200 LoteReglasResultDto`
+- **Errores**: `400 REGLAS_REQUERIDAS` (arreglo vacío) · `400 DEMASIADAS_REGLAS` (más de 1.000)
+
 #### `POST /api/reglas-solo-sicetac/importar-excel`
-Columnas: Origen, Destino, Tipo de vehículo.
+Columnas: las de la exportación (`GET .../exportar-excel`). **Se lee el «Código DANE origen» y el «Código DANE destino»** y el «Tipo de vehículo»; el municipio y el departamento no se leen (son para quien llena el archivo). Un archivo con solo `ORIGEN`, `DESTINO` y `TIPO VEHICULO` también se lee, con los códigos en `ORIGEN` y `DESTINO`.
 
 - **Body**: `multipart/form-data`, campo `archivo` **requerido** (§1.9).
 - **→** `200 ImportarReglasResultDto`
 - **Errores**: `400 ARCHIVO_REQUERIDO` · `400 FORMATO_NO_SOPORTADO` · `400 EXCEL_INVALIDO` · `400 EXCEL_SIN_DATOS`
+- **Origen y destino tienen que ser un código DANE de `tbl_municipios`.** Una fila con un texto como «Cartagena» **no se crea** y cuenta como `invalidas` con el mensaje
+  «Fila N: el origen 'Cartagena' no es un código DANE del catálogo de municipios.» (o «el destino»): antes se creaba una regla que nunca aplicaba a ninguna línea, porque las reglas se comparan por código DANE.
+  Un código sin el cero inicial (`5001000`) se completa a los 8 dígitos.
 - Una regla que **ya existe** se cuenta como `duplicadas` aunque su código de
   vehículo no esté en el catálogo de SAP (hay reglas con `3S2`/`2L3`, que SAP no trae).
   El catálogo solo se exige a las reglas que se van a crear.
+- Se conserva por compatibilidad; el front nuevo usa la verificación previa y `POST .../lote`.
 
 #### `GET /api/reglas-solo-sicetac/plantilla-excel`
-Plantilla de Excel vacía para la carga masiva, con las 3 columnas de `importar-excel` (`ORIGEN`, `DESTINO`, `TIPO VEHICULO`).
+Plantilla de Excel para la carga masiva, con las mismas 7 columnas de la exportación y una fila de ejemplo con códigos DANE (`05001000` → `11001000`).
 - **Roles**: `AdminTarifas`, `AdminBiblioteca`, `Admin`.
 - **→** `200`, archivo `.xlsx`
 
 #### `GET /api/reglas-solo-sicetac/exportar-excel`
-Descarga las reglas ya cargadas, con las **mismas 3 columnas que acepta
-`importar-excel`** (`ORIGEN`, `DESTINO`, `TIPO VEHICULO`) y los valores tal como están
-guardados (código DANE como **texto**, para no perder el cero inicial de `05001000`). El
-archivo se puede editar y reimportar: las reglas que ya existen se reportan como `duplicadas`
+Descarga las reglas ya cargadas con estos **siete encabezados exactos, en este orden**: `Origen`, `Departamento origen`, `Código DANE origen`, `Destino`, `Departamento destino`,
+`Código DANE destino` y `Tipo de vehículo`. `Origen`/`Destino` son el nombre del municipio y los códigos DANE van como **texto**, para no perder el cero inicial de `05001000`.
+Una regla antigua cuyo origen o destino no es un código del catálogo sale con ese texto en el nombre y en el código, sin departamento. El
+archivo se puede editar y reimportar: `importar-excel` lee los códigos; las reglas que ya existen se reportan como `duplicadas`
 (no se pisan) y solo entran las filas nuevas.
 - **Roles**: `AdminTarifas`, `AdminBiblioteca`, `Admin`.
 - **→** `200`, archivo `.xlsx` (`reglas-solo-sicetac-yyyyMMdd.xlsx`)
@@ -2119,9 +2187,13 @@ archivo se puede editar y reimportar: las reglas que ya existen se reportan como
 | `vigencia` | **requerido** | fecha | solo fecha `"2026-12-31"` |
 | `categoria` | *opcional* | string | `logistico` \| `adicional`, def. `logistico` |
 | `activo` | *opcional* | boolean | def. `true` |
+| `origenMunicipioId` | *según el tipo* | int | Id de `tbl_municipios`. **Obligatorio en Almacenamiento, ITR y Acompañamiento** (la ciudad de la bodega, la del puerto o el origen del trayecto). El precinto no lleva municipio: si lo mandan se ignora. El backend no lo adivina por el texto de `origen`: lo escoge la persona en el formulario |
+| `destinoMunicipioId` | *según el tipo* | int | Id de `tbl_municipios`. **Obligatorio en Acompañamiento**; los demás tipos no lo usan |
+
+El tipo se reconoce por el texto de `tipoServicio` (empieza por «Almacenamiento», «ITR» o «Acompañ…»).
 
 - **→** `201 ServicioConexoDto`
-- **Errores**: `400 CATEGORIA_INVALIDA` · `409 SERVICIO_DUPLICADO` (ya existe un servicio con las mismas 6 dimensiones: código, origen, destino, puerto, ruta, tipo de máquina)
+- **Errores**: `400 CATEGORIA_INVALIDA` · `400 MUNICIPIO_NO_ENCONTRADO` (falta el municipio que el tipo exige, o no existe en `tbl_municipios`) · `409 SERVICIO_DUPLICADO` (ya existe un servicio con las mismas 6 dimensiones: código, origen, destino, puerto, ruta, tipo de máquina)
 
 #### `PATCH /api/servicios-conexos/{id}`
 Actualización parcial: solo cambian los campos enviados y no nulos.
@@ -2129,8 +2201,19 @@ Actualización parcial: solo cambian los campos enviados y no nulos.
 - **Roles**: `ServiciosLogisticos`, `AdminTarifas`, `Admin`.
 - **Body**: los mismos campos que el POST, todos *opcionales*, mismas restricciones. Un `precioVenta` ausente o `null` **no se toca**; para **borrarlo** (dejar el servicio sin precio de venta) se envía
   `"limpiarPrecioVenta": true`. Cada cambio del precio de venta queda en `tbl_audit_log` (`servicios_conexos`, `editar`) con el valor de antes y de después; crear también lo registra.
+- **Municipios**: `origenMunicipioId` y `destinoMunicipioId` son opcionales al editar: ausentes no se tocan (así se puede editar un servicio que aún no tiene municipio, como los acompañamientos existentes) y los que vienen tienen que existir en `tbl_municipios`.
 - **→** `200 ServicioConexoDto`
-- **Errores**: `400 CATEGORIA_INVALIDA` · `400 PRECIO_VENTA_AMBIGUO` (`precioVenta` y `limpiarPrecioVenta` a la vez) · `404 SERVICIO_NO_ENCONTRADO`
+- **Errores**: `400 CATEGORIA_INVALIDA` · `400 MUNICIPIO_NO_ENCONTRADO` · `400 PRECIO_VENTA_AMBIGUO` (`precioVenta` y `limpiarPrecioVenta` a la vez) · `404 SERVICIO_NO_ENCONTRADO`
+
+#### `POST /api/servicios-conexos/lote`
+Carga masiva de la ventana de verificación del front: recibe las filas **ya verificadas**, cada una con el id del municipio que la persona escogió, y crea las válidas. Es **parcial**: una fila inválida no tumba el lote, se reporta como omitida
+con su posición y su motivo. Solo crea (no actualiza): lo que ya existe se omite.
+
+- **Roles**: `ServiciosLogisticos`, `AdminTarifas`, `Admin`.
+- **Body**: un arreglo de hasta **1.000** filas, cada una con los campos del `POST /api/servicios-conexos` (`codigoServicio`, `tipoServicio`, `origen`, `destino`, `puerto`, `ruta`, `tipoMaquina`, `costoUnitario`, `precioVenta`, `unidad`, `vigencia`, `categoria`, `activo`, `origenMunicipioId`, `destinoMunicipioId`) y las mismas reglas de municipio por tipo.
+- **→** `200 LoteServiciosResultDto`: `creadas` y `omitidas[]` con `fila` (desde 1, la posición en el arreglo) y `motivo`. Motivos: `"Fila N: el municipio de origen no está en el catálogo"` (o `de destino`) cuando falta o no existe;
+  `"Fila N: Ya existe un servicio …"` cuando ya está en el catálogo o se repite dentro del lote (misma combinación de las 6 dimensiones); `"Fila N: …"` por unidad, vigencia, costo o código inválidos.
+- **Errores**: `400 SERVICIOS_REQUERIDOS` (arreglo vacío) · `400 DEMASIADOS_SERVICIOS` (más de 1.000)
 
 #### `POST /api/servicios-conexos/importar-excel`
 Columnas: Codigo, Tipo Servicio, Origen, Destino, Puerto, Ruta, Tipo Maquina, Costo
@@ -2141,6 +2224,8 @@ combinación ya existe ACTUALIZA ese servicio en vez de crear uno nuevo — así
 archivo sirve para exportar, editar y recargar. La comparación de esa llave ignora
 mayúsculas y la forma Unicode de composición de tildes; sigue
 distinguiendo acentos (`café` ≠ `cafe`).
+
+**Municipios**: el Excel **no** trae ni cambia `origenMunicipioId` / `destinoMunicipioId` (el municipio no se adivina por el texto): las filas que crea quedan sin municipio y las que actualiza conservan el que tengan. Para cargar servicios con municipio se usa `POST /api/servicios-conexos/lote`.
 
 **Precio de venta**: una columna cuyo encabezado contiene «VENTA» (`PRECIO VENTA`, `VALOR VENTA`) es el precio de venta y **no** se toma como costo, aunque diga «VALOR». Un archivo sin esa
 columna, o con la celda vacía, **no borra** el precio de venta que ya tenga el servicio (para borrarlo se usa el PATCH). Un precio ilegible, negativo o de más de 16 dígitos enteros invalida solo esa fila.
@@ -2223,12 +2308,14 @@ compartido con `kpis-piloto`.
 
 Qué filtra cada cosa:
 
-- **Pendientes, En costeo, Entregadas, Descartadas y Total** → solicitudes **creadas** en el
+- **Pendientes, En costeo, Autocosteadas, Entregadas, Descartadas y Total** → solicitudes **creadas** en el
   rango (`Solicitud.CreatedAt`). Para *Descartadas* no existe fecha de descarte: se aproxima
   por la de creación.
 - **Cumplimiento SLA** (`entregadasConDeadline`, `entregadasATiempo`, `cumplimientoSla`) →
-  cotizaciones **entregadas** en el rango (`EntregadaAt`). Es el % de cotizaciones entregadas
-  con `Deadline` informado que se entregaron a tiempo (`EntregadaAt <= Deadline`); la fórmula
+  cotizaciones **entregadas** en el rango (`EntregadaAt`) **más** las solicitudes que están `Autocosteada` con fecha límite, filtradas por la fecha en que quedaron así (`AutocosteadaAt`):
+  una autocosteada cuenta como atendida a tiempo si `AutocosteadaAt <= Deadline`. Las que después se entregan dejan de estar `Autocosteada` y las cuenta su entrega.
+  Es el % de las atendidas
+  con `Deadline` informado que llegaron a tiempo (las entregadas, con `EntregadaAt <= Deadline`); la fórmula
   no cambió (no cuenta las vencidas sin entregar: aceptado por negocio). Por eso una solicitud
   creada antes del rango pero entregada dentro **sí** cuenta en el SLA y **no** en la tarjeta.
 - **Licitaciones** (`licitacionesTotal`, `licitacionesPerdidas`, `porcentajeLicitacionesPerdidas`)
@@ -2765,12 +2852,13 @@ deriva de la banda de peso), las nacionales solo `tipoVehiculo`.
 | `claseContenedor` | *opcional* | string | |
 | `pesoId` | *opcional* | int | debe existir en `/api/pesos`; ver regla de arriba |
 | `tipoVehiculo` | *opcional* | string | ver regla de arriba |
+| `carroceria` | *opcional* | string | Código o nombre de una carrocería del catálogo (`tbl_tipos_carroceria_catalogo`, la misma lista de Nueva solicitud); se compara sin tildes ni mayúsculas y se guarda el **código en mayúsculas** (`FURGON`, `PORTACONTENEDORES`). **Vacío = la tarifa aplica a cualquier carrocería.** Con carrocería, solo aplica a líneas con esa carrocería. En clase de viaje `Contenedor` solo se acepta `Portacontenedores` o vacío |
 | `valor` | **requerido** | decimal | > 0 |
 | `vigencia` | **requerido** | fecha | |
 | `detallesTarifa` | *opcional* | string | máx. 2000. Vacío o null se guarda como texto vacío. Al guardar como plaza desde la Mesa no hay un detalle que escribir; **la pantalla de Tarifas Plaza lo sigue exigiendo** (lo hace el front) y la carga por Excel también |
 
 - **→** `201 TarifaPlazaDto`, header `Location: /api/tarifas-plaza/{id}`
-- **Errores**: `400 TARIFA_PLAZA_INVALIDA` · `400 LINEA_NEGOCIO_INVALIDA` · `400 CLASE_VIAJE_INVALIDA` (no existen en el catálogo de SAP) · `400 MUNICIPIO_INVALIDO` · `400 RANGO_PESO_INVALIDO` · `409 TARIFA_PLAZA_DUPLICADA` (misma combinación exacta de las 7 dimensiones)
+- **Errores**: `400 TARIFA_PLAZA_INVALIDA` · `400 LINEA_NEGOCIO_INVALIDA` · `400 CLASE_VIAJE_INVALIDA` (no existen en el catálogo de SAP) · `400 MUNICIPIO_INVALIDO` · `400 RANGO_PESO_INVALIDO` · `400 CARROCERIA_INVALIDA` (no es del catálogo, o en Contenedor no es Portacontenedores) · `409 TARIFA_PLAZA_DUPLICADA` (misma combinación exacta de las **8** dimensiones: las 7 de siempre más la carrocería; dos tarifas que solo difieren en la carrocería —Furgón y Estacas, o Furgón y sin carrocería— **no** son duplicadas)
 
 #### `PUT /api/tarifas-plaza/{id}` — editar
 Mismo body y errores que crear, más `404 TARIFA_PLAZA_NO_ENCONTRADA`. Editar
@@ -2784,10 +2872,10 @@ histórico — nada especial que hacer del lado del cliente.
 
 #### `POST /api/tarifas-plaza/importar-excel`
 Upsert por línea de negocio + clase de viaje + origen + destino + clase de
-contenedor + rango de peso + tipo de vehículo (las 7 dimensiones).
+contenedor + rango de peso + tipo de vehículo + carrocería (las 8 dimensiones): una fila de estacas ya no sobrescribe la tarifa de furgón de la misma ruta y vehículo.
 
 Columnas obligatorias: `LINEA DE NEGOCIO`, `CLASE DE VIAJE`, `ORIGEN`, `DESTINO`, `VALOR`,
-`VIGENCIA`, `DETALLES`. Opcionales: `CLASE CONTENEDOR`, `RANGO PESO`, `TIPO VEHICULO`,
+`VIGENCIA`, `DETALLES`. Opcionales: `CLASE CONTENEDOR`, `RANGO PESO`, `TIPO VEHICULO`, **`CARROCERIA`** (código o nombre del catálogo; vacía = cualquier carrocería; una que no es del catálogo rechaza esa fila),
 `DEPARTAMENTO ORIGEN` y `DEPARTAMENTO DESTINO`.
 
 **`VIGENCIA`.** Se lee sin depender de la cultura del servidor. Se acepta, en
@@ -2991,7 +3079,7 @@ interface ConversacionDetalleDto {
 cambiar el vehículo) el modelo solo *propone*: queda una acción `pendiente` con parámetros fijos (los valida el servidor; el valor de un flete
 debe salir de una consulta de la conversación o de lo que escribió la persona, si no se rechaza con `VALOR_SIN_ORIGEN`) y el cliente recibe el
 evento `accion`. La persona la confirma o la cancela aquí. Al confirmar se aplica con los mismos casos de uso de siempre, con su identidad y su
-rol, así que **las reglas del dominio mandan**: `409 FLETE_SOLO_SICETAC`, `400 FLETE_BAJO_PISO_SICETAC`, `409 COTIZACION_NO_EDITABLE`… El asistente
+rol, así que **las reglas del dominio mandan**: `409 FLETE_SOLO_SICETAC`, `400 FLETE_BAJO_PISO_SICETAC`, `400 RETORNO_BAJO_PISO_SICETAC`, `409 COTIZACION_NO_EDITABLE`… El asistente
 nunca confirma sin piso (`confirmarSinPiso` no se usa). Si el dominio rechaza el cambio, la acción queda `fallida` con el código y el motivo, no
 se modifica nada, la respuesta es ese mismo error y la conversación agrega un mensaje del asistente que lo explica.
 
@@ -3098,7 +3186,7 @@ no aparecen aquí están abiertos a los 6 roles. `GET /health` es anónimo y
 | `POST /api/catalogos/alias` · bandeja `/api/catalogos/vehiculos-cuarentena` (listar, `mapear`, `descartar`) | | | ✅ | | | ✅ |
 | Vigencia plaza SAP (`PATCH`, `POST masivo`, `DELETE`) | | ✅ | ✅ | | | ✅ |
 | `/api/reglas-solo-sicetac` (todo, incluidos `GET`, `plantilla-excel` y `exportar-excel`) | | ✅ | ✅ | | | ✅ |
-| `POST/PATCH /api/servicios-conexos`, `importar-excel` | | | ✅ | ✅ | | ✅ |
+| `POST/PATCH /api/servicios-conexos`, `lote`, `importar-excel` | | | ✅ | ✅ | | ✅ |
 | `/api/metricas/*` | | | ✅ | | ✅ | ✅ |
 | `/api/priorizacion/parametros` (`GET` y `PUT`) | | | | | | ✅ |
 | `GET /api/ia/uso/gasto` | | | | | | ✅ |
@@ -3132,7 +3220,7 @@ Viajan como el string exacto (ver [§1.6](#16-enums-se-mandan-y-devuelven-como-t
 RolUsuario            AdminBiblioteca · LiderProceso · ServiciosLogisticos · Admin · Comercial · AdminTarifas
 TipoSolicitud          Spot · Licitacion
 ModalidadSolicitud     Importacion · Exportacion · Nacional · Extradimensionada · CargaGeneral
-EstadoSolicitud        Pendiente · EnCosteo · Entregada · Descartada
+EstadoSolicitud        Pendiente · EnCosteo · Autocosteada · Entregada · Descartada
 TipologiaCarga         Contenedor · CargaSuelta · GranelSolido · GranelLiquido · Alimentos · Refrigerados · CargaSeca
 EstadoLinea            PorCostear · AutoResuelta · Revisada · Rechazada
 TipoPendienteDeCosteo  Tecnica · Manual

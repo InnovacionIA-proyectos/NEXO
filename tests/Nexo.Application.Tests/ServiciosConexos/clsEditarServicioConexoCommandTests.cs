@@ -13,8 +13,16 @@ public class clsEditarServicioConexoCommandTests
     private readonly Mock<IServiciosConexosRepository> _repo = new();
     private readonly Mock<ICurrentUserPort> _usuarioActual = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository> _municipios = CatalogoVacio();
 
-    private clsEditarServicioConexoCommandHandler Handler() => new(_repo.Object, _usuarioActual.Object, _uow.Object);
+    private static Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository> CatalogoVacio()
+    {
+        var m = new Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository>();
+        m.Setup(x => x.ListarAsync(It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<clsMunicipio>)[]);
+        return m;
+    }
+
+    private clsEditarServicioConexoCommandHandler Handler() => new(_repo.Object, _municipios.Object, _usuarioActual.Object, _uow.Object);
 
     [Fact]
     public async Task Editar_servicio_inexistente_lanza_NotFound()

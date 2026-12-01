@@ -41,7 +41,9 @@ public sealed record clsCapturarSolicitudCommand(
     decimal? ValorEstimado, string? Referencia, decimal? HorasCargue, decimal? HorasDescargue,
     IReadOnlyList<clsCapturaLineaInput> Lineas,
     /// <summary>Notas u observaciones comerciales; distinto de <see cref="Referencia"/> (referencia/PO del cliente).</summary>
-    string? Notas = null) : ICommand<clsCapturaResultDto>;
+    string? Notas = null,
+    /// <summary>Nombre del comercial que envía la solicitud (máx. 200). Vacío o solo espacios cuenta como no enviado: se guarda el del usuario autenticado.</summary>
+    string? NombreComercial = null) : ICommand<clsCapturaResultDto>;
 
 /// <summary>
 /// Captura de necesidades del comercial (licitación o spot): resuelve o crea cliente, ruta y configuración de vehículo desde texto libre y
@@ -53,7 +55,7 @@ public sealed class clsCapturarSolicitudCommandHandler(
     IConfiguracionesVehiculoPort vehiculosCatalogo, IAliasCatalogoPort aliasCatalogo, IVehiculosNexoPort vehiculosNexo,
     IMunicipiosRepository municipiosCatalogo, IClientesPort clientes, IClientesDwPort clientesDw,
     IPropuestaTarifaPort propuestas, IAuditoriaPort auditoria, ICurrentUserPort usuarioActual,
-    TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow, IServiceScopeFactory scopes)
+    TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow, IServiceScopeFactory scopes, IEstadoDeSolicitudPort estadoDeSolicitud)
     : ICommandHandler<clsCapturarSolicitudCommand, clsCapturaResultDto>
 {
     private const int UmbralCosteoDiferido = 10;
@@ -72,6 +74,7 @@ public sealed class clsCapturarSolicitudCommandHandler(
         var aliasVehiculo = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct);
         var aliasContenedor = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoContenedor, ct);
         var oficialidad = await Catalogos.clsOficialidadDeVehiculos.CargarAsync(vehiculosNexo, ct);
+        var carrocerias = await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct);
 
         var municipios = await clsResolucionDeCatalogos.CargarMunicipiosAsync(
             municipiosCatalogo, command.Lineas.Select((l, i) => (i + 1, l.OrigenMunicipioId, l.DestinoMunicipioId)), ct);
@@ -89,6 +92,7 @@ public sealed class clsCapturarSolicitudCommandHandler(
             CondicionesServicio = SerializarCondiciones(command),
             Estado = EstadoSolicitud.Pendiente,
             CreadoPor = usuarioActual.Id,
+            NombreComercial = clsNombreComercial.Resolver(command.NombreComercial, usuarioActual.Nombre),
         };
 
         // Default de la solicitud completa para una línea sin horas propias ni devolución de contenedor; el mismo que serializa SerializarCondiciones (4h+4h).
@@ -105,7 +109,12 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 lr.Origen, lr.Destino, rutasPorClave, rutasCatalogo, lr.OrigenMunicipioId, lr.DestinoMunicipioId, municipios);
             if (rutaCreada) rutasCreadas++;
 
-            var (vehiculo, vehiculoCreado) = clsResolucionDeCatalogos.ResolverVehiculo(lr.TipoVehiculo, lr.Carroceria, vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
+            // La carrocería se guarda en la línea aunque no venga vehículo; en Contenedor es siempre PORTACONTENEDORES, también en la configuración del vehículo si la línea trae uno.
+            var claseViajeLinea = ParseClaseViaje(lr.ClaseViaje);
+            var carroceriaLinea = clsCarroceriaDeLinea.ParaGuardar(claseViajeLinea, lr.Carroceria, carrocerias);
+            var (vehiculo, vehiculoCreado) = clsResolucionDeCatalogos.ResolverVehiculo(
+                lr.TipoVehiculo, clsCarroceriaDeLinea.EsContenedor(claseViajeLinea) ? clsCarroceriaDeLinea.Portacontenedores : lr.Carroceria,
+                vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
             if (vehiculoCreado) vehiculosCreados++;
 
             var ciudadLevante = clsResolucionDeCatalogos.Limpiar(lr.CiudadLevanteContenedor);
@@ -131,9 +140,10 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 clsRuta = ruta,
                 ConfigVehiculoId = vehiculo?.Id,
                 clsConfiguracionVehiculo = vehiculo,
+                Carroceria = carroceriaLinea,
                 Tipologia = ParseTipologia(lr.Tipologia),
                 LineaNegocio = lineaNegocio,
-                ClaseViaje = ParseClaseViaje(lr.ClaseViaje),
+                ClaseViaje = claseViajeLinea,
                 ClaseContenedor = clsResolucionDeCatalogos.ResolverClaseContenedor(lr.ClaseContenedor, aliasContenedor),
                 Exclusivo = lr.Exclusivo ?? false,
                 Consolidado = lr.Consolidado ?? false,
@@ -178,6 +188,8 @@ public sealed class clsCapturarSolicitudCommandHandler(
         }
 
         var (fletes, porCostear) = await AutoCostearAsync(solicitudes, propuestas, auditoria, uow, solicitud, usuarioActual.Id, ct);
+        // Con todas las líneas autocosteadas la solicitud queda Autocosteada.
+        await estadoDeSolicitud.RecalcularAsync(solicitud.Id, ct);
         return new clsCapturaResultDto(
             solicitud.Id, solicitud.Lineas.Count, rutasCreadas, vehiculosCreados, solicitud.ScorePrioridad,
             fletes, porCostear, CosteoEnProceso: false);
@@ -276,11 +288,13 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 var props = scope.ServiceProvider.GetRequiredService<IPropuestaTarifaPort>();
                 var audit = scope.ServiceProvider.GetRequiredService<IAuditoriaPort>();
                 var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var estado = scope.ServiceProvider.GetRequiredService<IEstadoDeSolicitudPort>();
 
                 var solicitud = await repo.ObtenerConLineasAsync(solicitudId, CancellationToken.None);
                 if (solicitud is null) return;
 
                 await AutoCostearAsync(repo, props, audit, unitOfWork, solicitud, usuarioId, CancellationToken.None);
+                await estado.RecalcularAsync(solicitudId, CancellationToken.None);
             }
             catch (Exception)
             {

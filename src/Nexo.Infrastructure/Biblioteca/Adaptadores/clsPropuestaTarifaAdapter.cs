@@ -3,6 +3,7 @@ using System.Text;
 using Nexo.Application.CasosDeUso.AjustesVigenciaPlaza.Interfaces;
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
 using Nexo.Application.CasosDeUso.Costeo.Interfaces;
+using Nexo.Application.CasosDeUso.Biblioteca;
 using Nexo.Application.CasosDeUso.Biblioteca.DTOs;
 using Nexo.Application.CasosDeUso.Biblioteca.Interfaces;
 using Nexo.Application.CasosDeUso.ReglasSoloSicetac.Interfaces;
@@ -147,7 +148,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
 
         // Horas entra en la huella: dos líneas idénticas salvo por las horas pueden costear distinto (clsPisoConHoras.Calcular) y agruparlas daría a ambas el piso de una sola.
         string Huella(clsLineaSolicitud l) => string.Join('|',
-            l.clsRuta?.Origen, l.clsRuta?.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, l.clsConfiguracionVehiculo?.Carroceria,
+            l.clsRuta?.Origen, l.clsRuta?.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria),
             l.Tipologia, l.Peso, l.LineaNegocio, l.ClaseViaje, l.ClaseContenedor,
             l.Exclusivo, l.Consolidado, l.RetornaContenedor, l.CiudadDevolucionContenedor,
             l.LevanteContenedorDiferente, l.CiudadLevanteContenedor,
@@ -219,7 +220,8 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var origen = Normalizar(linea.clsRuta.Origen);
         var destino = Normalizar(linea.clsRuta.Destino);
         var vehiculo = linea.clsConfiguracionVehiculo?.TipoVehiculo;
-        var carroceriaLinea = linea.clsConfiguracionVehiculo?.Carroceria;
+        // La carrocería es la de la línea (se guarda aunque no tenga vehículo) y, si está vacía, la de su configuración.
+        var carroceriaLinea = clsCarroceriaDeLinea.Efectiva(linea.Carroceria, linea.clsConfiguracionVehiculo?.Carroceria);
         // Una línea de devolución de contenedor se costea como viaje VACÍO y no tiene retorno ni levante propios.
         var esDevolucion = linea.LineaNegocio == LineaNegocio.DevolucionContenedor;
         var esContenedor = esDevolucion || linea.ClaseViaje == ClaseViaje.Contenedor;
@@ -234,15 +236,24 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         // "Hay regla" es solo una bandera que entra a DecidirFlujo. Clave por DANE: tbl_reglas_solo_sicetac.Origen/Destino siempre están en código DANE, no en nombre de ciudad.
         var hayReglaSoloSicetac = clsReglaSoloSicetacDeLinea.Tiene(soloSice, linea.ClaseViaje, origenDane, destinoDane, vehiculo);
 
+        // Una línea vieja sin municipio toma el del municipio que se llama EXACTAMENTE como el texto de su ruta, para el piso SICE-TAC; nunca por «contiene».
+        if (origenDane is null || destinoDane is null)
+        {
+            var catalogo = await CatalogoDeMunicipiosAsync(db, ct);
+            origenDane ??= clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, linea.clsRuta.Origen));
+            destinoDane ??= clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, linea.clsRuta.Destino));
+        }
+
         clsResultadoTarifarioSap? oficial = null;
         if (linea.ClaseViaje is not null && dc is not null)
         {
             oficial = await tarifario.ConsultarAsync(new clsConsultaTarifarioSap(
                 linea.clsRuta.Origen, linea.clsRuta.Destino,
                 linea.LineaNegocio, linea.ClaseViaje, linea.ClaseContenedor,
-                vehiculo, linea.clsConfiguracionVehiculo?.Carroceria,
+                vehiculo, carroceriaLinea,
                 linea.Peso, linea.Exclusivo, linea.Consolidado,
-                linea.RetornaContenedor, linea.CiudadDevolucionContenedor, horasSolicitud, origenDane, destinoDane), ct);
+                linea.RetornaContenedor, linea.CiudadDevolucionContenedor, horasSolicitud, origenDane, destinoDane,
+                linea.clsRuta.OrigenMunicipioId, linea.clsRuta.DestinoMunicipioId), ct);
         }
 
         // clsTarifarioSapAdapter.SicetacOficialAsync exige match exacto de Configuracion/TipoCarga/UnidadTransporte/ViaEstandar sin fallback y solo aplica a Contenedor/Cupo,
@@ -284,7 +295,8 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
             linea.clsRuta.Origen, linea.clsRuta.Destino, nombreLineaNegocio, nombreClaseViaje,
             linea.ClaseContenedor, vehiculo, linea.Peso,
             linea.clsRuta.OrigenMunicipioId, linea.clsRuta.DestinoMunicipioId,
-            ClaseContenedorEstricta: esDevolucion);
+            ClaseContenedorEstricta: esDevolucion,
+            Carroceria: carroceriaLinea ?? CarroceriaPorDefectoDeContenedor(esContenedor));
 
         // El camino "oficial" (ITarifarioSapPort) exige match exacto de ClaseContenedor/peso/vehículo sin fallback; si no encuentra nada (oficial null o su Tarifa null)
         // se reintenta con el selector tolerante del camino "Solo SICE-TAC" antes de rendirse (ver docs/decisiones/DECISIONES-NEXO.md, D-02).
@@ -346,7 +358,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
             var enVivo = await _sapEnVivo.ConsultarPlazaAsync(new clsConsultaTarifarioSap(
                 linea.clsRuta.Origen, linea.clsRuta.Destino,
                 linea.LineaNegocio, linea.ClaseViaje, linea.ClaseContenedor,
-                vehiculo, linea.clsConfiguracionVehiculo?.Carroceria,
+                vehiculo, carroceriaLinea,
                 linea.Peso, linea.Exclusivo, linea.Consolidado,
                 linea.RetornaContenedor, linea.CiudadDevolucionContenedor), ct);
             if (enVivo is not null)
@@ -652,8 +664,12 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var dw = scope.ServiceProvider.GetService<clsDwSiceDbContext>();
         if (dw is null) return null;
 
+        // Sin los municipios de la línea, el texto de la ruta se resuelve al municipio que se llama exactamente así y se compara por código DANE.
+        var catalogo = await CatalogoDeMunicipiosAsync(scope.ServiceProvider.GetRequiredService<clsNexoDbContext>(), ct);
+        var origenDane = clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, origen));
+        var destinoDane = clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, destino));
         var (fila, _, _) = await ResolverFilaSiceAsync(
-            dw, Normalizar(origen), Normalizar(destino), origenDane: null, destinoDane: null, vehiculo, "CARGADO", tipologia, carroceria, ct);
+            dw, Normalizar(origen), Normalizar(destino), origenDane, destinoDane, vehiculo, "CARGADO", tipologia, carroceria, ct);
         if (fila is null) return null;
 
         return new clsPisoSicetacVigenteDto(
@@ -806,6 +822,14 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var catalogo = await port.ListarAsync(ct);
         return catalogo.FirstOrDefault(x => x.Id == id)?.Descripcion;
     }
+
+    /// <summary>El catálogo de municipios, cacheado; el contexto es el de quien llama (los trabajadores en paralelo traen cada uno el suyo).</summary>
+    private async Task<IReadOnlyList<clsMunicipio>> CatalogoDeMunicipiosAsync(clsNexoDbContext db, CancellationToken ct) =>
+        (await _cache.GetOrCreateAsync("prop:municipios-catalogo", async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = CacheTtl;
+            return (IReadOnlyList<clsMunicipio>)await db.Municipios.AsNoTracking().ToListAsync(ct);
+        }))!;
 
     // ------------------------------------------------------------- SAP (plaza e histórico)
 

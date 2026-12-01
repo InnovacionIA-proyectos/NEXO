@@ -14,6 +14,14 @@ public class clsPrecioVentaServicioConexoTests
     private readonly Mock<IServiciosConexosRepository> _repo = new();
     private readonly Mock<ICurrentUserPort> _usuarioActual = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository> _municipios = CatalogoVacio();
+
+    private static Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository> CatalogoVacio()
+    {
+        var m = new Mock<Nexo.Application.CasosDeUso.Solicitudes.Interfaces.IMunicipiosRepository>();
+        m.Setup(x => x.ListarAsync(It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<clsMunicipio>)[]);
+        return m;
+    }
 
     public clsPrecioVentaServicioConexoTests()
     {
@@ -36,13 +44,13 @@ public class clsPrecioVentaServicioConexoTests
 
     private Task<Nexo.Application.CasosDeUso.ServiciosConexos.DTOs.clsServicioConexoDto> Editar(
         Guid id, decimal? precioVenta = null, bool limpiar = false, decimal? costo = null) =>
-        new clsEditarServicioConexoCommandHandler(_repo.Object, _usuarioActual.Object, _uow.Object)
+        new clsEditarServicioConexoCommandHandler(_repo.Object, _municipios.Object, _usuarioActual.Object, _uow.Object)
             .Handle(new clsEditarServicioConexoCommand(id, null, null, null, null, null, null, null, costo, null, null, null, null, precioVenta, limpiar));
 
     [Fact]
     public async Task Crear_con_precio_de_venta_lo_guarda_redondeado_a_dos_decimales_y_lo_devuelve()
     {
-        var dto = await new clsCrearServicioConexoCommandHandler(_repo.Object, _usuarioActual.Object, _uow.Object).Handle(
+        var dto = await new clsCrearServicioConexoCommandHandler(_repo.Object, _municipios.Object, _usuarioActual.Object, _uow.Object).Handle(
             new clsCrearServicioConexoCommand("PRE_BSAT", "Precinto", null, null, null, "BSAT", null, 5000m, "Por unidad",
                 new DateOnly(2026, 12, 31), "adicional", true, 7500.555m));
 
@@ -53,7 +61,7 @@ public class clsPrecioVentaServicioConexoTests
     [Fact]
     public async Task Crear_sin_precio_de_venta_lo_deja_vacio()
     {
-        var dto = await new clsCrearServicioConexoCommandHandler(_repo.Object, _usuarioActual.Object, _uow.Object).Handle(
+        var dto = await new clsCrearServicioConexoCommandHandler(_repo.Object, _municipios.Object, _usuarioActual.Object, _uow.Object).Handle(
             new clsCrearServicioConexoCommand("PRE_BSAT", "Precinto", null, null, null, "BSAT", null, 5000m, "Por unidad",
                 new DateOnly(2026, 12, 31), "adicional", true));
 

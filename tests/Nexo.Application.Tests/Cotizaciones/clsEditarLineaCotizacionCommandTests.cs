@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
 using Nexo.Application.CasosDeUso.ReglasSoloSicetac.Interfaces;
@@ -34,7 +35,7 @@ public class clsEditarLineaCotizacionCommandTests
     private readonly Mock<IUnitOfWork> _uow = new();
 
     private clsEditarLineaCotizacionCommandHandler Handler() =>
-        new(_cotizaciones.Object, _lineasSolicitud.Object, _reglas.Object, _propuestas.Object, _auditoria.Object, _usuario.Object, _uow.Object);
+        new(_cotizaciones.Object, _lineasSolicitud.Object, _reglas.Object, _propuestas.Object, _auditoria.Object, _usuario.Object, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private const string DaneOrigen = "11001000";
     private const string DaneDestino = "05001000";

@@ -193,6 +193,89 @@ public class clsBandejaPendientesYResultadoTests
         Assert.Equal("vigente", porId[sinDeadline]);
     }
 
+    // ------------------------------------------------------------------ Autocosteada: vigencia solo en costeo, filtro «En costeo» y filtro por estado
+
+    [Fact]
+    public async Task La_vigencia_solo_aplica_a_las_solicitudes_en_costeo_y_las_demas_son_no_aplica()
+    {
+        using var e = new clsEscenario(_fx);
+        var pasada = DateTimeOffset.UtcNow.AddDays(-3);
+        var futura = DateTimeOffset.UtcNow.AddDays(5);
+        var costeoFutura = e.Crear("costeoFutura", EstadoSolicitud.Pendiente, EstadoLinea.PorCostear, false, deadline: futura);
+        var costeoSinFecha = e.Crear("costeoSinFecha", EstadoSolicitud.EnCosteo, EstadoLinea.Revisada, true, deadline: null);
+        var costeoPasada = e.Crear("costeoPasada", EstadoSolicitud.EnCosteo, EstadoLinea.PorCostear, false, deadline: pasada);
+        var auto = e.Crear("auto", EstadoSolicitud.Autocosteada, EstadoLinea.AutoResuelta, true, deadline: pasada, autoCosteo: true);
+        var entregada = e.Crear("entregada", EstadoSolicitud.Entregada, EstadoLinea.Revisada, true, deadline: pasada, cotizacion: EstadoCotizacion.Entregada);
+        var descartada = e.Crear("descartada", EstadoSolicitud.Descartada, EstadoLinea.PorCostear, false, deadline: pasada);
+
+        var todas = await Bandeja(e.Comercial, "atencion=todas");
+        var vigentes = Ids(await Bandeja(e.Comercial, "atencion=todas&vigencia=vigente"));
+        var vencidas = Ids(await Bandeja(e.Comercial, "atencion=todas&vigencia=vencida"));
+
+        var vigencia = todas.GetProperty("items").EnumerateArray().ToDictionary(i => i.GetProperty("id").GetGuid(), i => i.GetProperty("vigencia").GetString());
+        Assert.Equal("vigente", vigencia[costeoFutura]);
+        Assert.Equal("vigente", vigencia[costeoSinFecha]);
+        Assert.Equal("vencida", vigencia[costeoPasada]);
+        Assert.Equal("no_aplica", vigencia[auto]);
+        Assert.Equal("no_aplica", vigencia[entregada]);
+        Assert.Equal("no_aplica", vigencia[descartada]);
+
+        Assert.Equal(new HashSet<Guid> { costeoFutura, costeoSinFecha }, vigentes);
+        Assert.Equal(new HashSet<Guid> { costeoPasada }, vencidas);
+    }
+
+    [Fact]
+    public async Task El_filtro_encosteo_trae_las_Pendiente_y_EnCosteo_sin_condiciones_sobre_las_lineas()
+    {
+        using var e = new clsEscenario(_fx);
+        var sinFlete = e.Crear("sinFlete", EstadoSolicitud.Pendiente, EstadoLinea.PorCostear, false);
+        var revisada = e.Crear("revisada", EstadoSolicitud.EnCosteo, EstadoLinea.Revisada, true);
+        var conLineaAutomatica = e.Crear("auto", EstadoSolicitud.EnCosteo, EstadoLinea.AutoResuelta, true, autoCosteo: true);
+        var autocosteada = e.Crear("autocosteada", EstadoSolicitud.Autocosteada, EstadoLinea.AutoResuelta, true, autoCosteo: true);
+        e.Crear("entregada", EstadoSolicitud.Entregada, EstadoLinea.Revisada, true, cotizacion: EstadoCotizacion.Entregada);
+        e.Crear("descartada", EstadoSolicitud.Descartada, EstadoLinea.PorCostear, false);
+
+        var enCosteo = Ids(await Bandeja(e.Comercial, "atencion=encosteo"));
+        var pendientes = Ids(await Bandeja(e.Comercial, "atencion=pendientes"));
+
+        Assert.Equal(new HashSet<Guid> { sinFlete, revisada, conLineaAutomatica }, enCosteo);
+        // «pendientes» se conserva como estaba (con condiciones sobre las líneas): no trae la que tiene todas las líneas automáticas.
+        Assert.DoesNotContain(conLineaAutomatica, pendientes);
+        Assert.DoesNotContain(autocosteada, pendientes);
+    }
+
+    [Fact]
+    public async Task El_filtro_por_estado_trae_solo_ese_estado_sin_condiciones_sobre_las_lineas()
+    {
+        using var e = new clsEscenario(_fx);
+        var autocosteada = e.Crear("autocosteada", EstadoSolicitud.Autocosteada, EstadoLinea.AutoResuelta, true, autoCosteo: true);
+        var autoOtra = e.Crear("autoOtra", EstadoSolicitud.Autocosteada, EstadoLinea.AutoResuelta, true, autoCosteo: true);
+        var entregada = e.Crear("entregada", EstadoSolicitud.Entregada, EstadoLinea.AutoResuelta, true, cotizacion: EstadoCotizacion.Entregada);
+        var descartadaConFlete = e.Crear("descartadaConFlete", EstadoSolicitud.Descartada, EstadoLinea.AutoResuelta, true, autoCosteo: true);
+        var descartadaSinFlete = e.Crear("descartadaSinFlete", EstadoSolicitud.Descartada, EstadoLinea.PorCostear, false);
+        var enCosteo = e.Crear("enCosteo", EstadoSolicitud.EnCosteo, EstadoLinea.AutoResuelta, true, autoCosteo: true);
+
+        Assert.Equal(new HashSet<Guid> { autocosteada, autoOtra }, Ids(await Bandeja(e.Comercial, "estado=Autocosteada")));
+        Assert.Equal(new HashSet<Guid> { entregada }, Ids(await Bandeja(e.Comercial, "estado=Entregada")));
+        Assert.Equal(new HashSet<Guid> { descartadaConFlete, descartadaSinFlete }, Ids(await Bandeja(e.Comercial, "estado=Descartada")));
+        Assert.Equal(new HashSet<Guid> { enCosteo }, Ids(await Bandeja(e.Comercial, "estado=EnCosteo")));
+    }
+
+    [Fact]
+    public async Task El_total_de_la_Bandeja_coincide_con_las_filas_en_cada_filtro()
+    {
+        using var e = new clsEscenario(_fx);
+        e.Crear("a", EstadoSolicitud.Pendiente, EstadoLinea.PorCostear, false);
+        e.Crear("b", EstadoSolicitud.Autocosteada, EstadoLinea.AutoResuelta, true, autoCosteo: true);
+        e.Crear("c", EstadoSolicitud.Entregada, EstadoLinea.Revisada, true, cotizacion: EstadoCotizacion.Entregada);
+
+        foreach (var consulta in new[] { "atencion=encosteo", "estado=Autocosteada", "estado=Entregada", "atencion=encosteo&vigencia=vigente" })
+        {
+            var pagina = await Bandeja(e.Comercial, consulta);
+            Assert.Equal(pagina.GetProperty("items").GetArrayLength(), pagina.GetProperty("total").GetInt32());
+        }
+    }
+
     // ------------------------------------------------------------------ Resultado
 
     private static (Guid esperandoEntregada, Guid esperandoAuto, Guid ganada, Guid perdida, Guid descartada, Guid borrador, Guid sinCot, Guid mixta)

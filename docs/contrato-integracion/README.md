@@ -263,7 +263,7 @@ aparece el resultado. Es la referencia contra la que el frontend decide qué mos
 | **Normalización:** `POST /api/catalogos/alias` · `GET /api/catalogos/vehiculos-cuarentena` · `POST .../vehiculos-cuarentena/{id}/mapear` · `POST .../vehiculos-cuarentena/{id}/descartar` | `AdminTarifas`, `Admin` |
 | `POST`, `PUT` y `DELETE /api/diccionario-cliente` | `Comercial`, `AdminBiblioteca`, `AdminTarifas`, `Admin` |
 | **Biblioteca:** `/api/tarifas-plaza` · `/api/pesos` · `/api/reglas-solo-sicetac` (todo, incluidas las lecturas y exportaciones) · vigencia de plaza SAP (`PATCH` y `DELETE /api/biblioteca-sap-plaza/{tarifaId}/vigencia`, `POST /api/biblioteca-sap-plaza/vigencia/masivo`) | `AdminTarifas`, `AdminBiblioteca`, `Admin` |
-| `POST` y `PATCH /api/servicios-conexos` · `POST .../importar-excel` | `ServiciosLogisticos`, `AdminTarifas`, `Admin` |
+| `POST` y `PATCH /api/servicios-conexos` · `POST .../lote` · `POST .../importar-excel` | `ServiciosLogisticos`, `AdminTarifas`, `Admin` |
 | **Métricas:** `GET /api/metricas/cumplimiento` · `GET /api/metricas/kpis-piloto` | `LiderProceso`, `AdminTarifas`, `Admin` |
 | **Asistente:** `/api/asistente/conversaciones` · `/api/asistente/acciones/{id}/confirmar` y `/cancelar` · `/api/asistente/preferencias` | `AdminTarifas`, `Admin` |
 | `/api/asistente/herramientas` | Cualquier persona autenticada; cada herramienta exige los roles de la consulta que envuelve y responde `403 HERRAMIENTA_NO_PERMITIDA` si no los tiene |

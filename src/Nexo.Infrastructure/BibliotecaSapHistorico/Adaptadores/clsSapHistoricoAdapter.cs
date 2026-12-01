@@ -1,4 +1,5 @@
 using Nexo.Application.CasosDeUso.AjustesVigenciaPlaza.Interfaces;
+using Nexo.Application.CasosDeUso.Biblioteca;
 using Nexo.Application.CasosDeUso.BibliotecaSapHistorico.DTOs;
 using Nexo.Application.CasosDeUso.BibliotecaSapHistorico.Interfaces;
 using Nexo.Domain.Common;
@@ -20,16 +21,16 @@ public sealed class clsSapHistoricoAdapter(
 
     public Task<clsSapHistoricoResultDto> BuscarAsync(
         string? q, int? lineaNegocio, string? tipoVehiculo, string? tipoCarroseria, int? claseViaje,
-        int top, int page = 1, CancellationToken ct = default)
+        int top, int page = 1, IReadOnlyList<string>? origenes = null, IReadOnlyList<string>? destinos = null, CancellationToken ct = default)
         // El histórico se identifica por Id de log (no de tarifa de plaza): sin ajustes.
-        => BuscarCoreAsync(db.TarifasLogSap, SinAjustes, q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, ct, page);
+        => BuscarCoreAsync(db.TarifasLogSap, SinAjustes, q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, ct, page, origenes, destinos);
 
     public async Task<clsSapHistoricoResultDto> BuscarPlazaAsync(
         string? q, int? lineaNegocio, string? tipoVehiculo, string? tipoCarroseria, int? claseViaje,
-        int top, int page = 1, CancellationToken ct = default)
+        int top, int page = 1, IReadOnlyList<string>? origenes = null, IReadOnlyList<string>? destinos = null, CancellationToken ct = default)
     {
         var mapaAjustes = await ajustes.MapaAsync(ct);
-        return await BuscarCoreAsync(db.TarifasPlazaSap, mapaAjustes, q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, ct, page);
+        return await BuscarCoreAsync(db.TarifasPlazaSap, mapaAjustes, q, lineaNegocio, tipoVehiculo, tipoCarroseria, claseViaje, top, ct, page, origenes, destinos);
     }
 
     public Task<clsSapHistoricoFiltrosDto> FiltrosAsync(CancellationToken ct = default)
@@ -41,7 +42,7 @@ public sealed class clsSapHistoricoAdapter(
     private async Task<clsSapHistoricoResultDto> BuscarCoreAsync<T>(
         IQueryable<T> origen, IReadOnlyDictionary<int, DateTime> ajustesVigencia,
         string? q, int? lineaNegocio, string? tipoVehiculo, string? tipoCarroseria, int? claseViaje,
-        int top, CancellationToken ct, int page = 1) where T : clsSapTarifaBase
+        int top, CancellationToken ct, int page = 1, IReadOnlyList<string>? origenes = null, IReadOnlyList<string>? destinos = null) where T : clsSapTarifaBase
     {
         top = Math.Clamp(top, 1, MaxTop);
         page = Math.Max(1, page);
@@ -54,6 +55,7 @@ public sealed class clsSapHistoricoAdapter(
             var term = q.Trim();
             query = query.Where(t => t.Origen.Contains(term) || t.Destino.Contains(term));
         }
+        query = FiltrarPorRuta(query, origenes, destinos);
         if (lineaNegocio.HasValue)
             query = query.Where(t => t.LineaNegocio == lineaNegocio.Value);
         if (!string.IsNullOrWhiteSpace(tipoVehiculo))
@@ -90,10 +92,30 @@ public sealed class clsSapHistoricoAdapter(
                 t.ClaseViaje, catalogos.ClasesViaje.GetValueOrDefault(t.ClaseViaje),
                 t.Devolucion, plaza?.Consolidado, plaza?.Exclusivo,
                 Limpiar(plaza?.DetallesTarifa), t.FechaCreacion, plaza?.FechaModificacion ?? t.FechaCreacion,
-                ajustesVigencia.TryGetValue(t.Id, out var vaj) ? vaj : null);
+                ajustesVigencia.TryGetValue(t.Id, out var vaj) ? vaj : null,
+                clsFiltroDeRuta.EsDeZona(t.Origen, t.Destino));
         }).ToList();
 
         return new clsSapHistoricoResultDto(total, items);
+    }
+
+    /// <summary>
+    /// El origen (y el destino) de la tarifa tiene que ser EXACTAMENTE uno de los códigos SAP del municipio escogido, nunca «contiene»: «Iza» está dentro de «Manizales».
+    /// Una lista vacía (el municipio no tiene código SAP) no trae nada.
+    /// </summary>
+    public static IQueryable<T> FiltrarPorRuta<T>(IQueryable<T> query, IReadOnlyList<string>? origenes, IReadOnlyList<string>? destinos) where T : clsSapTarifaBase
+    {
+        if (origenes is not null)
+        {
+            var codigos = origenes.ToList();
+            query = query.Where(t => codigos.Contains(t.Origen));
+        }
+        if (destinos is not null)
+        {
+            var codigos = destinos.ToList();
+            query = query.Where(t => codigos.Contains(t.Destino));
+        }
+        return query;
     }
 
     private async Task<clsSapHistoricoFiltrosDto> FiltrosCoreAsync<T>(

@@ -1,6 +1,7 @@
 using Nexo.Application.CasosDeUso.ServiciosConexos.DTOs;
 using Nexo.Application.CasosDeUso.ServiciosConexos.Interfaces;
 using Nexo.Application.CasosDeUso.ServiciosConexos.Mappers;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Exceptions;
@@ -12,11 +13,11 @@ namespace Nexo.Application.CasosDeUso.ServiciosConexos;
 public sealed record clsCrearServicioConexoCommand(
     string CodigoServicio, string TipoServicio, string? Origen, string? Destino, string? Puerto,
     string? Ruta, string? TipoMaquina, decimal CostoUnitario, string Unidad, DateOnly Vigencia,
-    string? Categoria, bool Activo, decimal? PrecioVenta = null)
+    string? Categoria, bool Activo, decimal? PrecioVenta = null, int? OrigenMunicipioId = null, int? DestinoMunicipioId = null)
     : ICommand<clsServicioConexoDto>;
 
 public sealed class clsCrearServicioConexoCommandHandler(
-    IServiciosConexosRepository repo, ICurrentUserPort usuarioActual, IUnitOfWork uow)
+    IServiciosConexosRepository repo, IMunicipiosRepository municipios, ICurrentUserPort usuarioActual, IUnitOfWork uow)
     : ICommandHandler<clsCrearServicioConexoCommand, clsServicioConexoDto>
 {
     public async Task<clsServicioConexoDto> Handle(clsCrearServicioConexoCommand command, CancellationToken ct = default)
@@ -26,36 +27,49 @@ public sealed class clsCrearServicioConexoCommandHandler(
         if (codigo.Length == 0 || tipo.Length == 0)
             throw new clsValidationFailedException("SERVICIO_INVALIDO", "Código y tipo de servicio son obligatorios.");
 
-        var origen = Normalizar(command.Origen);
-        var destino = Normalizar(command.Destino);
-        var puerto = Normalizar(command.Puerto);
-        var ruta = Normalizar(command.Ruta);
-        var tipoMaquina = Normalizar(command.TipoMaquina);
+        // Almacenamiento, ITR y acompañamiento llevan el municipio que escogió la persona; el precinto no lleva ninguno.
+        var (origenMunicipioId, destinoMunicipioId) = clsMunicipiosDelServicio.Validar(
+            tipo, command.OrigenMunicipioId, command.DestinoMunicipioId, await clsMunicipiosDelServicio.CargarAsync(municipios, ct),
+            extremo => $"El municipio de {extremo} no está en el catálogo.");
 
-        if (await repo.ExisteDimensionesAsync(codigo, origen, destino, puerto, ruta, tipoMaquina, null, ct))
+        var servicio = Armar(command with { OrigenMunicipioId = origenMunicipioId, DestinoMunicipioId = destinoMunicipioId }, usuarioActual.Id);
+
+        if (await repo.ExisteDimensionesAsync(codigo, servicio.Origen, servicio.Destino, servicio.Puerto, servicio.Ruta, servicio.TipoMaquina, null, ct))
             throw new clsConflictException("SERVICIO_DUPLICADO",
                 $"Ya existe un servicio '{codigo}' con esa misma combinación de origen/destino/puerto/ruta/tipo de máquina.");
 
-        var servicio = new clsServicioConexo
+        repo.Agregar(servicio);
+        await uow.SaveChangesAsync(ct);
+        return servicio.ToDto();
+    }
+
+    /// <summary>La entidad del comando (los municipios ya validados por quien llama): el código y el tipo sin espacios, las dimensiones que no vienen en «NO APLICA» y la categoría validada.</summary>
+    public static clsServicioConexo Armar(clsCrearServicioConexoCommand command, Guid usuarioId)
+    {
+        var codigo = command.CodigoServicio.Trim();
+        var tipo = command.TipoServicio.Trim();
+        if (codigo.Length == 0 || tipo.Length == 0)
+            throw new clsValidationFailedException("SERVICIO_INVALIDO", "Código y tipo de servicio son obligatorios.");
+
+        return new clsServicioConexo
         {
             CodigoServicio = codigo,
             TipoServicio = tipo,
-            Origen = origen,
-            Destino = destino,
-            Puerto = puerto,
-            Ruta = ruta,
-            TipoMaquina = tipoMaquina,
+            Origen = Normalizar(command.Origen),
+            Destino = Normalizar(command.Destino),
+            Puerto = Normalizar(command.Puerto),
+            Ruta = Normalizar(command.Ruta),
+            TipoMaquina = Normalizar(command.TipoMaquina),
+            OrigenMunicipioId = command.OrigenMunicipioId,
+            DestinoMunicipioId = command.DestinoMunicipioId,
             CostoUnitario = command.CostoUnitario,
             PrecioVenta = command.PrecioVenta is { } pv ? Math.Round(pv, 2, MidpointRounding.AwayFromZero) : null,
             Unidad = command.Unidad.Trim(),
             Vigencia = command.Vigencia,
             Categoria = clsServicioConexoCategoria.Validada(command.Categoria),
             Activo = command.Activo,
-            ActualizadoPor = usuarioActual.Id,
+            ActualizadoPor = usuarioId,
         };
-        repo.Agregar(servicio);
-        await uow.SaveChangesAsync(ct);
-        return servicio.ToDto();
     }
 
     private static string Normalizar(string? dimension) =>

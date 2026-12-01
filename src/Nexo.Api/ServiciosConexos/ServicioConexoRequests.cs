@@ -44,6 +44,12 @@ public class clsCrearServicioConexoRequest
     public string? Categoria { get; set; }
 
     public bool Activo { get; set; } = true;
+
+    /// <summary>Id de <c>tbl_municipios</c> del origen. Obligatorio en Almacenamiento, ITR y Acompañamiento; el precinto no lleva.</summary>
+    public int? OrigenMunicipioId { get; set; }
+
+    /// <summary>Id de <c>tbl_municipios</c> del destino. Obligatorio en Acompañamiento.</summary>
+    public int? DestinoMunicipioId { get; set; }
 }
 
 /// <summary>PATCH: solo se actualizan los campos presentes (no nulos).</summary>
@@ -89,4 +95,53 @@ public class clsEditarServicioConexoRequest
     public string? Categoria { get; set; }
 
     public bool? Activo { get; set; }
+
+    /// <summary>Nuevo municipio de origen (id de <c>tbl_municipios</c>). Sin este campo no se toca.</summary>
+    public int? OrigenMunicipioId { get; set; }
+
+    /// <summary>Nuevo municipio de destino (id de <c>tbl_municipios</c>). Sin este campo no se toca.</summary>
+    public int? DestinoMunicipioId { get; set; }
+}
+
+/// <summary>Una fila de <c>POST api/servicios-conexos/lote</c>. Lo que falta o es inválido se reporta como omitida de esa fila, no como un 400 de todo el lote.</summary>
+public class clsServicioEnLoteRequest
+{
+    [MaxLength(30)]
+    public string? CodigoServicio { get; set; }
+
+    [MaxLength(120)]
+    public string? TipoServicio { get; set; }
+
+    [MaxLength(150)]
+    public string? Origen { get; set; }
+
+    [MaxLength(150)]
+    public string? Destino { get; set; }
+
+    [MaxLength(50)]
+    public string? Puerto { get; set; }
+
+    [MaxLength(50)]
+    public string? Ruta { get; set; }
+
+    [MaxLength(60)]
+    public string? TipoMaquina { get; set; }
+
+    public decimal? CostoUnitario { get; set; }
+
+    public decimal? PrecioVenta { get; set; }
+
+    [MaxLength(30)]
+    public string? Unidad { get; set; }
+
+    public DateOnly? Vigencia { get; set; }
+
+    [MaxLength(20)]
+    public string? Categoria { get; set; }
+
+    public bool? Activo { get; set; }
+
+    public int? OrigenMunicipioId { get; set; }
+
+    public int? DestinoMunicipioId { get; set; }
 }
