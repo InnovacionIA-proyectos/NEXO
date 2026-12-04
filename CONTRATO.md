@@ -1597,7 +1597,12 @@ SICE-TAC sin filtro y toma el menor valor, y la plaza cae al "mayor valor vigent
 `motivoPendiente` y los candidatos como **referencia**: el Administrador de Tarifas elige o ingresa el valor
 (nunca bajo el piso). Una línea a la que luego se le pone vehículo se costea normalmente.
 **No aplica** a Contenedor (el vehículo se deduce por peso y clase de contenedor), ni a Carga suelta, ni a
-Extradimensionado (decisión de negocio: solo Cupo).
+Extradimensionado (que tiene su propia regla, abajo).
+
+**Extradimensionado nunca se costea solo.** Una línea de `claseViaje = Extradimensionado` (en cualquier línea de negocio y por cualquier entrada: Nueva solicitud, Excel o Cotifly) **no se autocostea** nunca: su propuesta sale con
+`motivoPendiente = "Extradimensionado: la tarifa la pone el Administrador de Tarifas."` y por eso queda `estadoLinea = "PorCostear"` al capturar, al costear, al recostear y en `POST .../aplicar-propuestas` (que no la aplica).
+El valor recomendado, si lo hay, se sigue mostrando como referencia en la propuesta y el piso SICE-TAC se sigue calculando; la tarifa la pone el Administrador de Tarifas. Una solicitud con solo líneas de Extradimensionado no pasa a `Autocosteada`.
+Las líneas ya guardadas no se tocan; las demás clases de viaje no cambian.
 
 **Normalización de nombres.** `origen`, `destino`, `tipoVehiculo` y `carroceria` se comparan sin tildes y con
 `_` y `-` equivalentes a espacio, así que "Bogotá"/"Bogota" o "Furgon Refrigerado"/"FURGON_REFRIGERADO"

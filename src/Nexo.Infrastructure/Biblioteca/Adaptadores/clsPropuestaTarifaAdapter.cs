@@ -379,7 +379,8 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         if (fuente == "plaza" && plaza?.Advertencia is { } advertenciaPlaza)
             justificacion += $" ⚠ {advertenciaPlaza}";
 
-        var motivoPendiente = decision.MotivoPendiente;
+        // Extradimensionado nunca se costea solo: queda pendiente con su motivo (con eso no es autocosteable en ningún camino), y el valor recomendado y el piso SICE-TAC se siguen mostrando como referencia.
+        var motivoPendiente = clsReglaDeCosteo.EsSiempreManual(linea.ClaseViaje) ? clsReglaDeCosteo.MotivoExtradimensionado : decision.MotivoPendiente;
         if (motivoSice is not null)
         {
             justificacion = $"{motivoSice} {justificacion}";
