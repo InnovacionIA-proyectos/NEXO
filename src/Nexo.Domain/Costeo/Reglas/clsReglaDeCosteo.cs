@@ -98,6 +98,12 @@ public static class clsReglaDeCosteo
         return sinPlaza with { Justificacion = justificacion };
     }
 
+    /// <summary>Motivo con el que queda pendiente una línea de Extradimensionado: lleva permisos, escoltas y vehículos especiales.</summary>
+    public const string MotivoExtradimensionado = "Extradimensionado: la tarifa la pone el Administrador de Tarifas.";
+
+    /// <summary>Una línea de clase de viaje Extradimensionado nunca se costea sola, en ninguna línea de negocio: la tarifa la pone siempre el Administrador de Tarifas.</summary>
+    public static bool EsSiempreManual(ClaseViaje? claseViaje) => claseViaje == ClaseViaje.Extradimensionado;
+
     /// <summary>Motivo con el que queda pendiente una línea sin vehículo.</summary>
     public const string MotivoLineaSinVehiculo = "Línea sin vehículo: requiere consulta completa";
 
