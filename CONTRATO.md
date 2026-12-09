@@ -56,7 +56,7 @@ DTOs de Application y excepciones de los casos de uso); los nombres de campo mar
 | Flujo | Llamadas, en orden |
 |---|---|
 | **Capturar una solicitud a mano** | `GET /api/captura-solicitudes/clientes` → `GET .../ciudades` (guardar `id` como `origenMunicipioId`/`destinoMunicipioId`) → `POST /api/cubicacion` (recomendación de flota; luego `GET /api/cubicacion/explicacion`) → `POST /api/captura-solicitudes` (una línea por camión) → `GET /api/solicitudes/{id}` |
-| **Importar un Excel de cliente** | `POST .../analizar-excel` → `POST .../sugerir-mapeo` (con `clienteId` o `clienteNit`) → el usuario confirma → `POST .../aplicar-mapeo` → `POST .../normalizar-valores` (vehículo, carrocería, línea de negocio, ciudad) → `POST /api/captura-solicitudes` → opcional: `PUT .../plantillas-mapeo` para recordar el mapeo |
+| **Importar un Excel de cliente** | `POST .../analizar-excel` → `POST .../sugerir-mapeo` (con `clienteId` o `clienteNit`) → el usuario confirma → (si una columna trae varios datos juntos: `POST .../desglosar-valores` y, al confirmar, `PUT .../desgloses-cliente`) → `POST .../aplicar-mapeo` → `POST .../normalizar-valores` (vehículo, carrocería, línea de negocio, ciudad) → `POST /api/captura-solicitudes` → opcional: `PUT .../plantillas-mapeo` para recordar el mapeo |
 | **Importar un Excel de formato distinto o complejo** | `POST .../leer-estructura` (con `clienteId` o `clienteNit`) → el usuario revisa `tablas`, `resumen` y `dudas` → si algo está mal, otra vez `leer-estructura` con `instrucciones` y la `receta` anterior → cada tabla (`tablas[i]`) entra al flujo de arriba desde `sugerir-mapeo` → al confirmar, `PUT .../recetas-lectura` para que el próximo archivo igual se lea sin IA |
 | **Costear y cotizar** | `GET /api/solicitudes/{id}` → `GET .../propuesta-tarifa` → `POST /api/cotizaciones` → `POST .../aplicar-propuestas` (o `POST/PUT .../lineas`) → `POST .../conexos` → `POST .../entregar` → `POST .../resultado` |
 | **Mantener catálogos** | Servicios conexos (con `precioVenta`), tarifas de plaza, reglas Solo-SICETAC, rangos de peso, diccionario por cliente, alias de vehículos: cada uno en su sección de §3 |
@@ -99,6 +99,9 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 | `GET` | `/api/captura-solicitudes/departamentos` | Todos |
 | `GET` | `/api/captura-solicitudes/municipios` | Todos |
 | `POST` | `/api/captura-solicitudes/normalizar-valores` | Comercial, Admin |
+| `POST` | `/api/captura-solicitudes/desglosar-valores` | Comercial, Admin |
+| `GET` | `/api/captura-solicitudes/desgloses-cliente` | Comercial, Admin |
+| `PUT` | `/api/captura-solicitudes/desgloses-cliente` | Comercial, Admin |
 | `POST` | `/api/captura-solicitudes/leer-estructura` | Comercial, Admin |
 | `GET` | `/api/captura-solicitudes/plantillas-mapeo` | Comercial, Admin |
 | `PUT` | `/api/captura-solicitudes/plantillas-mapeo` | Comercial, Admin |
@@ -1206,7 +1209,7 @@ abiertas a todos los roles):
 
 | Endpoint | Roles |
 |---|---|
-| `POST analizar-excel`, `POST leer-estructura`, `POST sugerir-mapeo`, `POST aplicar-mapeo`, `POST normalizar-valores`, `PUT/GET/DELETE plantillas-mapeo`, `PUT/GET/DELETE recetas-lectura`, `POST /` (capturar) | `Comercial`, `Admin` |
+| `POST analizar-excel`, `POST leer-estructura`, `POST sugerir-mapeo`, `POST aplicar-mapeo`, `POST normalizar-valores`, `POST desglosar-valores`, `GET/PUT desgloses-cliente`, `PUT/GET/DELETE plantillas-mapeo`, `PUT/GET/DELETE recetas-lectura`, `POST /` (capturar) | `Comercial`, `Admin` |
 | `GET aprovisionamiento`, `GET clientes` | `Comercial`, `Admin` |
 | `GET departamentos`, `GET ciudades`, `GET municipios` | **cualquier rol válido de Nexo** (hay que estar autenticado; sin sesión → `401`) |
 
@@ -1584,6 +1587,100 @@ Casos:
 
 - **→** `200 ResultadoNormalizacionDto`
 - **Errores**: `400 VALIDATION_ERROR` · `400 VALORES_REQUERIDOS` · `400 DEMASIADOS_VALORES` · `400 CAMPO_INVALIDO` · `400 VALOR_DEMASIADO_LARGO` · `429 IA_TOPE_DIARIO`
+
+#### `POST /api/captura-solicitudes/desglosar-valores` — desglosar con IA una columna con varios datos juntos
+Hay clientes que juntan varios datos en una sola columna: «Turbo Hasta 4.5 ton» (vehículo + peso), «Conten. x 20' de 8 a 17 ton» (clase de contenedor + peso, sin vehículo), «Devolución cont. 40' Medellín Patineta»
+(línea de negocio + contenedor + ciudad de devolución + vehículo) o «Montacargas 4 Ton» (nada: son 4 ton de capacidad del equipo, no peso de la carga). La IA interpreta **cada texto por separado**, siguiendo la explicación que la persona
+escribe en el chat, y lo reparte en los campos de NEXO con listas cerradas que manda el front. **No guarda nada** (guardar es `PUT desgloses-cliente`). Función de IA `ImportacionExcel`: cuenta para el tope diario y se registra en `tbl_ia_uso`.
+
+- **Roles**: `Comercial`, `Admin`.
+- **Body** (JSON):
+
+| Campo | | Tipo | Restricción |
+|---|---|---|---|
+| `columna` | *opcional* | string | Máx. 100 (`400 COLUMNA_DEMASIADO_LARGA`). Pasa por el enmascarador de datos sensibles |
+| `instrucciones` | *opcional* | string | Máx. 4.000 (`400 INSTRUCCIONES_DEMASIADO_LARGAS`). La explicación de la persona, tal cual (no se enmascara) |
+| `valores` | **requerido** | string[] | Se recortan los extremos y se quitan los vacíos y los repetidos exactos; quedan de 1 a 300 textos distintos (`400 VALORES_REQUERIDOS` / `DEMASIADOS_VALORES`), de máx. 150 caracteres (`400 VALOR_DEMASIADO_LARGO`). Los atributos responden `400 VALIDATION_ERROR` (máx. 300 tal como llegan, antes de quitar repetidos) |
+| `opciones` | *opcional* | objeto | `{ lineasNegocio[], clasesViaje[], clasesContenedor[], vehiculos[{ codigo, descripcion }], carrocerias[] }`. Cada lista se limpia **sin error**: sin vacíos, repetidos (sin importar mayúsculas, tildes ni espacios; gana el primero) ni textos de más de 150 caracteres, y se toman los primeros 200; en vehículos se descartan los que no traen `codigo` o lo traen de más de 30. Una lista vacía o sin enviar = ese campo siempre sale en `null` |
+| `clienteId` / `clienteNit` | *opcional* | Guid / string (máx. 30) | Con `campo`, para reutilizar lo ya confirmado (abajo). Con NIT solo se **busca** el cliente local: no se crea |
+| `campo` | *opcional* | string (máx. 50) | El campo de NEXO al que se mapeó la columna. `campo` sin cliente → `400 CLIENTE_REQUERIDO`; cliente sin `campo` → `400 CAMPO_REQUERIDO`; un campo inválido → `400 CAMPO_INVALIDO` (se valida antes que el cliente) |
+
+- **→** `200`:
+
+```ts
+interface ResultadoDesgloseDto {
+  iaUsada: boolean
+  motivoSinIa: string | null      // 'IA_DESACTIVADA' | 'IA_NO_USADA' | 'IA_TOPE_DIARIO' | el código IA_* del primer lote que falló | null
+  resumen: string | null          // una frase de máximo 25 palabras (la del primer lote que la trae)
+  dudas: string[]                 // máximo 3 preguntas de una línea (sin repetidas exactas)
+  valores: {                      // una entrada por cada texto distinto, en el orden en que llegaron
+    texto: string                 // sin espacios en los extremos (los de adentro se conservan): el front cruza por este texto
+    lineaNegocio: string | null; claseViaje: string | null; claseContenedor: string | null; tipoVehiculo: string | null; carroceria: string | null
+    pesoKg: number | null; ciudadDevolucion: string | null
+    retornaContenedor: boolean | null; levanteContenedorDiferente: boolean | null; exclusivo: boolean | null; consolidado: boolean | null
+    confianza: number               // 0 a 1
+    nota: string | null
+    origen: 'guardado' | 'ia' | 'sin-ia'   // sin-ia = sin desglose: IA apagada, no respondió, tope, o no devolvió el texto
+    valorMercancia: number | null   // la IA no lo llena: solo un texto guardado lo puede traer
+  }[]
+  avisos: string[]
+}
+```
+
+  `null` quiere decir «la IA no lo llenó», no «no». Los campos de lista salen con la escritura exacta de la lista enviada; `tipoVehiculo` es el `codigo`, nunca la descripción.
+- **Validación en código de lo que devuelve la IA**: cada valor de lista se busca en la lista enviada sin importar mayúsculas ni tildes, con los espacios repetidos colapsados (`40OT` **no** es `40 OT`) y sale con la escritura de la lista; si no está, sale `null` y se agrega a la `nota`
+  «`X` no está en la lista de líneas de negocio.» (o «clases de viaje», «clases de contenedor», «vehículos», «carrocerías»). `pesoKg` se redondea a 2 decimales y vale de más de 0 a 100.000 kg; si no, `null` y la nota «El peso X kg no es válido.».
+  `ciudadDevolucion` es **texto** (se corta a 150): el municipio lo resuelve el flujo de siempre (`resolver-catalogos`). `confianza` se acota entre 0 y 1.
+- **Cómo se llama a la IA**: lotes de 25 textos, hasta 4 llamadas a la vez y 12.000 tokens de salida por llamada (130 textos = 6 llamadas); salida estructurada con esquema JSON y el índice de cada texto cuenta todos los que van a la IA (el 2.º lote empieza en 25).
+  El mensaje lleva la columna, la explicación, las listas de NEXO (con los apodos de `tbl_alias_elementos` de cada vehículo y clase de contenedor: solo activos, los más cortos primero, máx. 12 por código) y los textos; todo lo del archivo va enmascarado.
+- **Sin IA o con fallas**: IA apagada → `iaUsada: false`, `motivoSinIa: "IA_DESACTIVADA"` y una entrada vacía por texto (`confianza: 0`, `origen: "sin-ia"`). Tope diario del usuario → `429 IA_TOPE_DIARIO` (con cliente y campo no hay 429: ver abajo).
+  Si falla una parte de los lotes esos textos salen sin desglose (`origen: "sin-ia"`, nota «La IA no devolvió este texto.») con un aviso («La IA no respondió para una parte de los textos; quedaron sin desglose.» o «La IA respondió algo que no se pudo leer…») y los demás salen normales;
+  si al menos un lote responde, `iaUsada: true`. Si fallan todos, `iaUsada: false`, `motivoSinIa` es el código del primer lote que falló y los textos salen vacíos sin nota.
+- **Con cliente y campo**: los textos ya confirmados para ese cliente y campo (por texto normalizado) salen de una vez, **sin IA**, con el `texto` tal como llegó, `confianza: 1`, `nota: null`, `origen: "guardado"` y `valorMercancia` si lo tienen
+  (`ciudadDevolucion` trae lo que se guardó —el código DANE que mandó el front—, no un nombre). Solo los nuevos van a la IA, con la explicación del request o, si no trae, la guardada. Si todos están guardados no se llama a la IA aunque esté apagada o el usuario haya llegado al tope:
+  `iaUsada: false`, `motivoSinIa: "IA_NO_USADA"`. Con el tope alcanzado los guardados salen y los nuevos salen `sin-ia` con `motivoSinIa: "IA_TOPE_DIARIO"` y el aviso «Se alcanzó el tope diario de IA: los textos nuevos quedaron sin desglose (los guardados sí salieron).».
+- **Flujo del front**: al abrir la ventana de desglose llama a este endpoint con cliente y campo; al «Confirmar» hace el `PUT desgloses-cliente` con las filas que la persona confirmó y la explicación que escribió.
+
+#### `GET /api/captura-solicitudes/desgloses-cliente` y `PUT /api/captura-solicitudes/desgloses-cliente` — lo que la persona confirmó, por cliente y campo
+Lo que la persona confirma, y su explicación, se guarda en NEXO por **cliente + campo** (el campo de NEXO al que se mapeó la columna, p. ej. `tipoVehiculo`): lo ve cualquier comercial, en cualquier PC (`tbl_desgloses_cliente` y `tbl_instrucciones_desglose_cliente`).
+El `campo` es uno de los campos destino del diccionario (§3.19.1) menos `ignorar`, sin importar mayúsculas, y se guarda en su forma canónica (`TIPOVEHICULO` → `tipoVehiculo`): vacío → `400 CAMPO_REQUERIDO`; otro → `400 CAMPO_INVALIDO`.
+El texto se normaliza (no cuentan mayúsculas, tildes ni espacios de más, pero **la coma sí**: «4,5 ton» y «4.5 ton» son textos distintos).
+
+- **Roles**: `Comercial`, `Admin`.
+- **`GET ?clienteId=…|clienteNit=…&campo=…`** → `200 { instrucciones: string | null, desgloses: [{ texto, valores: { clave: valor }, actualizadoEn }] }`, ordenados por texto sin importar mayúsculas (`actualizadoEn` es la última actualización o, si no hay, la creación).
+  Los valores salen siempre como texto, tal como se guardaron (`"peso": "4500"`, `"exclusivo": "Sí"`). Si llegan los dos, manda `clienteId`. `campo` se valida primero (sin campo ni cliente responde `CAMPO_REQUERIDO`); sin cliente → `400 CLIENTE_REQUERIDO`.
+  Un `clienteId` que no existe, o un NIT sin cliente local, devuelve vacío (no da error ni crea nada). Un `clienteId` mal formado → `400 VALIDATION_ERROR`.
+- **`PUT`** (JSON):
+
+```json
+{ "clienteId": "guid (o clienteNit)", "campo": "tipoVehiculo", "instrucciones": "…",
+  "desgloses": [{ "texto": "Turbo Hasta 4.5 ton", "valores": { "tipoVehiculo": "2L2", "peso": 4500, "exclusivo": true } }] }
+```
+
+| Campo | | Regla |
+|---|---|---|
+| `clienteId` / `clienteNit` | uno de los dos | `clienteId` inexistente → `400 CLIENTE_NO_ENCONTRADO`; NIT sin cliente local → se crea con los datos del DW; NIT inválido → `400 CLIENTE_NIT_INVALIDO`; ninguno → `400 CLIENTE_REQUERIDO`; si llegan los dos manda `clienteId`. El cliente se valida (o se crea) **después** de validar el cuerpo |
+| `campo` | **requerido** | Máx. 50 |
+| `instrucciones` | *opcional* | Máx. 4.000 (`400 INSTRUCCIONES_DEMASIADO_LARGAS`). Sin enviar o `null` deja la guardada; `""` o solo espacios la borra; con texto la reemplaza |
+| `desgloses` | *opcional* | De 0 a 300 (`400 DEMASIADOS_DESGLOSES`); puede ir vacío para guardar solo la explicación. `texto` obligatorio (`400 TEXTO_REQUERIDO`; un elemento `null` también, nunca un 500) y máx. 150 (`400 TEXTO_DEMASIADO_LARGO`) |
+
+  - **Upsert** por texto normalizado: los textos que no se envían quedan como estaban; si el texto ya estaba se guarda con la escritura de esta vez (si solo cambia la escritura, cuenta como actualizado); `valores` sin enviar, `null`, `{}` o con todos los valores vacíos **borra** ese texto (si no estaba, no hace nada); un texto repetido vale el último.
+  - **O todo o nada**: primero se valida todo el cuerpo (campo, explicación, textos y valores); si algo no pasa, `400` y no se guarda nada. Todo se guarda en un solo `SaveChangesAsync`; ante un choque de índice único se repite todo una vez.
+  - **Claves y valores de `valores`** (las de la ventana de desglose del front, sin importar mayúsculas; se guardan con esta escritura). El valor puede llegar como texto, número o true/false y se guarda siempre como **texto**:
+
+| Clave | Valor aceptado | Se guarda como |
+|---|---|---|
+| `lineaNegocio`, `claseViaje`, `claseContenedor`, `tipoVehiculo` (código), `carroceria`, `ciudadDevolucion` | Texto de máx. 150 caracteres | El texto limpio |
+| `exclusivo`, `consolidado`, `retornaContenedorSiNo`, `levanteContenedorDiferente` | true/false, «Sí»/«No», «si», «s», «n», «true», «false» | «Sí» o «No» |
+| `peso` | Número en kg, mayor que 0 y hasta 100.000 (con punto o coma decimal) | El número con punto: «4500.5» |
+| `valorMercancia` | Número mayor o igual a 0 | El número con punto |
+
+  `null` o `""` en un valor = ese campo no aplica (no se guarda). Los números no llevan signo ni separador de miles: el punto o la coma es **siempre** el decimal («1.500» y «1,500» son 1,5; «1.500.000» no vale); se redondean a 2 decimales y se guardan sin ceros de más (`4500,50` → `4500.5`, `4500.0` → `4500`),
+  así volver a guardar lo mismo no cuenta como actualizado. Un número JSON se toma tal como viene escrito (`1e3` no vale). true/false se convierte a «Sí»/«No» **antes** de validar, en cualquier clave: en `peso` o `valorMercancia` da `VALOR_DESGLOSE_INVALIDO`.
+  Los textos **no se validan contra los catálogos** (el front ya manda lo de sus listas; `ciudadDevolucion` se guarda tal cual llega, normalmente el código DANE). En el JSON guardado las claves van en orden alfabético.
+- **→** `200 { creados, actualizados, borrados, instrucciones }`; `instrucciones` es la que queda guardada después de la llamada. Un texto igual al guardado no cuenta como actualizado.
+- **Errores**: `400 CAMPO_REQUERIDO` · `400 CAMPO_INVALIDO` · `400 CLIENTE_REQUERIDO` · `400 CLIENTE_NO_ENCONTRADO` · `400 CLIENTE_NIT_INVALIDO` · `400 INSTRUCCIONES_DEMASIADO_LARGAS` · `400 DEMASIADOS_DESGLOSES` · `400 TEXTO_REQUERIDO` · `400 TEXTO_DEMASIADO_LARGO` ·
+  `400 CAMPO_DESGLOSE_INVALIDO` (una clave que no está en la tabla; el mensaje lista las válidas) · `400 VALOR_DESGLOSE_INVALIDO` (un valor que no cumple, o que llega como objeto o lista; el mensaje dice el texto y la clave) · `400 VALIDATION_ERROR` (los atributos del request)
 
 #### `POST /api/captura-solicitudes` — crear solicitud completa
 Resuelve o crea rutas y vehículos a partir del texto libre de las líneas.
@@ -3176,7 +3273,7 @@ no aparecen aquí están abiertos a los 6 roles. `GET /health` es anónimo y
 
 | Operación | Com | AdmBib | AdmTar | ServLog | Líder | Admin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `POST /api/captura-solicitudes/analizar-excel` · `POST .../leer-estructura` · `PUT/GET/DELETE .../recetas-lectura` · `POST .../sugerir-mapeo` · `POST .../aplicar-mapeo` · `POST .../normalizar-valores` · `PUT/GET/DELETE .../plantillas-mapeo` · `POST /api/captura-solicitudes` · `GET aprovisionamiento` · `GET clientes` | ✅ | | | | | ✅ |
+| `POST /api/captura-solicitudes/analizar-excel` · `POST .../leer-estructura` · `PUT/GET/DELETE .../recetas-lectura` · `POST .../sugerir-mapeo` · `POST .../aplicar-mapeo` · `POST .../normalizar-valores` · `POST .../desglosar-valores` · `GET/PUT .../desgloses-cliente` · `PUT/GET/DELETE .../plantillas-mapeo` · `POST /api/captura-solicitudes` · `GET aprovisionamiento` · `GET clientes` | ✅ | | | | | ✅ |
 | `GET /api/captura-solicitudes/ciudades` · `departamentos` · `municipios` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Bandeja y Mesa**: `GET /api/solicitudes` · `GET /api/solicitudes/{id}` · `GET .../propuesta-tarifa` · `/hubs/bandeja` | ✅ | | ✅ | ✅ | ✅ | ✅ |
 | `POST /api/solicitudes` | | | | | | ✅ |

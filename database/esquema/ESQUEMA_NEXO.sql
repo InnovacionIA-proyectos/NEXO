@@ -158,6 +158,37 @@ CREATE TABLE [dbo].[tbl_diccionario_cliente] (
         ([Tipo] = N'valor' AND [Contexto] IS NOT NULL) OR ([Tipo] <> N'valor' AND [Contexto] IS NULL))
 );
 
+-- Desglose de columnas mezcladas guardado por cliente (S9-HU-34.17): lo que la persona confirma al desglosar los textos compuestos de una columna
+-- de un cliente («Turbo Hasta 4.5 ton» -> vehículo 2L2 y peso 4500), por cliente y por campo de NEXO al que se mapeó la columna. Valores es un
+-- objeto JSON { clave: valor } con las claves de la ventana de desglose del front y los valores como texto.
+CREATE TABLE [dbo].[tbl_desgloses_cliente] (
+    [Id] uniqueidentifier NOT NULL,
+    [ClienteId] uniqueidentifier NOT NULL,
+    [Campo] nvarchar(50) NOT NULL,
+    [Texto] nvarchar(150) NOT NULL,
+    [TextoNormalizado] nvarchar(150) NOT NULL,
+    [Valores] nvarchar(max) NOT NULL,
+    [CreadoPor] uniqueidentifier NULL,
+    [ActualizadoPor] uniqueidentifier NULL,
+    [CreatedAt] datetimeoffset NOT NULL CONSTRAINT [DF_desgloses_cliente_CreatedAt] DEFAULT (sysdatetimeoffset()),
+    [UpdatedAt] datetimeoffset NULL
+    , CONSTRAINT [PK_desgloses_cliente] PRIMARY KEY ([Id])
+    , CONSTRAINT [CK_desgloses_cliente_Valores] CHECK (ISJSON([Valores]) = 1)
+);
+
+-- La explicación de la persona sobre cómo leer los textos de una columna de un cliente, una por cliente y campo.
+CREATE TABLE [dbo].[tbl_instrucciones_desglose_cliente] (
+    [Id] uniqueidentifier NOT NULL,
+    [ClienteId] uniqueidentifier NOT NULL,
+    [Campo] nvarchar(50) NOT NULL,
+    [Instrucciones] nvarchar(4000) NOT NULL,
+    [CreadoPor] uniqueidentifier NULL,
+    [ActualizadoPor] uniqueidentifier NULL,
+    [CreatedAt] datetimeoffset NOT NULL CONSTRAINT [DF_instrucciones_desglose_cliente_CreatedAt] DEFAULT (sysdatetimeoffset()),
+    [UpdatedAt] datetimeoffset NULL
+    , CONSTRAINT [PK_instrucciones_desglose_cliente] PRIMARY KEY ([Id])
+);
+
 -- Mapeo de columnas ya confirmado para un formato de Excel de un cliente. Se reconoce por FirmaEncabezados (SHA-256 de los
 -- encabezados normalizados y en orden); si llega un Excel con la misma firma se aplica la plantilla sin llamar a la IA.
 -- Encabezados y Columnas son JSON. Complementa a tbl_diccionario_cliente (vocabulario término por término, pista para la IA
@@ -1000,6 +1031,8 @@ CREATE INDEX [IX_audit_log_UsuarioId] ON [dbo].[tbl_audit_log] ([UsuarioId]);
 CREATE UNIQUE INDEX [IX_clientes_Nit] ON [dbo].[tbl_clientes] ([Nit]);
 CREATE UNIQUE INDEX [IX_diccionario_cliente_Unico] ON [dbo].[tbl_diccionario_cliente] ([ClienteId], [TerminoNormalizado], [Tipo], [Contexto]);
 CREATE INDEX [IX_diccionario_cliente_ClienteId_Tipo] ON [dbo].[tbl_diccionario_cliente] ([ClienteId], [Tipo]);
+CREATE UNIQUE INDEX [IX_desgloses_cliente_Texto] ON [dbo].[tbl_desgloses_cliente] ([ClienteId], [Campo], [TextoNormalizado]);
+CREATE UNIQUE INDEX [IX_instrucciones_desglose_cliente_Campo] ON [dbo].[tbl_instrucciones_desglose_cliente] ([ClienteId], [Campo]);
 CREATE UNIQUE INDEX [IX_mapeo_vehiculo_tarifario_TipoVehiculo] ON [dbo].[tbl_mapeo_vehiculo_tarifario] ([TipoVehiculo]);
 CREATE UNIQUE INDEX [IX_plantillas_mapeo_cliente_Firma] ON [dbo].[tbl_plantillas_mapeo_cliente] ([ClienteId], [FirmaEncabezados]);
 CREATE INDEX [IX_recetas_lectura_cliente_ClienteId] ON [dbo].[tbl_recetas_lectura_cliente] ([ClienteId]);
@@ -1111,6 +1144,8 @@ ALTER TABLE [dbo].[tbl_servicios_conexos] ADD CONSTRAINT [FK_servicios_conexos_m
 ALTER TABLE [dbo].[tbl_servicios_conexos_zonas] ADD CONSTRAINT [FK_servicios_conexos_zonas_servicios_conexos_ServicioConexoId] FOREIGN KEY ([ServicioConexoId]) REFERENCES [dbo].[tbl_servicios_conexos] ([Id]) ON DELETE CASCADE;
 ALTER TABLE [dbo].[tbl_solicitudes] ADD CONSTRAINT [FK_solicitudes_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_diccionario_cliente] ADD CONSTRAINT [FK_diccionario_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
+ALTER TABLE [dbo].[tbl_desgloses_cliente] ADD CONSTRAINT [FK_desgloses_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
+ALTER TABLE [dbo].[tbl_instrucciones_desglose_cliente] ADD CONSTRAINT [FK_instrucciones_desglose_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_plantillas_mapeo_cliente] ADD CONSTRAINT [FK_plantillas_mapeo_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 ALTER TABLE [dbo].[tbl_recetas_lectura_cliente] ADD CONSTRAINT [FK_recetas_lectura_cliente_clientes_ClienteId] FOREIGN KEY ([ClienteId]) REFERENCES [dbo].[tbl_clientes] ([Id]);
 -- Apunta al índice único IX_mapeo_vehiculo_tarifario_TipoVehiculo, no a la llave primaria.

@@ -57,6 +57,11 @@ public class clsRolesPorEndpointTests(clsApiFixture fx)
             new("GET recetas-lectura", HttpMethod.Get, "/api/captura-solicitudes/recetas-lectura", ["Comercial", "Admin"]),
             new("DELETE recetas-lectura", HttpMethod.Delete, $"/api/captura-solicitudes/recetas-lectura/{Inexistente}", ["Comercial", "Admin"]),
 
+            // ---- desglose de columnas mezcladas: lo usa quien importa archivos
+            new("POST desglosar-valores", HttpMethod.Post, "/api/captura-solicitudes/desglosar-valores", ["Comercial", "Admin"], new { }),
+            new("GET desgloses-cliente", HttpMethod.Get, "/api/captura-solicitudes/desgloses-cliente", ["Comercial", "Admin"]),
+            new("PUT desgloses-cliente", HttpMethod.Put, "/api/captura-solicitudes/desgloses-cliente", ["Comercial", "Admin"], new { }),
+
             // ---- cotizaciones: AdminBiblioteca no entra
             new("Cotizaciones GET /{id}", HttpMethod.Get, $"/api/cotizaciones/{Inexistente}", Mesa),
             new("Cotizaciones POST", HttpMethod.Post, "/api/cotizaciones", CosteoYCubicador, new { }),
