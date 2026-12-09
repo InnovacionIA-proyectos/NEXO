@@ -90,7 +90,7 @@ public sealed class clsNormalizarValoresQueryHandler(
                 CampoVehiculo => ReglasDeVehiculo(e.Normalizado, valoresDelCliente, aliasVehiculo, catalogoVehiculos),
                 CampoCarroceria => ReglasDeCarroceria(e.Normalizado, valoresDelCliente, carrocerias),
                 CampoLineaNegocio => ReglasDeLineaNegocio(e.Normalizado, valoresDelCliente),
-                _ => ReglasDeCiudad(e.Texto, catalogoCiudades!),
+                _ => ReglasDeCiudad(e.Texto, e.Normalizado, valoresDelCliente, catalogoCiudades!),
             };
             porClave[clave] = resolucion;
             if (resolucion.Estado != SinResolver) continue;
@@ -279,8 +279,13 @@ public sealed class clsNormalizarValoresQueryHandler(
         new(Resuelto, m.CodigoDane, $"{m.Municipio}, {m.Departamento}", m.Id, origen, 1, null);
 
     private static (Resolucion, IReadOnlyList<clsPromptNormalizacion.Opcion>?, IReadOnlyList<clsMunicipio>?) ReglasDeCiudad(
-        string texto, CatalogoCiudades catalogo)
+        string texto, string normalizado, Dictionary<(string Campo, string Termino), string> valoresDelCliente, CatalogoCiudades catalogo)
     {
+        // Lo que el cliente ya dijo manda sobre todas las reglas (incluso un código DANE escrito en el texto) y resuelve también los nombres ambiguos. El diccionario guarda el código DANE,
+        // nunca el nombre; si ese código ya no está en el catálogo se siguen las reglas de siempre.
+        if (valoresDelCliente.TryGetValue((CampoCiudad, normalizado), out var codigoGuardado) && catalogo.PorCodigoDane.TryGetValue(codigoGuardado.Trim(), out var delDiccionario))
+            return (DeMunicipio(delDiccionario, "diccionario"), null, null);
+
         // Un código DANE (el de 5 dígitos es el del municipio; el del catálogo lleva «000» de centro poblado).
         var solo = texto.Replace(" ", string.Empty).Replace(".", string.Empty);
         if (CodigoDane.IsMatch(solo))

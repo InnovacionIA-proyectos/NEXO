@@ -40,6 +40,9 @@ public sealed class clsEfDiccionarioClienteRepository(clsNexoDbContext db) : IDi
     public Task<bool> ClienteExisteAsync(Guid clienteId, CancellationToken ct) =>
         db.Clientes.AsNoTracking().AnyAsync(c => c.Id == clienteId, ct);
 
+    public async Task<IReadOnlyList<clsTerminoCliente>> ValoresParaEditarAsync(Guid clienteId, CancellationToken ct) =>
+        await db.TerminosCliente.Where(t => t.ClienteId == clienteId && t.Tipo == clsTerminoCliente.TipoValor).ToListAsync(ct);
+
     public void Agregar(clsTerminoCliente termino) => db.TerminosCliente.Add(termino);
 
     public void Eliminar(clsTerminoCliente termino) => db.TerminosCliente.Remove(termino);

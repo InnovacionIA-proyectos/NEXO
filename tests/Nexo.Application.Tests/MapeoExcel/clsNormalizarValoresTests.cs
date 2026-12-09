@@ -405,6 +405,81 @@ public class clsNormalizarValoresTests
         Assert.Equal(1, r.TotalDistintos);
         Assert.All(r.Valores, v => Assert.Equal(("ciudad", 3), (v.Campo, v.MunicipioId)));
     }
+
+    // ---------------------------------------------------------------- la ciudad del diccionario del cliente
+
+    [Fact]
+    public async Task Una_ciudad_que_el_cliente_tiene_en_su_diccionario_se_resuelve_con_origen_diccionario_sin_IA()
+    {
+        ConDiccionario(Valor("BODEGA NORTE-VIA ANTIGUA", "ciudad", "05001000", Cliente));
+
+        var r = await Manejador().Handle(Consulta(Cliente, V("ciudad", "bodega norte-via antigua")));
+
+        var v = Assert.Single(r.Valores);
+        Assert.Equal(("resuelto", "05001000", "diccionario", 2, 1.0), (v.Estado, v.Codigo, v.Origen, v.MunicipioId, v.Confianza));
+        Assert.Equal("Medellín, Antioquia", v.Descripcion);
+        NoSeLlamoALaIa();
+    }
+
+    [Fact]
+    public async Task El_diccionario_resuelve_tambien_un_nombre_ambiguo_porque_el_cliente_ya_dijo_cual_es()
+    {
+        ConDiccionario(Valor("Santa Rosa", "ciudad", "05697000", Cliente));
+
+        var sin = await Manejador().Handle(Consulta(null, V("ciudad", "Santa Rosa")));
+        var con = await Manejador().Handle(Consulta(Cliente, V("ciudad", "Santa Rosa")));
+
+        Assert.Equal("ambiguo", Assert.Single(sin.Valores).Estado);
+        var v = Assert.Single(con.Valores);
+        Assert.Equal(("resuelto", 6, "diccionario"), (v.Estado, v.MunicipioId, v.Origen));
+        Assert.Equal("Santa Rosa, Antioquia", v.Descripcion);
+    }
+
+    [Fact]
+    public async Task El_diccionario_va_antes_que_todas_las_reglas_incluso_un_codigo_DANE_escrito_en_el_texto()
+    {
+        ConDiccionario(Valor("05001", "ciudad", "76001000", Cliente));
+
+        var v = Assert.Single((await Manejador().Handle(Consulta(Cliente, V("ciudad", "05001")))).Valores);
+
+        Assert.Equal(("resuelto", "76001000", "diccionario"), (v.Estado, v.Codigo, v.Origen));
+    }
+
+    [Fact]
+    public async Task Si_el_codigo_guardado_ya_no_esta_en_el_catalogo_se_siguen_las_reglas_de_siempre()
+    {
+        // Un código que ya no existe y otro que es de Venezuela: ninguno vale, y «Cali» se resuelve por su nombre.
+        ConDiccionario(Valor("Cali", "ciudad", "12345000", Cliente), Valor("Medellín", "ciudad", "99999000", Cliente));
+
+        var r = await Manejador().Handle(Consulta(Cliente, V("ciudad", "Cali"), V("ciudad", "Medellín")));
+
+        Assert.Equal(["catalogo", "catalogo"], r.Valores.Select(v => v.Origen));
+        Assert.Equal([3, 2], r.Valores.Select(v => v.MunicipioId));
+    }
+
+    [Fact]
+    public async Task La_ciudad_de_otro_cliente_no_se_toma_y_sin_cliente_solo_valen_las_generales()
+    {
+        ConDiccionario(Valor("Bodega", "ciudad", "76001000", OtroCliente), Valor("Muelle", "ciudad", "08001000"));
+
+        var r = await Manejador().Handle(Consulta(Cliente, V("ciudad", "Bodega"), V("ciudad", "Muelle")));
+        var sinCliente = await Manejador().Handle(Consulta(null, V("ciudad", "Bodega"), V("ciudad", "Muelle")));
+
+        Assert.Equal("sin_resolver", r.Valores[0].Estado);                       // la de otro cliente
+        Assert.Equal(("resuelto", 8, "diccionario"), (r.Valores[1].Estado, r.Valores[1].MunicipioId, r.Valores[1].Origen));   // la general
+        Assert.Equal("sin_resolver", sinCliente.Valores[0].Estado);
+        Assert.Equal("diccionario", sinCliente.Valores[1].Origen);
+    }
+
+    [Fact]
+    public async Task Si_el_cliente_y_el_general_tienen_el_mismo_termino_manda_el_del_cliente()
+    {
+        ConDiccionario(Valor("Bodega", "ciudad", "76001000"), Valor("Bodega", "ciudad", "05001000", Cliente));
+
+        var v = Assert.Single((await Manejador().Handle(Consulta(Cliente, V("ciudad", "Bodega")))).Valores);
+
+        Assert.Equal(("05001000", "diccionario"), (v.Codigo, v.Origen));
+    }
 }
 
 public class clsSimilitudDeTextoTests

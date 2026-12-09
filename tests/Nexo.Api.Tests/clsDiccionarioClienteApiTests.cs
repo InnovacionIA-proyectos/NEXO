@@ -29,6 +29,99 @@ public class clsDiccionarioClienteApiTests(clsApiFixture fx)
 
     private static async Task<JsonElement> Cuerpo(HttpResponseMessage r) => await r.Json();
 
+    // ---------------------------------------------------------------- ciudades y guardar varios valores
+
+    [Fact]
+    public async Task Una_ciudad_se_guarda_con_el_DANE_de_8_digitos_y_un_nombre_o_un_codigo_que_no_es_de_Colombia_se_rechaza()
+    {
+        var marca = Marca();
+        try
+        {
+            using var c = fx.Client("Comercial");
+            var cliente = ClienteExistente();
+
+            var ok = await c.PostAsJsonAsync(Ruta, Termino($"{marca} bodega", "valor", "05001", cliente, "ciudad"));
+            Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
+            Assert.Equal("05001000", (await Cuerpo(ok)).GetProperty("concepto").GetString());
+
+            var nombre = await c.PostAsJsonAsync(Ruta, Termino($"{marca} nombre", "valor", "Medellín", cliente, "ciudad"));
+            Assert.Equal(HttpStatusCode.BadRequest, nombre.StatusCode);
+            Assert.Equal("CODIGO_DANE_INVALIDO", (await Cuerpo(nombre)).GetProperty("code").GetString());
+
+            var inexistente = await c.PostAsJsonAsync(Ruta, Termino($"{marca} nada", "valor", "00000", cliente, "ciudad"));
+            Assert.Equal(HttpStatusCode.BadRequest, inexistente.StatusCode);
+            Assert.Equal("MUNICIPIO_NO_ENCONTRADO", (await Cuerpo(inexistente)).GetProperty("code").GetString());
+
+            var opciones = await (await c.GetAsync($"{Ruta}/opciones")).Json();
+            Assert.Contains("ciudad", opciones.GetProperty("contextos").EnumerateArray().Select(x => x.GetString()));
+        }
+        finally { Limpiar(marca); }
+    }
+
+    [Fact]
+    public async Task El_PUT_de_varios_valores_crea_actualiza_cuenta_los_iguales_y_devuelve_los_malos_sin_dejar_de_guardar_los_buenos()
+    {
+        var marca = Marca();
+        try
+        {
+            using var c = fx.Client("Comercial");
+            var cliente = ClienteExistente();
+            var primero = await c.PutAsJsonAsync($"{Ruta}/valores", new
+            {
+                clienteId = cliente,
+                valores = new object?[]
+                {
+                    new { termino = $"{marca} bodega", contexto = "ciudad", concepto = "05001" },
+                    new { termino = $"{marca} turbo", contexto = "tipoVehiculo", concepto = "2L2" },
+                    new { termino = $"{marca} pueblo", contexto = "ciudad", concepto = "Pueblo" },
+                    null,
+                },
+            });
+
+            Assert.Equal(HttpStatusCode.OK, primero.StatusCode);
+            var a = await Cuerpo(primero);
+            Assert.Equal((2, 0, 0), (a.GetProperty("creados").GetInt32(), a.GetProperty("actualizados").GetInt32(), a.GetProperty("sinCambios").GetInt32()));
+            var errores = a.GetProperty("errores").EnumerateArray().ToList();
+            Assert.Equal(new[] { (2, "CODIGO_DANE_INVALIDO"), (3, "TERMINO_REQUERIDO") }, errores.Select(e => (e.GetProperty("indice").GetInt32(), e.GetProperty("codigo").GetString()!)).ToArray());
+
+            var segundo = await Cuerpo(await c.PutAsJsonAsync($"{Ruta}/valores", new
+            {
+                clienteId = cliente,
+                valores = new[]
+                {
+                    new { termino = $"{marca} BODEGA", contexto = "ciudad", concepto = "05001" },
+                    new { termino = $"{marca} turbo", contexto = "tipoVehiculo", concepto = "C2" },
+                },
+            }));
+            Assert.Equal((0, 1, 1), (segundo.GetProperty("creados").GetInt32(), segundo.GetProperty("actualizados").GetInt32(), segundo.GetProperty("sinCambios").GetInt32()));
+            Assert.Equal(2, fx.WithDb(db => db.TerminosCliente.Count(t => t.Termino.StartsWith(marca))));
+            // Cada cambio queda auditado: la segunda llamada actualizó un término (y el otro estaba igual).
+            Assert.Equal(1, fx.WithDb(db => db.AuditLogs.Count(l => l.Entidad == "diccionario_cliente" && l.Accion == "editar_termino"
+                && db.TerminosCliente.Any(t => t.Id == l.EntidadId && t.Termino.StartsWith(marca)))));
+        }
+        finally { Limpiar(marca); }
+    }
+
+    [Fact]
+    public async Task El_PUT_de_varios_valores_valida_el_cliente_y_el_tope()
+    {
+        using var c = fx.Client("Comercial");
+        var valores = new[] { new { termino = "x", contexto = "tipoVehiculo", concepto = "2L2" } };
+
+        var ninguno = await c.PutAsJsonAsync($"{Ruta}/valores", new { valores });
+        Assert.Equal("CLIENTE_REQUERIDO", (await Cuerpo(ninguno)).GetProperty("code").GetString());
+
+        var inexistente = await c.PutAsJsonAsync($"{Ruta}/valores", new { clienteId = Guid.NewGuid(), valores });
+        Assert.Equal("CLIENTE_NO_ENCONTRADO", (await Cuerpo(inexistente)).GetProperty("code").GetString());
+
+        var demasiados = await c.PutAsJsonAsync($"{Ruta}/valores", new { clienteId = ClienteExistente(), valores = Enumerable.Range(0, 501).Select(i => new { termino = $"t{i}", contexto = "tipoVehiculo", concepto = "2L2" }) });
+        Assert.Equal(HttpStatusCode.BadRequest, demasiados.StatusCode);
+        Assert.Equal("VALIDATION_ERROR", (await Cuerpo(demasiados)).GetProperty("code").GetString());
+
+        var vacia = await Cuerpo(await c.PutAsJsonAsync($"{Ruta}/valores", new { clienteId = ClienteExistente(), valores = Array.Empty<object>() }));
+        Assert.Equal(0, vacia.GetProperty("creados").GetInt32());
+    }
+
     // ---------------------------------------------------------------- roles
 
     [Fact]

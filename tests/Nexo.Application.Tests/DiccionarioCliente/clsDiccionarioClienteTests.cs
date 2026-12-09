@@ -43,9 +43,9 @@ public class clsDiccionarioClienteTests
     }
 
     private clsClienteDeImportacion Importacion() => new(_clientes.Object, _dw.Object, _prospectos.Object);
-    private clsCrearTerminoClienteCommandHandler Crear() => new(_repo.Object, _auditoria.Object, _usuario.Object, _uow.Object, Importacion());
+    private clsCrearTerminoClienteCommandHandler Crear() => new(_repo.Object, _auditoria.Object, _usuario.Object, _uow.Object, Importacion(), new Mock<IMunicipiosRepository>().Object);
     private clsEditarTerminoClienteCommandHandler Editar() =>
-        new(_repo.Object, _auditoria.Object, _usuario.Object, _uow.Object, TimeProvider.System);
+        new(_repo.Object, _auditoria.Object, _usuario.Object, _uow.Object, TimeProvider.System, new Mock<IMunicipiosRepository>().Object);
 
     private void ClienteLocal(string nit, Guid id) =>
         _clientes.Setup(c => c.ObtenerPorNitAsync(nit, It.IsAny<CancellationToken>())).ReturnsAsync(new clsCliente { Id = id, Nombre = "Local", Nit = nit });
