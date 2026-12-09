@@ -1355,6 +1355,7 @@ La persona revisa la vista previa, corrige con una frase si hace falta y confirm
 | `clienteNit` | *opcional* | string | Máx. 30. Solo **busca** el cliente local: no lo crea. Sin cliente no se busca formato guardado |
 | `instrucciones` | *opcional* | string | Máx. 4000. Lo que la persona explica o corrige, en lenguaje natural («el escenario está en la celda A2», «no uses la hoja Resumen»). **Siempre consulta a la IA** |
 | `receta` | *opcional* | string (JSON) | La `receta` de una lectura anterior. **Sola** se ejecuta tal cual, sin IA (la persona la ajustó a mano). **Con `instrucciones`** la IA la toma de base y la ajusta |
+| `hojas` | *opcional* | string (uno por hoja) | Las hojas que se van a usar: un campo `hojas` por cada una (`hojas=Norte`, `hojas=Sur`). Se comparan sin mayúsculas, tildes ni espacios de más; los vacíos y los repetidos se ignoran (si todos vienen vacíos es como no enviar `hojas`). Ver «Elegir las hojas» abajo |
 
 Qué receta se usa, en este orden:
 1. `receta` sin `instrucciones` → se ejecuta tal cual (`origenReceta = "manual"`). Sin IA.
@@ -1374,8 +1375,8 @@ interface LecturaEstructuraDto {
   iaUsada: boolean
   motivoSinIa: string | null          // 'RECETA_GUARDADA' | 'SIN_INSTRUCCION' | 'IA_DESACTIVADA' | 'IA_RESPUESTA_INVALIDA' | código del proveedor | null
   receta: RecetaLectura               // la que se ejecutó: se reenvía en `receta` para ajustarla o guardarla
-  resumen: string | null              // cómo entendió el archivo la IA, en lenguaje sencillo
-  dudas: string[]                     // preguntas que la persona puede responder con una instrucción
+  resumen: string | null              // una frase de máximo 25 palabras: qué rutas y servicios trae el archivo
+  dudas: string[]                     // máximo 3 preguntas de una línea que la persona puede responder con una instrucción
   hojasDelArchivo: { nombre: string, oculta: boolean, filas: number, columnas: number, usada: boolean }[]
   tablas: HojaExcelDto[]              // el mismo DTO de analizar-excel (§2); las filas ya son las que salen de la receta, máx. 5000 por tabla
   avisos: string[]
@@ -1413,10 +1414,18 @@ interface RecetaLectura {
   - Solo se parte la columna indicada (la `/` también está en las fechas). Un nombre que ya tiene otra columna se distingue con un número y se avisa. Una receta guardada con `separar` se reaplica sin IA a un archivo del mismo formato.
   - **Errores** (`400 RECETA_INVALIDA`): columna inexistente o que no se lee en la hoja, separador vacío o que no se entiende, menos de 2 o más de 10 nombres, nombres repetidos o que chocan con otras columnas que la receta nombra, la misma columna dos veces, más de 20 separaciones por hoja.
   - La conversión `dividir_origen_destino` de `aplicar-mapeo` se mantiene como está.
+- **Elegir las hojas** (`hojas`, opcional: sin él todo funciona como siempre). En un archivo de varias hojas la persona escoge cuáles usar y no se gastan tokens en las demás:
+  - La IA recibe **solo** las hojas elegidas (también la lectura simple sin IA). La comparación con los formatos guardados del cliente sigue usando el archivo completo.
+  - Un formato guardado se usa sin IA solo si lee **todas** las hojas elegidas. Si no, se sigue como cuando el formato cambió: con parecido ≥ 50 % la IA lo recibe de base (con sus instrucciones guardadas) y la respuesta trae `cambios`; si la IA falla se usa ese formato restringido a las hojas elegidas; con parecido menor es como si no hubiera formato.
+  - La `receta` que sale deja con `usar: false` las hojas no elegidas que leería (una entrada propia se reemplaza; si las leía el comodín `*` se agrega una entrada propia y el comodín queda como está). Así `tablas` solo trae las hojas elegidas y la receta que el front guarde como formato ya excluye las demás.
+  - `hojasDelArchivo` sigue listando **todas** las hojas; las no elegidas salen con `usada: false`.
+  - Una hoja que no existe → `400 HOJA_NO_EXISTE`, sin llamar a la IA: «La hoja «X» no está en el archivo.» o, con varias, «Estas hojas no están en el archivo: «X», «Y».».
+  - Con `receta` **sin** `instrucciones`, `hojas` se ignora del todo (ni se valida: una hoja que no existe no da error): la receta se ejecuta tal cual. Con `receta` + `instrucciones`, `hojas` sí aplica.
+- **Respuesta corta de la IA**: `resumen` es una sola frase de máximo 25 palabras, en lenguaje de negocio (qué rutas y servicios trae el archivo, sin letras de columna, números de fila ni hojas descartadas) y `dudas` trae como máximo 3 preguntas de una línea (si la IA manda más, se quedan las 3 primeras).
 - **Cómo usar `tablas`**: cada elemento es una hoja lista para el flujo de siempre: `sugerir-mapeo` recibe `encabezados` y `filas` de **una** tabla. `filaEncabezado` es la fila del archivo (o 0 si la receta no tiene encabezado).
 - **Cómo corregir**: la persona escribe lo que ve mal y el front llama otra vez con `instrucciones` + `receta` (la que acaba de recibir) + el mismo archivo. La IA ajusta lo mínimo. La conversación es del front: aquí no se guarda historial.
 - **Cuándo mostrar qué**: `resumen` y `dudas` solo vienen con la IA. Con `origenReceta = "guardada"` basta con mostrar la vista previa y un botón de confirmar. Si `cambios` no es null, mostrar qué cambió respecto al formato anterior.
-- **Errores**: `400 ARCHIVO_REQUERIDO` · `400 FORMATO_NO_SOPORTADO` · `400 EXCEL_INVALIDO` · `400 EXCEL_SIN_DATOS` · `400 INSTRUCCIONES_DEMASIADO_LARGAS` · `400 RECETA_INVALIDA` (JSON mal formado o una receta que no se puede ejecutar; el mensaje dice qué).
+- **Errores**: `400 ARCHIVO_REQUERIDO` · `400 FORMATO_NO_SOPORTADO` · `400 EXCEL_INVALIDO` · `400 EXCEL_SIN_DATOS` · `400 INSTRUCCIONES_DEMASIADO_LARGAS` · `400 HOJA_NO_EXISTE` · `400 RECETA_INVALIDA` (JSON mal formado o una receta que no se puede ejecutar; el mensaje dice qué).
   La falta de IA **no** es un error.
 
 #### `/api/captura-solicitudes/recetas-lectura` — formatos de Excel guardados por cliente

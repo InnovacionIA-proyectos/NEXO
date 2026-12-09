@@ -28,6 +28,9 @@ public class clsLeerEstructuraRequest
 
     /// <summary>La receta (JSON) de una lectura anterior. Sola, se ejecuta tal cual sin IA; con <c>instrucciones</c>, la IA la ajusta.</summary>
     public string? Receta { get; set; }
+
+    /// <summary>Las hojas que se van a usar (un campo <c>hojas</c> por cada una): la IA recibe solo esas y la receta deja las demás sin usar. Una que no existe responde 400 <c>HOJA_NO_EXISTE</c>. Con <c>receta</c> sin <c>instrucciones</c> se ignora.</summary>
+    public List<string>? Hojas { get; set; }
 }
 
 /// <summary>Guarda como formato del cliente la receta confirmada. Se envía como <c>multipart/form-data</c>.</summary>
@@ -86,7 +89,7 @@ public class clsRecetasLecturaController(
     {
         await using var stream = clsExcelUpload.AbrirValidado(req.Archivo);
         return Ok(await leer.Handle(new clsLeerEstructuraCommand(
-            stream, req.Archivo.FileName, req.ClienteId, req.ClienteNit, req.Instrucciones, req.Receta), ct));
+            stream, req.Archivo.FileName, req.ClienteId, req.ClienteNit, req.Instrucciones, req.Receta, req.Hojas), ct));
     }
 
     /// <summary>
