@@ -42,6 +42,32 @@ public class clsCrearTerminoClienteRequest
     public bool Activo { get; set; } = true;
 }
 
+/// <summary>
+/// Guarda de una vez los valores que una persona confirmó para un cliente. Los campos de cada valor van SIN atributos de validación a propósito: un valor malo
+/// vuelve en <c>errores</c> con su posición y no tumba toda la llamada.
+/// </summary>
+public class clsGuardarValoresClienteRequest
+{
+    public Guid? ClienteId { get; set; }
+
+    /// <summary>NIT del cliente (con o sin puntos y dígito de verificación). Si no tiene cliente local se crea con los datos del DW.</summary>
+    [MaxLength(30)]
+    public string? ClienteNit { get; set; }
+
+    [Required, MaxLength(500)]
+    public List<clsValorClienteRequest?>? Valores { get; set; }
+}
+
+/// <summary>Un valor por guardar: sin <c>[Required]</c> ni <c>[MaxLength]</c> (los valida el handler, valor por valor).</summary>
+public class clsValorClienteRequest
+{
+    public string? Termino { get; set; }
+
+    public string? Contexto { get; set; }
+
+    public string? Concepto { get; set; }
+}
+
 /// <summary>Reemplaza los campos editables de un término; el cliente no cambia.</summary>
 public class clsEditarTerminoClienteRequest
 {
@@ -75,6 +101,7 @@ public class clsDiccionarioClienteController(
     IQueryHandler<clsObtenerOpcionesDiccionarioClienteQuery, clsOpcionesDiccionarioClienteDto> opciones,
     ICommandHandler<clsCrearTerminoClienteCommand, clsTerminoClienteDto> crear,
     ICommandHandler<clsEditarTerminoClienteCommand, clsTerminoClienteDto> editar,
+    ICommandHandler<clsGuardarValoresClienteCommand, clsGuardarValoresClienteResultDto> guardarValores,
     ICommandHandler<clsEliminarTerminoClienteCommand, Unit> eliminar)
     : ControllerBase
 {
@@ -129,6 +156,18 @@ public class clsDiccionarioClienteController(
     public async Task<ActionResult<clsTerminoClienteDto>> Editar(Guid id, [FromBody] clsEditarTerminoClienteRequest req, CancellationToken ct = default)
         => Ok(await editar.Handle(
             new clsEditarTerminoClienteCommand(id, req.Termino, req.Tipo, req.Concepto, req.Contexto, req.Ejemplo, req.Activo), ct));
+
+    /// <summary>
+    /// Guarda de una vez los valores (tipo <c>valor</c>) de un cliente: crea los nuevos, actualiza (y reactiva) los que cambiaron de concepto y cuenta los que ya estaban igual. No es todo o nada: los valores
+    /// que no pasan la validación vuelven en <c>errores</c> con su posición y los demás se guardan. Hasta 500 valores; el cliente por <c>clienteId</c> o <c>clienteNit</c>.
+    /// </summary>
+    [HttpPut("valores")]
+    [Authorize(Roles = RolesEscritura)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<clsGuardarValoresClienteResultDto>> GuardarValores([FromBody] clsGuardarValoresClienteRequest req, CancellationToken ct = default)
+        => Ok(await guardarValores.Handle(new clsGuardarValoresClienteCommand(
+            req.ClienteId, req.ClienteNit, req.Valores?.Select(v => v is null ? null : new clsValorClienteInput(v.Termino, v.Contexto, v.Concepto)).ToList()), ct));
 
     /// <summary>Borra un término. 204; 404 si no existe.</summary>
     [HttpDelete("{id:guid}")]

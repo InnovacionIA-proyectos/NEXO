@@ -31,9 +31,12 @@ public class clsTerminoCliente
     /// <summary>Unidades de peso canónicas a las que se traduce la del cliente.</summary>
     public static readonly IReadOnlyList<string> Unidades = ["kg", "t"];
 
+    /// <summary>Contexto de un valor que es una ciudad: su concepto es el código DANE del municipio (8 dígitos), nunca el nombre.</summary>
+    public const string ContextoCiudad = "ciudad";
+
     /// <summary>Campos categóricos a los que puede pertenecer un valor.</summary>
     public static readonly IReadOnlyList<string> Contextos =
-        ["tipoVehiculo", "carroceria", "tipologia", "lineaNegocio", "claseViaje", "claseContenedor", "codigoTipoMercancia"];
+        ["tipoVehiculo", "carroceria", "tipologia", "lineaNegocio", "claseViaje", "claseContenedor", "codigoTipoMercancia", ContextoCiudad];
 
     public Guid Id { get; set; } = Guid.NewGuid();
 
@@ -49,7 +52,7 @@ public class clsTerminoCliente
     /// <summary><see cref="TipoColumna"/>, <see cref="TipoUnidad"/> o <see cref="TipoValor"/>.</summary>
     public string Tipo { get; set; } = null!;
 
-    /// <summary>Columna: campo de NEXO · unidad: kg o t · valor: valor de NEXO.</summary>
+    /// <summary>Columna: campo de NEXO · unidad: kg o t · valor: valor de NEXO (en el contexto <see cref="ContextoCiudad"/>, el código DANE de 8 dígitos).</summary>
     public string Concepto { get; set; } = null!;
 
     /// <summary>Solo para <see cref="TipoValor"/>: el campo al que pertenece el valor.</summary>

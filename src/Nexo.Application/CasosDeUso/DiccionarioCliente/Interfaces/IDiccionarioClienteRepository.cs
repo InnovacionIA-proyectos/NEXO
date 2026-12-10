@@ -22,6 +22,9 @@ public interface IDiccionarioClienteRepository
 
     Task<bool> ClienteExisteAsync(Guid clienteId, CancellationToken ct);
 
+    /// <summary>Con seguimiento y de una sola vez: los términos de tipo valor de un cliente (activos o no), para guardar varios sin una consulta por término.</summary>
+    Task<IReadOnlyList<clsTerminoCliente>> ValoresParaEditarAsync(Guid clienteId, CancellationToken ct);
+
     void Agregar(clsTerminoCliente termino);
     void Eliminar(clsTerminoCliente termino);
 

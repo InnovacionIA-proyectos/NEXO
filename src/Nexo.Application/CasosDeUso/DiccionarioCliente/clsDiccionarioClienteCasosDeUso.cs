@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Nexo.Application.CasosDeUso.DiccionarioCliente.DTOs;
 using Nexo.Application.CasosDeUso.DiccionarioCliente.Interfaces;
+using System.Text.RegularExpressions;
 using Nexo.Application.CasosDeUso.Solicitudes;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Exceptions;
@@ -17,6 +19,33 @@ internal static class clsDiccionarioClienteReglas
     public const int MaxTermino = 200;
     public const int MaxConcepto = 100;
     public const int MaxEjemplo = 500;
+
+    private static readonly Regex CodigoDane = new(@"^\d{5}$|^\d{8}$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// El código DANE de una ciudad guardado siempre con 8 dígitos: se aceptan 5 u 8, sin espacios ni puntos («05.361» vale) y el de 5 lleva «000» al final (05361 → 05361000).
+    /// </summary>
+    public static string NormalizarDane(string concepto)
+    {
+        var solo = concepto.Replace(" ", string.Empty).Replace(".", string.Empty);
+        if (!CodigoDane.IsMatch(solo))
+            throw new clsValidationFailedException("CODIGO_DANE_INVALIDO", $"'{concepto}' no es un código DANE: usa 5 u 8 dígitos (el nombre de la ciudad no se guarda).");
+        return solo.Length == 5 ? solo + "000" : solo;
+    }
+
+    /// <summary>Los códigos DANE (sin espacios a los lados) de los municipios de Colombia: el único catálogo contra el que vale la ciudad de un diccionario.</summary>
+    public static async Task<HashSet<string>> CodigosDaneDeColombiaAsync(IMunicipiosRepository municipios, CancellationToken ct) =>
+        (await municipios.ListarAsync(ct)).Where(m => m.Pais == "CO").Select(m => m.CodigoDane.Trim()).ToHashSet();
+
+    public static clsValidationFailedException MunicipioNoEncontrado(string codigoDane) => new("MUNICIPIO_NO_ENCONTRADO",
+        $"El código DANE {codigoDane} no está en el catálogo de municipios de Colombia.");
+
+    /// <summary>Una ciudad (término de tipo valor con contexto ciudad): el municipio tiene que existir en Colombia.</summary>
+    public static async Task ExigirMunicipioSiEsCiudadAsync(IMunicipiosRepository municipios, string tipo, string? contexto, string concepto, CancellationToken ct)
+    {
+        if (tipo != clsTerminoCliente.TipoValor || contexto != clsTerminoCliente.ContextoCiudad) return;
+        if (!(await CodigosDaneDeColombiaAsync(municipios, ct)).Contains(concepto)) throw MunicipioNoEncontrado(concepto);
+    }
 
     public static clsTerminoClienteDto ADto(clsTerminoCliente t) => new(
         t.Id, t.ClienteId, t.Cliente?.Nombre, t.Termino, t.Tipo, t.Concepto, t.Contexto, t.Ejemplo, t.Activo, t.CreatedAt, t.UpdatedAt);
@@ -62,6 +91,8 @@ internal static class clsDiccionarioClienteReglas
                 contextoCanonico = clsTerminoCliente.Canonico(clsTerminoCliente.Contextos, contexto)
                     ?? throw new clsValidationFailedException("CONTEXTO_INVALIDO",
                         $"Un término de tipo valor necesita el campo al que pertenece. Valores válidos: {string.Join(", ", clsTerminoCliente.Contextos)}.");
+                // Una ciudad guarda el código DANE del municipio, nunca el nombre.
+                if (contextoCanonico == clsTerminoCliente.ContextoCiudad) conceptoLimpio = NormalizarDane(conceptoLimpio);
                 break;
         }
         if (tipoCanonico != clsTerminoCliente.TipoValor && !string.IsNullOrWhiteSpace(contexto))
@@ -139,7 +170,7 @@ public sealed record clsCrearTerminoClienteCommand(
 
 public sealed class clsCrearTerminoClienteCommandHandler(
     IDiccionarioClienteRepository repositorio, IAuditoriaPort auditoria, ICurrentUserPort usuarioActual, IUnitOfWork uow,
-    clsClienteDeImportacion clienteDeImportacion)
+    clsClienteDeImportacion clienteDeImportacion, IMunicipiosRepository municipios)
     : ICommandHandler<clsCrearTerminoClienteCommand, clsTerminoClienteDto>
 {
     public Task<clsTerminoClienteDto> Handle(clsCrearTerminoClienteCommand command, CancellationToken ct = default) =>
@@ -149,6 +180,8 @@ public sealed class clsCrearTerminoClienteCommandHandler(
     {
         var (termino, normalizado, tipo, concepto, contexto, ejemplo) =
             clsDiccionarioClienteReglas.Validar(command.Termino, command.Tipo, command.Concepto, command.Contexto, command.Ejemplo);
+        // Las validaciones del DANE van antes que las del cliente.
+        await clsDiccionarioClienteReglas.ExigirMunicipioSiEsCiudadAsync(municipios, tipo, contexto, concepto, ct);
 
         var conNit = !string.IsNullOrWhiteSpace(command.ClienteNit);
         if (command.ClienteId is not null && conNit)
@@ -204,7 +237,8 @@ public sealed record clsEditarTerminoClienteCommand(
     : ICommand<clsTerminoClienteDto>;
 
 public sealed class clsEditarTerminoClienteCommandHandler(
-    IDiccionarioClienteRepository repositorio, IAuditoriaPort auditoria, ICurrentUserPort usuarioActual, IUnitOfWork uow, TimeProvider reloj)
+    IDiccionarioClienteRepository repositorio, IAuditoriaPort auditoria, ICurrentUserPort usuarioActual, IUnitOfWork uow, TimeProvider reloj,
+    IMunicipiosRepository municipios)
     : ICommandHandler<clsEditarTerminoClienteCommand, clsTerminoClienteDto>
 {
     public async Task<clsTerminoClienteDto> Handle(clsEditarTerminoClienteCommand command, CancellationToken ct = default)
@@ -214,6 +248,8 @@ public sealed class clsEditarTerminoClienteCommandHandler(
 
         var (termino, normalizado, tipo, concepto, contexto, ejemplo) =
             clsDiccionarioClienteReglas.Validar(command.Termino, command.Tipo, command.Concepto, command.Contexto, command.Ejemplo);
+        // Mientras el término quede como ciudad se vuelve a exigir el municipio, aunque el concepto no cambie (por ejemplo, solo para desactivarlo).
+        await clsDiccionarioClienteReglas.ExigirMunicipioSiEsCiudadAsync(municipios, tipo, contexto, concepto, ct);
 
         var existente = await repositorio.BuscarDuplicadoAsync(actual.ClienteId, normalizado, tipo, contexto, excluirId: actual.Id, ct);
         if (existente is not null) throw clsDiccionarioClienteReglas.Duplicado(existente);

@@ -92,6 +92,7 @@ public class clsRolesPorEndpointTests(clsApiFixture fx)
             new("Diccionario cliente POST", HttpMethod.Post, "/api/diccionario-cliente", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"], new { }),
             new("Diccionario cliente PUT", HttpMethod.Put, $"/api/diccionario-cliente/{Inexistente}", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"], new { }),
             new("Diccionario cliente DELETE", HttpMethod.Delete, $"/api/diccionario-cliente/{Inexistente}", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"]),
+            new("Diccionario cliente PUT valores", HttpMethod.Put, "/api/diccionario-cliente/valores", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"], new { }),
 
             // ---- Cubicador completo para AdminTarifas (#310); AdminBiblioteca no
             new("planes-cargue POST", HttpMethod.Post, "/api/planes-cargue", CosteoYCubicador, new { }),

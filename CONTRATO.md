@@ -304,6 +304,7 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 | `GET` | `/api/diccionario-cliente/opciones` | Todos |
 | `DELETE` | `/api/diccionario-cliente/{id}` | Comercial, AdminBiblioteca, AdminTarifas, Admin |
 | `PUT` | `/api/diccionario-cliente/{id}` | Comercial, AdminBiblioteca, AdminTarifas, Admin |
+| `PUT` | `/api/diccionario-cliente/valores` | Comercial, AdminBiblioteca, AdminTarifas, Admin |
 
 **§3.20 Rangos de peso**
 
@@ -1471,7 +1472,7 @@ Qué hace con cada celda (todo determinista; lo que no se entiende se reporta, n
 - `numero_coma_decimal`: `1.234,56` → 1234,56. Sin esta conversión un número se lee con punto decimal (`1234.56` o `1,234.56`); un `$` o `COP` delante se ignora.
 - `fecha` (campo `deadline`): día primero (`31/10/2026`, `31/10/2026 14:30`) o ISO (`2026-10-31`). Una fecha sin hora vale hasta las 23:59:59 de ese día en Colombia (UTC-5).
 - `exclusivo`, `consolidado`, `retornaContenedor`, `levanteContenedorDiferente`: `sí/si/s/x/1/true/verdadero/yes` o `no/n/0/false/falso`.
-- Los valores categóricos (`tipoVehiculo`, `carroceria`, `tipologia`, `lineaNegocio`, `claseViaje`, `claseContenedor`, `codigoTipoMercancia`) se traducen con los términos de tipo `valor` del diccionario (§3.19.1): lo del cliente manda sobre lo general; sin `clienteId` solo valen los generales. Lo que no está en el diccionario pasa tal cual.
+- Los valores categóricos (`tipoVehiculo`, `carroceria`, `tipologia`, `lineaNegocio`, `claseViaje`, `claseContenedor`, `codigoTipoMercancia`; la `ciudad` se guarda por código DANE y solo la usa `normalizar-valores`) se traducen con los términos de tipo `valor` del diccionario (§3.19.1): lo del cliente manda sobre lo general; sin `clienteId` solo valen los generales. Lo que no está en el diccionario pasa tal cual.
 - Una fila con **datos de carga** (`largoCm`, `anchoCm`, `altoCm`, `pesoKg`, `cantidad`, `descripcion`, `codigoTipoMercancia`) trae una posición: `cantidad` vale 1 si no se indica y largo, ancho, alto y peso por unidad son obligatorios.
 - Una fila sin dato alguno en las columnas usadas se salta sin error (`filasVacias`).
 
@@ -1527,7 +1528,8 @@ Cómo se resuelve, en este orden:
    `lineaNegocio`: el diccionario del cliente (`valor` con contexto `lineaNegocio`; su `concepto` debe ser una de las seis líneas, si no se ignora) → una de las seis líneas de NEXO escrita
    como tal (`Puerto a interior`, `puertoAInterior`…) → los únicos sinónimos inequívocos: `impo`/`importación` = Puerto a interior y `expo`/`exportación` = Interior a puerto.
    **«Inbound», «Outbound» y similares no tienen regla**: cada cliente los usa distinto, así que salen del diccionario del cliente o de la IA.
-   `ciudad`: un **código DANE** (5 dígitos, o los 8 del catálogo) → un **nombre de municipio de Colombia con las mismas palabras** (sin tildes, puntuación ni «D.C.»;
+   `ciudad`: **primero el diccionario del cliente** (`valor` con contexto `ciudad`: su `concepto` es el código DANE; si el código está en el catálogo → `resuelto`, `origen: "diccionario"`, con `codigo`, `descripcion` y `municipioId`, aunque el nombre sea ambiguo; si el código ya no está en el catálogo se siguen las reglas de abajo) →
+   un **código DANE** (5 dígitos, o los 8 del catálogo) → un **nombre de municipio de Colombia con las mismas palabras** (sin tildes, puntuación ni «D.C.»;
    `Bogota D.C.` = `Bogotá, D.C.`), usando el departamento si el texto lo trae (`Santa Rosa, Cauca`, `Santa Rosa (Antioquia)`). Lo del cliente manda sobre lo general;
    sin `clienteId` solo valen los generales.
 2. **Una sola llamada a la IA** por todos los textos distintos que siguen sin resolver (nunca una por fila), solo si hay una lista cerrada de dónde elegir: el catálogo
@@ -1575,6 +1577,7 @@ Casos:
 |---|---|---|
 | `Turbo` (alias global → `2L2`) | tipoVehiculo | `resuelto`, `alias` |
 | `Camión grande` (término del cliente → `3S3`) | tipoVehiculo | `resuelto`, `diccionario` (solo con su `clienteId`) |
+| `BODEGA NORTE-VIA ANTIGUA` (ciudad del cliente → DANE `05001000`) | ciudad | `resuelto`, `diccionario` (solo con su `clienteId`; antes de todas las reglas de ciudad, también para nombres ambiguos como «Santa Rosa») |
 | `3S3` · `Tractocamion 3S3` (idénticos al catálogo) | tipoVehiculo | `resuelto`, `catalogo` |
 | `Tractomula` (nadie lo mapeó) | tipoVehiculo | a la IA con el catálogo; si elige `3S3` con confianza ≥ 0.7 → `resuelto`, `ia`; si no → `sin_resolver` (en la captura, cuarentena) |
 | `furgon` (carrocería oficial `Furgón`) | carroceria | `resuelto`, `catalogo` |
@@ -2754,8 +2757,12 @@ que es **propio de un cliente** (y las columnas y unidades de sus archivos). Tre
 |---|---|---|---|
 | `columna` | Un encabezado del Excel del cliente | El campo de NEXO al que corresponde (`origen`, `destino`, `peso`, `tipoVehiculo`…, o `ignorar`) | no se usa |
 | `unidad` | Una unidad que usa el cliente | La unidad canónica: `kg` o `t` | no se usa |
-| `valor` | Un valor de una columna categórica | El valor de NEXO (por ejemplo `2_7`) | **obligatorio**: el campo al que pertenece (`tipoVehiculo`, `carroceria`, `tipologia`, `lineaNegocio`, `claseViaje`, `claseContenedor`, `codigoTipoMercancia`) |
+| `valor` | Un valor de una columna categórica | El valor de NEXO (por ejemplo `2_7`); en `ciudad`, el **código DANE** del municipio | **obligatorio**: el campo al que pertenece (`tipoVehiculo`, `carroceria`, `tipologia`, `lineaNegocio`, `claseViaje`, `claseContenedor`, `codigoTipoMercancia`, `ciudad`) |
 
+**Ciudades (`valor` con contexto `ciudad`).** Cuando un cliente escribe una ciudad a su manera («BODEGA NORTE-VIA ANTIGUA») y la persona la escoge, se guarda como término de tipo `valor` con contexto `ciudad` y como `concepto` el **código DANE** del municipio, **nunca el nombre**:
+se aceptan 5 u 8 dígitos (sin espacios ni puntos: «05.361» vale), se guarda siempre con 8 (5 dígitos + `000`: `05361` → `05361000`) y el código debe estar en `tbl_municipios` con `Pais = 'CO'`.
+Otro formato (un nombre, 4 dígitos…) → `400 CODIGO_DANE_INVALIDO`; un código que no está en Colombia → `400 MUNICIPIO_NO_ENCONTRADO`. Al editar se vuelve a exigir el municipio mientras el término siga siendo una ciudad (aunque solo se desactive);
+en el `POST` las validaciones del DANE van antes que las del cliente. Se puede crear una ciudad general (sin cliente) como cualquier otro término. `normalizar-valores` la usa antes de todas las reglas (§3.3).
 `clienteId` en `null` significa que el término aplica a **todos** los clientes. Los clientes del Data Warehouse no traen `clienteId` en `GET /api/captura-solicitudes/clientes`:
 para ellos se manda el **`clienteNit`** (con o sin puntos y dígito de verificación) en lugar del id, igual que en las plantillas de mapeo (§3.3).
 El `concepto` de un `valor` **no se valida contra el
@@ -2811,8 +2818,30 @@ interface TerminoClienteDto {
 
 - **→** `201 TerminoClienteDto` (`POST`) · `200 TerminoClienteDto` (`PUT`, reemplaza los campos editables)
 - **Errores**: `400 TERMINO_REQUERIDO` · `400 TIPO_TERMINO_INVALIDO` · `400 CONCEPTO_REQUERIDO` · `400 CAMPO_DESTINO_INVALIDO` · `400 UNIDAD_INVALIDA` ·
-  `400 CONTEXTO_INVALIDO` · `400 CONTEXTO_NO_APLICA` · `400 EJEMPLO_MUY_LARGO` · `400 CLIENTE_NO_ENCONTRADO` · `400 CLIENTE_NIT_INVALIDO` (el NIT no es de ningún cliente ni prospecto) ·
+  `400 CONTEXTO_INVALIDO` · `400 CONTEXTO_NO_APLICA` · `400 EJEMPLO_MUY_LARGO` · `400 CODIGO_DANE_INVALIDO` · `400 MUNICIPIO_NO_ENCONTRADO` (ciudades) · `400 CLIENTE_NO_ENCONTRADO` · `400 CLIENTE_NIT_INVALIDO` (el NIT no es de ningún cliente ni prospecto) ·
   `400 CLIENTE_AMBIGUO` (`clienteId` y `clienteNit` a la vez) · `409 TERMINO_DUPLICADO` (también cuando dos peticiones crean o editan el mismo término a la vez) · `404 TERMINO_NO_ENCONTRADO` (`PUT`)
+
+#### `PUT /api/diccionario-cliente/valores` — guardar varios valores de un cliente de una vez
+Para la ventana «Confirmar» de la importación: guarda de una vez lo que la persona corrigió (vehículos, carrocerías, ciudades…). Solo términos de tipo `valor` y solo del cliente (nunca generales).
+**No es todo o nada**: cada valor se valida por separado; los que no pasan vuelven en `errores` y los demás se guardan juntos en una sola transacción.
+
+```json
+{ "clienteId": "guid (o clienteNit)",
+  "valores": [ { "termino": "BODEGA NORTE-VIA ANTIGUA", "contexto": "ciudad", "concepto": "05001" },
+               { "termino": "TURBO 4.5", "contexto": "tipoVehiculo", "concepto": "2L2" } ] }
+```
+
+| Campo | | Tipo | Restricción |
+|---|---|---|---|
+| `clienteId` / `clienteNit` | uno de los dos | Guid / string | Los dos → `400 CLIENTE_AMBIGUO`; ninguno → `400 CLIENTE_REQUERIDO`; id inexistente → `400 CLIENTE_NO_ENCONTRADO`; NIT sin cliente local → se crea con los datos del DW; NIT inválido → `400 CLIENTE_NIT_INVALIDO`. `clienteNit` máx. 30 |
+| `valores` | **requerido** | lista | Puede ir vacía (responde 200 con todo en 0). Máximo 500: más → `400 VALIDATION_ERROR` (y `DEMASIADOS_VALORES` si se llama al handler sin pasar por la API) |
+| `termino`, `contexto`, `concepto` (de cada valor) | | string | Las mismas reglas de un término de tipo `valor` (incluidas las de ciudad). Sin atributos de validación: un valor malo no tumba la llamada |
+
+- **Upsert** por término normalizado + contexto: no estaba → se crea activo; estaba con otro concepto, o inactivo → se actualiza el concepto y queda activo (solo cambian `concepto`, `activo` y `updatedAt`; el término guardado y el ejemplo no se tocan); igual y activo → `sinCambios`. El concepto se compara exacto («2l2» contra «2L2» es un cambio).
+- **Repetidos** (mismo término normalizado y mismo contexto, sin distinguir mayúsculas): vale el último **válido**; cuentan una sola vez, así que `creados + actualizados + sinCambios + errores` puede ser menor que el total enviado.
+- Un valor `null` o sin término vuelve en `errores` (`TERMINO_REQUERIDO`), nunca como 500. Si ninguno pasa responde 200 con los contadores en 0 y no guarda nada (tampoco el cliente que se habría creado por NIT).
+- Cada cambio queda auditado como al crear y editar uno a uno (`crear_termino` / `editar_termino`). Si otra petición guarda primero el mismo término se repite todo una vez y lo ya guardado cuenta como actualizado o `sinCambios`: **nunca 409**.
+- **→** `200 { creados, actualizados, sinCambios, errores: [{ indice, termino, contexto, codigo, mensaje }] }`. `indice` es la posición en la lista enviada (desde 0); `codigo` es `TERMINO_REQUERIDO`, `CONCEPTO_REQUERIDO`, `CONTEXTO_INVALIDO`, `CODIGO_DANE_INVALIDO` o `MUNICIPIO_NO_ENCONTRADO`.
 
 #### `DELETE /api/diccionario-cliente/{id}`
 - **→** `204`
@@ -3214,7 +3243,7 @@ no aparecen aquí están abiertos a los 6 roles. `GET /health` es anónimo y
 | `POST /api/vehiculos` | ✅ | | ✅ | | | ✅ |
 | `DELETE /api/vehiculos/{id}` | | | | | | ✅ |
 | `/api/pesos` (todo, incluido `GET`) | | ✅ | ✅ | | | ✅ |
-| `POST/PUT/DELETE /api/diccionario-cliente` (§3.19.1; `GET` es de todos) | ✅ | ✅ | ✅ | | | ✅ |
+| `POST/PUT/DELETE /api/diccionario-cliente`, `PUT .../valores` (§3.19.1; `GET` es de todos) | ✅ | ✅ | ✅ | | | ✅ |
 | `/api/tarifas-plaza` (todo, incluido `GET`) | | ✅ | ✅ | | | ✅ |
 | Escrituras de los 6 passthrough de catálogo del Cubicador, incluido `republicar-catalogo` (§3.14.1) | | | ✅ | | | ✅ |
 | `/api/asistente/herramientas`: el endpoint es de cualquier rol; cada herramienta repite los roles de la consulta que envuelve (§3.23) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
