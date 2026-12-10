@@ -59,7 +59,7 @@ public class clsRecetasLecturaApiTests(clsApiFixture fx)
     }
 
     private static MultipartFormDataContent Formulario(byte[] excel, Guid? cliente = null, string? instrucciones = null, string? receta = null, string? nombre = null,
-        string nombreArchivo = "tarifas.xlsx")
+        string nombreArchivo = "tarifas.xlsx", string[]? hojas = null)
     {
         var contenido = new MultipartFormDataContent();
         var parte = new ByteArrayContent(excel);
@@ -69,6 +69,7 @@ public class clsRecetasLecturaApiTests(clsApiFixture fx)
         if (instrucciones is not null) contenido.Add(new StringContent(instrucciones), "instrucciones");
         if (receta is not null) contenido.Add(new StringContent(receta), "receta");
         if (nombre is not null) contenido.Add(new StringContent(nombre), "nombre");
+        foreach (var hoja in hojas ?? []) contenido.Add(new StringContent(hoja), "hojas");
         return contenido;
     }
 
@@ -100,6 +101,25 @@ public class clsRecetasLecturaApiTests(clsApiFixture fx)
         Assert.Equal("Tarifas", dto.GetProperty("hojasDelArchivo")[0].GetProperty("nombre").GetString());
         Assert.Single(ia.Peticiones);
         Assert.Equal(clsFuncionIa.ImportacionExcel, ia.Peticiones[0].Funcion);
+    }
+
+    [Fact]
+    public async Task Con_hojas_el_campo_multipart_se_lee_una_por_cada_hoja_y_una_que_no_existe_responde_HOJA_NO_EXISTE_sin_llamar_a_la_IA()
+    {
+        var ia = clsAsistenteIaFalso.Responde(RespuestaDeLaIa(), clsFuncionIa.ImportacionExcel);
+        using var fabrica = FabricaConIa(ia);
+        using var c = ClienteCon(fabrica, "Comercial");
+
+        var ok = await c.PostAsync($"{Base}/leer-estructura", Formulario(Excel(Marca()), hojas: ["tarifas "]));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Single(ia.Peticiones);
+
+        var mala = await c.PostAsync($"{Base}/leer-estructura", Formulario(Excel(Marca()), hojas: ["Tarifas", "Oriente", "Centro"]));
+        Assert.Equal(HttpStatusCode.BadRequest, mala.StatusCode);
+        var error = await mala.Json();
+        Assert.Equal("HOJA_NO_EXISTE", error.GetProperty("code").GetString());
+        Assert.Equal("Estas hojas no están en el archivo: «Oriente», «Centro».", error.GetProperty("message").GetString());
+        Assert.Single(ia.Peticiones);
     }
 
     [Fact]

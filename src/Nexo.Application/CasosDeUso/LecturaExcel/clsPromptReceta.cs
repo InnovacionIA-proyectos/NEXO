@@ -21,6 +21,7 @@ public static class clsPromptReceta
     public const int MaxCaracteresPorCelda = 34;
     public const int MaxCombinadasPorHoja = 30;
     public const int MaxCaracteresInstrucciones = 4000;
+    public const int MaxDudas = 3;
     private const double SimilitudDeHojaRepetida = 0.8;
 
     private static readonly JsonSerializerOptions Opciones = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = false };
@@ -60,7 +61,7 @@ public static class clsPromptReceta
           sin importar mayúsculas ni tildes), «\n» para el salto de línea dentro de la celda y «(» para lo que va entre paréntesis (siempre dos partes: lo de afuera y lo de adentro).
           Cuándo usarlo: cuando la persona lo pide, o cuando la columna trae evidentemente dos datos con un separador claro. Parte solo la columna indicada (la «/» también está en las fechas).
           Prefiere el separador con espacios («-» en «A - B») porque el guion solo puede estar dentro de un nombre. Con una palabra como «y» o «a» que también puede estar dentro de un nombre, usa "aparicion".
-          Si no hay un separador claro («Tractomula 40HC»), no separes: dilo en "dudas". Una celda que no se pueda partir queda entera y NEXO avisa; no hace falta una receta distinta para esos casos.
+          Si no hay un separador claro («Tractomula 40HC»), no separes: dilo en "dudas" (cuenta dentro del máximo de 3). Una celda que no se pueda partir queda entera y NEXO avisa; no hace falta una receta distinta para esos casos.
         - "unir": true para juntar todas las hojas usadas en una sola tabla (cuando varias hojas tienen la misma estructura).
         - "notas": una frase corta para la persona sobre cómo está organizado el archivo.
 
@@ -75,8 +76,8 @@ public static class clsPromptReceta
         3. Usa únicamente posiciones que existan en las hojas que viste. No inventes hojas, filas ni columnas. Si una hoja se parece a otra, reutiliza la misma forma de lectura.
         4. Si recibes una receta anterior del cliente, ajústala lo mínimo necesario para este archivo; no la rehagas sin motivo.
         5. Si la persona te explicó cómo está armado el archivo, sigue esa explicación mientras sea coherente con lo que ves; si no coincide con las hojas, dilo en "dudas".
-        6. "resumen": dos o tres frases en español sencillo que explican a un comercial cómo entendiste el archivo (qué hoja es qué, dónde están origen, destino y vehículo).
-        7. "dudas": hasta 5 preguntas cortas sobre lo que no puedes decidir con lo que ves (puede ir vacía).
+        6. "resumen": una sola frase de máximo 25 palabras, en lenguaje de negocio, para un comercial: qué rutas trae el archivo (de dónde a dónde) y qué servicios. Sin letras de columna, números de fila ni hojas descartadas (NEXO ya las muestra).
+        7. "dudas": máximo 3, solo las que cambian qué rutas o datos se cargan. Cada una es una pregunta de una línea que se contesta con sí/no o con un dato, sin explicar tu razonamiento ni citar letras de columna o números de fila. Puede ir vacía.
         8. Si la persona pide separar una columna, usa "separar" con los nombres que ella indique (u otros claros: Origen/Destino, Vehículo/Contenedor, Largo/Ancho/Alto); no cambies el resto de la receta.
         9. Sé compacto: la respuesta tiene un tope de longitud. Si varias hojas se leen igual, una sola entrada con "hoja": "*" en vez de una por hoja; para ignorar el resto
            de hojas basta una entrada "*" con "usar": false; "notas" y "resumen" cortos.
@@ -269,7 +270,7 @@ public static class clsPromptReceta
             var receta = clsRecetaLectura.Deserializar(r.GetRawText());
             var resumen = doc.RootElement.TryGetProperty("resumen", out var rs) && rs.ValueKind == JsonValueKind.String ? TextoLimpio(rs.GetString()) : null;
             var dudas = doc.RootElement.TryGetProperty("dudas", out var d) && d.ValueKind == JsonValueKind.Array
-                ? d.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => TextoLimpio(x.GetString())).OfType<string>().Take(5).ToList()
+                ? d.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => TextoLimpio(x.GetString())).OfType<string>().Take(MaxDudas).ToList()
                 : [];
             return (receta, resumen, dudas);
         }

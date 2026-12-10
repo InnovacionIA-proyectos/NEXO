@@ -570,4 +570,254 @@ public class clsLecturaEstructuraTests
         _auditoria.Verify(a => a.Registrar(Usuario, "receta_lectura_cliente", g.Id, "eliminar_receta", It.IsAny<string>()), Times.Once);
         await Assert.ThrowsAsync<clsNotFoundException>(() => handler.Handle(new clsEliminarRecetaLecturaCommand(Guid.NewGuid())));
     }
+
+    // ---------------------------------------------------------------- respuesta más corta de la IA
+
+    [Fact]
+    public void Las_instrucciones_de_la_IA_piden_un_resumen_de_una_frase_y_maximo_3_dudas_de_una_linea()
+    {
+        var texto = clsPromptReceta.Instrucciones();
+
+        Assert.Contains("6. \"resumen\": una sola frase de máximo 25 palabras, en lenguaje de negocio, para un comercial: qué rutas trae el archivo (de dónde a dónde) y qué servicios. " +
+            "Sin letras de columna, números de fila ni hojas descartadas (NEXO ya las muestra).", texto);
+        Assert.Contains("7. \"dudas\": máximo 3, solo las que cambian qué rutas o datos se cargan. Cada una es una pregunta de una línea que se contesta con sí/no o con un dato, " +
+            "sin explicar tu razonamiento ni citar letras de columna o números de fila. Puede ir vacía.", texto);
+        Assert.Contains("dilo en \"dudas\" (cuenta dentro del máximo de 3).", texto);
+        Assert.DoesNotContain("hasta 5 preguntas", texto);
+    }
+
+    [Fact]
+    public async Task Aunque_la_IA_mande_mas_de_3_dudas_la_respuesta_trae_las_3_primeras()
+    {
+        var hojas = Formato(TitulosA);
+        _respuestas.Enqueue(RespuestaIa(RecetaA(), dudas: ["¿Uno?", "¿Dos?", "¿Tres?", "¿Cuatro?", "¿Cinco?"]));
+
+        var r = await Lector(hojas).Handle(Leer());
+
+        Assert.Equal(["¿Uno?", "¿Dos?", "¿Tres?"], r.Dudas);
+    }
+
+    // ---------------------------------------------------------------- elegir las hojas
+
+    private static IReadOnlyList<clsHojaCruda> NorteSurResumen() =>
+    [
+        Hoja("Norte", ["Origen|Destino|Vehículo|Tarifa", "Bello|Neiva|Sencillo|120", "Cali|Bogota|Tractomula|300"]),
+        Hoja("Sur", ["Procedencia|Llegada|Equipo|Precio", "Pasto|Ipiales|Turbo|80"]),
+        Hoja("Resumen", ["Total general|Moneda", "500|COP"]),
+    ];
+
+    private static clsRecetaLectura LeeNorteYElResto() => new(clsRecetaLectura.VersionActual,
+        [new clsRecetaHoja("Norte", FilasEncabezado: [1]), new clsRecetaHoja("*", FilasEncabezado: [1])]);
+
+    private static clsLeerEstructuraCommand LeerHojas(string[] hojas, Guid? cliente = null, string? instrucciones = null, string? receta = null) =>
+        new(new MemoryStream([1]), "archivo.xlsx", cliente, null, instrucciones, receta, hojas);
+
+    private static bool Usa(clsRecetaLectura receta, string hoja) =>
+        clsEjecutorDeReceta.EntradaDe(receta, NorteSurResumen().Single(h => h.Nombre == hoja)) is { Usar: true };
+
+    [Fact]
+    public async Task Con_hojas_la_IA_solo_recibe_las_elegidas_la_receta_deja_las_demas_sin_usar_y_las_tablas_solo_traen_esas()
+    {
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+
+        var r = await Lector(NorteSurResumen()).Handle(LeerHojas(["Norte"]));
+
+        var mensaje = _peticiones.Single().Mensajes.Single().Contenido;
+        Assert.Contains("### HOJA «Norte»", mensaje);
+        Assert.DoesNotContain("«Sur»", mensaje);
+        Assert.DoesNotContain("«Resumen»", mensaje);
+        Assert.Equal("ia", r.OrigenReceta);
+        Assert.True(Usa(r.Receta, "Norte"));
+        Assert.False(Usa(r.Receta, "Sur"));
+        Assert.False(Usa(r.Receta, "Resumen"));
+        Assert.Contains(r.Receta.Hojas, h => h.Hoja == "*" && h.Usar);   // el comodín se deja como está
+        var tabla = Assert.Single(r.Tablas);
+        Assert.Equal("Norte", tabla.Nombre);
+    }
+
+    [Fact]
+    public async Task Las_hojas_del_archivo_se_listan_todas_y_las_no_elegidas_salen_sin_usar()
+    {
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+
+        var r = await Lector(NorteSurResumen()).Handle(LeerHojas(["Norte"]));
+
+        Assert.Equal(["Norte", "Sur", "Resumen"], r.HojasDelArchivo.Select(h => h.Nombre));
+        Assert.Equal([true, false, false], r.HojasDelArchivo.Select(h => h.Usada));
+    }
+
+    [Theory]
+    [InlineData("norte")]
+    [InlineData("NORTE ")]
+    [InlineData("  Nórte")]
+    public async Task Los_nombres_de_las_hojas_se_comparan_sin_mayusculas_tildes_ni_espacios_de_mas(string escrito)
+    {
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+
+        var r = await Lector(NorteSurResumen()).Handle(LeerHojas([escrito]));
+
+        Assert.Equal("Norte", Assert.Single(r.Tablas).Nombre);
+        Assert.DoesNotContain("«Sur»", _peticiones.Single().Mensajes.Single().Contenido);
+    }
+
+    [Fact]
+    public async Task Una_hoja_que_no_existe_responde_HOJA_NO_EXISTE_sin_llamar_a_la_IA()
+    {
+        var una = await Assert.ThrowsAsync<clsValidationFailedException>(() => Lector(NorteSurResumen()).Handle(LeerHojas(["Norte", "Oriente"])));
+        var varias = await Assert.ThrowsAsync<clsValidationFailedException>(() => Lector(NorteSurResumen()).Handle(LeerHojas(["Oriente", "Norte", "Centro"])));
+
+        Assert.Equal("HOJA_NO_EXISTE", una.Code);
+        Assert.Equal("La hoja «Oriente» no está en el archivo.", una.Message);
+        Assert.Equal("HOJA_NO_EXISTE", varias.Code);
+        Assert.Equal("Estas hojas no están en el archivo: «Oriente», «Centro».", varias.Message);
+        Assert.Empty(_peticiones);
+    }
+
+    [Fact]
+    public async Task Las_hojas_vacias_y_repetidas_se_ignoran_y_si_todas_vienen_vacias_es_como_no_enviar_hojas()
+    {
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+        var conRepetidas = await Lector(NorteSurResumen()).Handle(LeerHojas(["Norte", " ", "norte", ""]));
+        Assert.Equal("Norte", Assert.Single(conRepetidas.Tablas).Nombre);
+
+        _peticiones.Clear();
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+        var vacias = await Lector(NorteSurResumen()).Handle(LeerHojas(["", "  "]));
+        var mensaje = _peticiones.Single().Mensajes.Single().Contenido;
+        Assert.Contains("«Sur»", mensaje);
+        Assert.Contains("«Resumen»", mensaje);
+        Assert.Equal(3, vacias.Tablas.Count);
+    }
+
+    [Fact]
+    public async Task Un_formato_guardado_que_lee_todas_las_hojas_elegidas_se_usa_sin_IA_y_la_receta_deja_las_demas_sin_usar()
+    {
+        var hojas = NorteSurResumen();
+        GuardadaDe(hojas, new clsRecetaLectura(clsRecetaLectura.VersionActual,
+            [new clsRecetaHoja("Norte", FilasEncabezado: [1]), new clsRecetaHoja("Sur", FilasEncabezado: [1]), new clsRecetaHoja("Resumen", Usar: false)]));
+
+        var r = await Lector(hojas).Handle(LeerHojas(["Norte"], Cliente));
+
+        Assert.Equal("guardada", r.OrigenReceta);
+        Assert.False(r.IaUsada);
+        Assert.Empty(_peticiones);
+        Assert.False(Usa(r.Receta, "Sur"));
+        Assert.Equal("Norte", Assert.Single(r.Tablas).Nombre);
+    }
+
+    [Fact]
+    public async Task Un_formato_guardado_que_no_lee_una_hoja_elegida_no_se_usa_tal_cual_va_a_la_IA_como_receta_anterior()
+    {
+        var hojas = NorteSurResumen();
+        GuardadaDe(hojas, new clsRecetaLectura(clsRecetaLectura.VersionActual,
+            [new clsRecetaHoja("Sur", FilasEncabezado: [1]), new clsRecetaHoja("Norte", Usar: false), new clsRecetaHoja("Resumen", Usar: false)]),
+            instrucciones: "La hoja Sur trae los precios");
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+
+        var r = await Lector(hojas).Handle(LeerHojas(["Norte"], Cliente));
+
+        Assert.Equal("ia", r.OrigenReceta);
+        Assert.NotNull(r.Cambios);
+        var mensaje = _peticiones.Single().Mensajes.Single().Contenido;
+        Assert.Contains("RECETA ANTERIOR DE ESTE CLIENTE", mensaje);
+        Assert.Contains("La hoja Sur trae los precios", mensaje);
+        Assert.DoesNotContain("### HOJA «Sur»", mensaje);
+    }
+
+    [Fact]
+    public async Task Si_la_IA_falla_con_hojas_se_usa_el_formato_guardado_restringido_a_las_hojas_elegidas()
+    {
+        var hojas = NorteSurResumen();
+        GuardadaDe(hojas, new clsRecetaLectura(clsRecetaLectura.VersionActual,
+            [new clsRecetaHoja("Sur", FilasEncabezado: [1]), new clsRecetaHoja("Resumen", FilasEncabezado: [1]), new clsRecetaHoja("Norte", Usar: false)]));
+        _ia.Setup(i => i.Habilitada(clsFuncionIa.ImportacionExcel)).Returns(false);
+
+        // El formato no lee Norte (una de las elegidas): no se usa tal cual, y como la IA no está, se usa restringido a las hojas elegidas.
+        var r = await Lector(hojas).Handle(LeerHojas(["Norte", "Sur"], Cliente));
+
+        Assert.Equal("guardada", r.OrigenReceta);
+        Assert.Contains(r.Avisos, a => a.Contains("la IA no está disponible"));
+        Assert.False(Usa(r.Receta, "Resumen"));
+        Assert.Equal("Sur", Assert.Single(r.Tablas).Nombre);
+    }
+
+    [Fact]
+    public async Task Sin_IA_ni_formato_la_lectura_simple_solo_incluye_las_hojas_elegidas()
+    {
+        _ia.Setup(i => i.Habilitada(clsFuncionIa.ImportacionExcel)).Returns(false);
+
+        var r = await Lector(NorteSurResumen()).Handle(LeerHojas(["Sur"]));
+
+        Assert.Equal("automatica", r.OrigenReceta);
+        Assert.Equal("Sur", Assert.Single(r.Tablas).Nombre);
+        Assert.Equal([false, true, false], r.HojasDelArchivo.Select(h => h.Usada));
+    }
+
+    [Fact]
+    public async Task Con_receta_sola_las_hojas_se_ignoran_aunque_una_no_exista_y_no_cambian_el_resultado()
+    {
+        var receta = new clsRecetaLectura(clsRecetaLectura.VersionActual,
+            [new clsRecetaHoja("Norte", FilasEncabezado: [1]), new clsRecetaHoja("Sur", FilasEncabezado: [1])]).ASerializado();
+
+        var sin = await Lector(NorteSurResumen()).Handle(Leer(receta: receta));
+        var con = await Lector(NorteSurResumen()).Handle(LeerHojas(["Norte", "NoExiste"], receta: receta));
+
+        Assert.Equal("manual", con.OrigenReceta);
+        Assert.Equal(sin.Tablas.Select(t => t.Nombre), con.Tablas.Select(t => t.Nombre));
+        Assert.Equal(2, con.Tablas.Count);
+        Assert.Equal(sin.Receta.ASerializado(), con.Receta.ASerializado());
+        Assert.Empty(_peticiones);
+    }
+
+    [Fact]
+    public async Task Con_receta_e_instrucciones_las_hojas_si_aplican_y_la_IA_las_recibe_filtradas()
+    {
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+
+        var r = await Lector(NorteSurResumen()).Handle(LeerHojas(["Norte"], instrucciones: "Solo me interesa Norte",
+            receta: new clsRecetaLectura(clsRecetaLectura.VersionActual, [new clsRecetaHoja("*", FilasEncabezado: [1])]).ASerializado()));
+
+        Assert.Equal("ia", r.OrigenReceta);
+        Assert.DoesNotContain("«Sur»", _peticiones.Single().Mensajes.Single().Contenido);
+        Assert.Equal("Norte", Assert.Single(r.Tablas).Nombre);
+    }
+
+    [Fact]
+    public async Task Sin_hojas_todo_funciona_como_antes_y_la_receta_no_se_toca()
+    {
+        _respuestas.Enqueue(RespuestaIa(LeeNorteYElResto()));
+
+        var r = await Lector(NorteSurResumen()).Handle(Leer());
+
+        Assert.Equal(3, r.Tablas.Count);
+        Assert.Equal(LeeNorteYElResto().ASerializado(), r.Receta.ASerializado());
+    }
+
+    // ---------------------------------------------------------------- clsHojasElegidas
+
+    [Fact]
+    public void Restringir_reemplaza_la_entrada_propia_de_una_hoja_no_elegida_y_agrega_una_propia_cuando_la_leia_el_comodin()
+    {
+        var hojas = NorteSurResumen();
+        var receta = new clsRecetaLectura(clsRecetaLectura.VersionActual,
+            [new clsRecetaHoja("Norte", FilasEncabezado: [1]), new clsRecetaHoja("sur", FilasEncabezado: [1], Separar: [new clsRecetaSeparar("A", "-", ["x", "y"])]), new clsRecetaHoja("*", FilasEncabezado: [1])]);
+
+        var r = clsHojasElegidas.Restringir(receta, hojas, [hojas[0]]);
+
+        Assert.Equal(new clsRecetaHoja("sur", Usar: false), r.Hojas[1]);
+        Assert.Equal(new clsRecetaHoja("Resumen", Usar: false), r.Hojas[^1]);
+        Assert.Equal(receta.Hojas[0], r.Hojas[0]);
+        Assert.Equal(receta.Hojas[2], r.Hojas[2]);
+    }
+
+    [Fact]
+    public void Restringir_no_toca_las_hojas_que_la_receta_ya_no_leia()
+    {
+        var hojas = NorteSurResumen();
+        var receta = new clsRecetaLectura(clsRecetaLectura.VersionActual, [new clsRecetaHoja("Norte", FilasEncabezado: [1])]);
+
+        var r = clsHojasElegidas.Restringir(receta, hojas, [hojas[0]]);
+
+        Assert.Equal(receta.Hojas, r.Hojas);
+    }
 }
