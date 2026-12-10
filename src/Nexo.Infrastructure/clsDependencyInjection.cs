@@ -232,6 +232,7 @@ public static class clsDependencyInjection
         services.AddScoped<IConfiguracionesVehiculoPort, clsEfConfiguracionesVehiculoRepository>();
         services.AddScoped<IAliasCatalogoPort, clsEfAliasCatalogoRepository>();
         services.AddScoped<IDiccionarioClienteRepository, clsEfDiccionarioClienteRepository>();
+        services.AddScoped<Nexo.Application.CasosDeUso.MapeoExcel.Desglose.IDesglosesClienteRepository, clsEfDesglosesClienteRepository>();
         services.AddScoped<IPlantillasMapeoRepository, clsEfPlantillasMapeoRepository>();
         services.AddScoped<IRecetasLecturaRepository, clsEfRecetasLecturaRepository>();
         services.AddSingleton<ILectorDeHojasPort, clsLectorDeHojasAdapter>();

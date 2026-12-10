@@ -1,5 +1,6 @@
 using Nexo.Api.Common.Errors;
 using Nexo.Application.CasosDeUso.MapeoExcel;
+using Nexo.Application.CasosDeUso.MapeoExcel.Desglose;
 using Nexo.Application.CasosDeUso.MapeoExcel.DTOs;
 using Nexo.Application.CasosDeUso.MapeoExcel.Normalizacion;
 using Nexo.Application.CasosDeUso.Solicitudes;
@@ -26,6 +27,9 @@ public class clsCapturaSolicitudesController(
     IQueryHandler<clsSugerirMapeoExcelQuery, clsSugerenciaMapeoDto> sugerirMapeo,
     IQueryHandler<clsAplicarMapeoExcelQuery, clsResultadoAplicarMapeoDto> aplicarMapeo,
     IQueryHandler<clsNormalizarValoresQuery, clsResultadoNormalizacionDto> normalizarValores,
+    IQueryHandler<clsDesglosarValoresQuery, clsResultadoDesgloseDto> desglosarValores,
+    IQueryHandler<clsObtenerDesglosesClienteQuery, clsDesglosesClienteDto> obtenerDesgloses,
+    ICommandHandler<clsGuardarDesglosesClienteCommand, clsGuardarDesglosesResultDto> guardarDesgloses,
     ICommandHandler<clsCapturarSolicitudCommand, clsCapturaResultDto> capturar,
     IQueryHandler<clsBuscarClientesQuery, IReadOnlyList<clsClienteBusquedaDto>> buscarClientes,
     IQueryHandler<clsListarDepartamentosQuery, IReadOnlyList<string>> listarDepartamentos,
@@ -96,6 +100,47 @@ public class clsCapturaSolicitudesController(
     public async Task<ActionResult<clsResultadoNormalizacionDto>> NormalizarValores([FromBody] clsNormalizarValoresRequest req, CancellationToken ct = default)
         => Ok(await normalizarValores.Handle(new clsNormalizarValoresQuery(
             await ClienteDelArchivoAsync(req.ClienteId, req.ClienteNit, ct), req.Valores.Select(v => new clsValorANormalizar(v.Campo, v.Valor)).ToList()), ct));
+
+    /// <summary>
+    /// Desglosa con IA los textos compuestos de una columna («Turbo Hasta 4.5 ton» → vehículo + peso) siguiendo la explicación de la persona, con listas cerradas de NEXO. No guarda nada.
+    /// Con <c>clienteId</c> o <c>clienteNit</c> y <c>campo</c>, los textos que la persona ya confirmó salen sin IA (<c>origen: guardado</c>) y solo los nuevos van a la IA; con el tope diario alcanzado esos salen <c>sin-ia</c> (sin 429).
+    /// Sin cliente, 429 <c>IA_TOPE_DIARIO</c> si superó su tope.
+    /// </summary>
+    [HttpPost("desglosar-valores")]
+    [Authorize(Roles = "Comercial,Admin")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<clsResultadoDesgloseDto>> DesglosarValores([FromBody] clsDesglosarValoresRequest req, CancellationToken ct = default)
+        => Ok(await desglosarValores.Handle(new clsDesglosarValoresQuery(
+            req.Columna, req.Instrucciones, req.Valores,
+            req.Opciones is null ? null : new clsOpcionesDesgloseInput(
+                req.Opciones.LineasNegocio, req.Opciones.ClasesViaje, req.Opciones.ClasesContenedor,
+                req.Opciones.Vehiculos?.Select(v => v is null ? null : new clsVehiculoOpcionInput(v.Codigo, v.Descripcion)).ToList(), req.Opciones.Carrocerias),
+            req.ClienteId, req.ClienteNit, req.Campo), ct));
+
+    /// <summary>
+    /// Los desgloses que una persona confirmó para un cliente (<c>clienteId</c> o <c>clienteNit</c>) y un campo de NEXO, con su explicación. Un cliente que no existe devuelve vacío.
+    /// </summary>
+    [HttpGet("desgloses-cliente")]
+    [Authorize(Roles = "Comercial,Admin")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<clsDesglosesClienteDto>> DesglosesCliente(
+        [FromQuery] Guid? clienteId, [FromQuery] string? clienteNit, [FromQuery] string? campo, CancellationToken ct = default)
+        => Ok(await obtenerDesgloses.Handle(new clsObtenerDesglosesClienteQuery(clienteId, clienteNit, campo), ct));
+
+    /// <summary>
+    /// Guarda lo que la persona confirmó al desglosar los textos de una columna de un cliente, y su explicación: upsert por texto normalizado (un texto sin valores se borra). O todo o nada: si algo no es válido, 400 y no se guarda nada.
+    /// </summary>
+    [HttpPut("desgloses-cliente")]
+    [Authorize(Roles = "Comercial,Admin")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<clsGuardarDesglosesResultDto>> GuardarDesglosesCliente([FromBody] clsGuardarDesglosesClienteRequest req, CancellationToken ct = default)
+        => Ok(await guardarDesgloses.Handle(new clsGuardarDesglosesClienteCommand(
+            req.ClienteId, req.ClienteNit, req.Campo, req.Instrucciones,
+            req.Desgloses?.Select(d => new clsDesgloseInput(d?.Texto, d?.Valores)).ToList()), ct));
 
     /// <summary>Crea la solicitud (cabecera + líneas) resolviendo o creando rutas y configuraciones de vehículo desde el texto libre de las líneas.</summary>
     [HttpPost]

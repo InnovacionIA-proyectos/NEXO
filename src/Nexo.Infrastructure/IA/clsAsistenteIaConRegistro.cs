@@ -21,6 +21,10 @@ public sealed class clsAsistenteIaConRegistro(
 {
     private readonly clsOpcionesAnthropic _opciones = opciones.Value;
 
+    // El repositorio de uso comparte el DbContext del request, que no admite dos operaciones al tiempo: varias llamadas en paralelo (el desglose de valores manda un lote por llamada)
+    // consultan el tope y registran el uso de a una. La llamada al proveedor sí va en paralelo.
+    private readonly SemaphoreSlim _baseDeDatos = new(1, 1);
+
     public bool Habilitada(clsFuncionIa funcion) => interno.Habilitada(funcion);
 
     public async Task<clsRespuestaIa> CompletarAsync(clsPeticionIa peticion, CancellationToken ct = default)
@@ -53,14 +57,19 @@ public sealed class clsAsistenteIaConRegistro(
         }
     }
 
-    private Task VerificarTopeAsync(clsPeticionIa peticion, CancellationToken ct) =>
-        clsTopeDiarioIa.VerificarAsync(uso, _opciones.LimiteTokensPorUsuarioDiaEfectivo, peticion.UsuarioId, reloj, ct);
+    private async Task VerificarTopeAsync(clsPeticionIa peticion, CancellationToken ct)
+    {
+        await _baseDeDatos.WaitAsync(ct);
+        try { await clsTopeDiarioIa.VerificarAsync(uso, _opciones.LimiteTokensPorUsuarioDiaEfectivo, peticion.UsuarioId, reloj, ct); }
+        finally { _baseDeDatos.Release(); }
+    }
 
     /// <summary>Medianoche de Colombia (UTC-5) del día al que pertenece <paramref name="ahora"/>.</summary>
     internal static DateTimeOffset InicioDelDia(DateTimeOffset ahora) => clsTopeDiarioIa.InicioDelDia(ahora);
 
     private async Task RegistrarAsync(clsPeticionIa peticion, clsUsoDeTokens tokens, string resultado, Stopwatch cronometro)
     {
+        await _baseDeDatos.WaitAsync(CancellationToken.None);
         try
         {
             await uso.RegistrarAsync(new clsRegistroUsoIa(
@@ -75,5 +84,6 @@ public sealed class clsAsistenteIaConRegistro(
             // Perder un renglón de uso es mejor que perder la respuesta que el usuario ya esperó; pero no debe pasar callado.
             log.LogError(ex, "No se pudo registrar el uso de IA ({Funcion}, {Resultado})", peticion.Funcion, resultado);
         }
+        finally { _baseDeDatos.Release(); }
     }
 }

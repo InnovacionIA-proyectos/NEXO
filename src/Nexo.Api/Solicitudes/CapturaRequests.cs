@@ -222,6 +222,85 @@ public class clsNormalizarValoresRequest
     public List<clsValorANormalizarRequest> Valores { get; set; } = null!;
 }
 
+/// <summary>Una opción de vehículo de NEXO para el desglose: su código y su descripción.</summary>
+public class clsVehiculoDesgloseRequest
+{
+    [Required]
+    public string Codigo { get; set; } = null!;
+
+    public string? Descripcion { get; set; }
+}
+
+/// <summary>Las listas de NEXO de las que la IA escoge al desglosar. Cada una se limpia sin error: vacíos, repetidos y textos largos se descartan.</summary>
+public class clsOpcionesDesgloseRequest
+{
+    public List<string?>? LineasNegocio { get; set; }
+
+    public List<string?>? ClasesViaje { get; set; }
+
+    public List<string?>? ClasesContenedor { get; set; }
+
+    public List<clsVehiculoDesgloseRequest?>? Vehiculos { get; set; }
+
+    public List<string?>? Carrocerias { get; set; }
+}
+
+/// <summary>Los textos compuestos de una columna (<c>«Turbo Hasta 4.5 ton»</c>) para desglosarlos con IA en los campos de NEXO.</summary>
+public class clsDesglosarValoresRequest
+{
+    /// <summary>El nombre de la columna (máximo 100).</summary>
+    [MaxLength(100)]
+    public string? Columna { get; set; }
+
+    /// <summary>Lo que la persona explicó sobre cómo leer los textos, tal cual lo escribió (máximo 4.000).</summary>
+    [MaxLength(4000)]
+    public string? Instrucciones { get; set; }
+
+    /// <summary>Los textos (de 1 a 300 distintos, de máximo 150 caracteres cada uno).</summary>
+    [Required, MinLength(1), MaxLength(300)]
+    public List<string?>? Valores { get; set; }
+
+    public clsOpcionesDesgloseRequest? Opciones { get; set; }
+
+    /// <summary>El cliente, para que los textos ya confirmados salgan sin IA. Va con <c>campo</c>.</summary>
+    public Guid? ClienteId { get; set; }
+
+    [MaxLength(30)]
+    public string? ClienteNit { get; set; }
+
+    /// <summary>El campo de NEXO al que se mapeó la columna.</summary>
+    [MaxLength(50)]
+    public string? Campo { get; set; }
+}
+
+/// <summary>Un texto desglosado que la persona confirmó. <c>valores</c> acepta texto, número o true/false; sin valores el texto se borra.</summary>
+public class clsDesgloseClienteRequest
+{
+    [Required, MaxLength(150)]
+    public string Texto { get; set; } = null!;
+
+    public Dictionary<string, System.Text.Json.JsonElement>? Valores { get; set; }
+}
+
+/// <summary>Guarda lo que la persona confirmó al desglosar una columna de un cliente, y su explicación.</summary>
+public class clsGuardarDesglosesClienteRequest
+{
+    public Guid? ClienteId { get; set; }
+
+    [MaxLength(30)]
+    public string? ClienteNit { get; set; }
+
+    [Required, MaxLength(50)]
+    public string Campo { get; set; } = null!;
+
+    /// <summary>Sin enviar o null deja la guardada; vacío la borra; con texto la reemplaza.</summary>
+    [MaxLength(4000)]
+    public string? Instrucciones { get; set; }
+
+    [MaxLength(300)]
+    public List<clsDesgloseClienteRequest?>? Desgloses { get; set; }
+}
+
 /// <summary>Una columna del archivo y lo que se hace con ella, tal como la confirmó el usuario.</summary>
 public class clsColumnaAplicarRequest
 {
