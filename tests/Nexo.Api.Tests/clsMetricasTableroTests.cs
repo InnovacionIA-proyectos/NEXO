@@ -65,6 +65,13 @@ public class clsMetricasTableroTests
             CreatedAt = creada, Deadline = deadline, AutocosteadaAt = autocosteadaAt,
         };
 
+        public clsSolicitud ConLineas(clsSolicitud s, int cantidad)
+        {
+            for (var i = 1; i <= cantidad; i++)
+                s.Lineas.Add(new clsLineaSolicitud { SolicitudId = s.Id, NumeroLinea = i, Peso = 1000 });
+            return s;
+        }
+
         public clsCotizacion Entregada(clsSolicitud s, DateTimeOffset en) => new()
         {
             SolicitudId = s.Id, Estado = EstadoCotizacion.Entregada, EntregadaAt = en,
@@ -258,6 +265,94 @@ public class clsMetricasTableroTests
 
             Assert.Equal(resueltos, j.GetProperty("pliegosResueltos").GetInt32());
             Assert.Equal(promedio, j.GetProperty("tiempoPromedioResolucionMinutos").GetDouble());
+        });
+    }
+
+    // ------------------------------------------------------------ KPIs: solicitudes creadas por captura (sin saga)
+
+    private static readonly DateTimeOffset DesdeCaptura = T(2031, 6, 1);
+    private static readonly DateTimeOffset HastaCaptura = T(2031, 6, 30);
+
+    private static (List<clsSolicitud>, List<clsCotizacion>, List<clsEstadoAutoCosteo>) EscenarioCaptura(clsSiembra p)
+    {
+        // E: 100% automática, 3 líneas, quedó Autocosteada a los 3 min.
+        var e = p.ConLineas(p.Solicitud(T(2031, 6, 10, 10, 0), EstadoSolicitud.Autocosteada, autocosteadaAt: T(2031, 6, 10, 10, 3)), 3);
+        // F: 100% automática, 12 líneas, autocosteada a los 9 min y entregada una hora después: manda el costeo automático.
+        var f = p.ConLineas(p.Solicitud(T(2031, 6, 11, 10, 0), EstadoSolicitud.Entregada, autocosteadaAt: T(2031, 6, 11, 10, 9)), 12);
+        // G: intervención manual, 5 líneas, entregada a los 45 min.
+        var g = p.ConLineas(p.Solicitud(T(2031, 6, 12, 10, 0), EstadoSolicitud.Entregada), 5);
+        // H: intervención manual sin entregar; I: descartada sin entregar; J: volvió a EnCosteo; L: Autocosteada antigua sin momento guardado.
+        var h = p.ConLineas(p.Solicitud(T(2031, 6, 13, 10, 0), EstadoSolicitud.EnCosteo), 5);
+        var i = p.ConLineas(p.Solicitud(T(2031, 6, 14, 10, 0), EstadoSolicitud.Descartada), 5);
+        var j = p.ConLineas(p.Solicitud(T(2031, 6, 15, 10, 0), EstadoSolicitud.EnCosteo, autocosteadaAt: T(2031, 6, 15, 10, 2)), 5);
+        var l = p.ConLineas(p.Solicitud(T(2031, 6, 16, 10, 0), EstadoSolicitud.Autocosteada), 5);
+        // K: tiene saga Completado de 20 min y también AutocosteadaAt a los 3: se cuenta una sola vez, con la saga.
+        var k = p.Solicitud(T(2031, 6, 17, 10, 0), EstadoSolicitud.Autocosteada, autocosteadaAt: T(2031, 6, 17, 10, 3));
+        var sagaK = p.Saga("Completado", k.Id, T(2031, 6, 17, 10, 0), T(2031, 6, 17, 10, 20), 150);
+        // M: intervención manual, 120 líneas, entregada a la hora.
+        var m = p.ConLineas(p.Solicitud(T(2031, 6, 18, 10, 0), EstadoSolicitud.Entregada), 120);
+        // N: creada en julio (fuera del rango de junio), automática a los 2 min.
+        var n = p.ConLineas(p.Solicitud(T(2031, 7, 1, 10, 0), EstadoSolicitud.Autocosteada, autocosteadaAt: T(2031, 7, 1, 10, 2)), 2);
+        return ([e, f, g, h, i, j, l, k, m, n],
+                [p.Entregada(f, T(2031, 6, 11, 11, 9)), p.Entregada(g, T(2031, 6, 12, 10, 45)), p.Entregada(m, T(2031, 6, 18, 11, 0))],
+                [sagaK]);
+    }
+
+    [Fact]
+    public async Task Las_solicitudes_por_captura_miden_el_costeo_automatico_o_la_entrega_y_ninguna_se_cuenta_dos_veces()
+    {
+        await ConDatos(EscenarioCaptura, async () =>
+        {
+            var j = await Kpis(DesdeCaptura, HastaCaptura);
+
+            // E(3) F(9) G(45) K(20, por su saga) M(60); H, I, J, L y N (julio) no entran.
+            Assert.Equal(5, j.GetProperty("pliegosResueltos").GetInt32());
+            Assert.Equal(27.4, j.GetProperty("tiempoPromedioResolucionMinutos").GetDouble());
+            Assert.Equal(20.0, j.GetProperty("tiempoMedianoResolucionMinutos").GetDouble());
+            Assert.Equal(2, j.GetProperty("pliegosBajo10Minutos").GetInt32());
+            Assert.Equal(40.0, j.GetProperty("porcentajePliegosBajo10Minutos").GetDouble());
+        });
+    }
+
+    [Theory]
+    [InlineData("1-10", 2, 24.0)]       // E (3 líneas) y G (5)
+    [InlineData("11-100", 1, 9.0)]      // F (12 líneas)
+    [InlineData("%2B100", 2, 40.0)]     // K (150 líneas de su saga) y M (120)
+    public async Task El_tamano_de_una_solicitud_por_captura_sale_de_su_numero_de_lineas(string tamano, int resueltos, double promedio)
+    {
+        await ConDatos(EscenarioCaptura, async () =>
+        {
+            var j = await Kpis(DesdeCaptura, HastaCaptura, tamano);
+
+            Assert.Equal(resueltos, j.GetProperty("pliegosResueltos").GetInt32());
+            Assert.Equal(promedio, j.GetProperty("tiempoPromedioResolucionMinutos").GetDouble());
+        });
+    }
+
+    [Fact]
+    public async Task El_rango_de_fechas_de_las_solicitudes_por_captura_usa_su_fecha_de_creacion()
+    {
+        await ConDatos(EscenarioCaptura, async () =>
+        {
+            var julio = await Kpis(T(2031, 7, 1), T(2031, 7, 31));
+
+            Assert.Equal(1, julio.GetProperty("pliegosResueltos").GetInt32());            // solo N
+            Assert.Equal(2.0, julio.GetProperty("tiempoPromedioResolucionMinutos").GetDouble());
+            Assert.Equal(100.0, julio.GetProperty("porcentajePliegosBajo10Minutos").GetDouble());
+        });
+    }
+
+    [Fact]
+    public async Task Una_solicitud_autocosteada_en_90_segundos_cuenta_en_el_tiempo_de_costeo()
+    {
+        var creada = T(2031, 8, 5, 9, 0);
+        await ConDatos(p => ([p.ConLineas(p.Solicitud(creada, EstadoSolicitud.Autocosteada, autocosteadaAt: creada.AddSeconds(90)), 1)], [], []), async () =>
+        {
+            var j = await Kpis(T(2031, 8, 1), T(2031, 8, 31));
+
+            Assert.Equal(1, j.GetProperty("pliegosResueltos").GetInt32());
+            Assert.Equal(1.5, j.GetProperty("tiempoPromedioResolucionMinutos").GetDouble());
+            Assert.Equal(1, j.GetProperty("pliegosBajo10Minutos").GetInt32());
         });
     }
 

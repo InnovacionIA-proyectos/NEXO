@@ -2452,7 +2452,7 @@ cotizaciones emitidas y líneas con flete manual.
 
 | Query | | Tipo | Restricción |
 |---|---|---|---|
-| `desde`, `hasta` | *opcional* | fecha ISO | sin filtro, corre sobre todo el histórico. Filtran las sagas por `SolicitadoEn` |
+| `desde`, `hasta` | *opcional* | fecha ISO | sin filtro, corre sobre todo el histórico. Filtran las sagas por `SolicitadoEn` y las solicitudes por captura por su fecha de creación |
 | `tamano` | *opcional* | string | `1-10` \| `11-100` \| `+100`, por total de líneas del pliego. Sin él, todos. Un `+` sin codificar llega como espacio y se acepta igual (`%2B100` es lo correcto) |
 
 **Tiempo de costeo** — `pliegosResueltos`, `tiempoPromedioResolucionMinutos`,
@@ -2463,6 +2463,13 @@ cotizaciones emitidas y líneas con flete manual.
 - Pliego **con intervención manual** (saga `Parcial`) → desde que se creó la solicitud hasta
   `Cotizacion.EntregadaAt`. Si todavía no se entregó, ese pliego **no entra** (mismo criterio
   que Cumplimiento SLA).
+- Solicitudes **creadas por captura** (`POST /api/captura-solicitudes`, sin saga; la saga solo
+  nace con `lineas:bulk`): si todas sus líneas quedaron auto-costeadas → `AutocosteadaAt −
+  CreatedAt` (el momento en que quedó `Autocosteada`, tanto si costeó dentro de la petición como
+  en segundo plano); con intervención manual → `EntregadaAt − CreatedAt`, y sin entregar no entra.
+  `tamano` usa el número de líneas de la solicitud. Una solicitud que tenga saga se mide solo
+  por su saga y no se cuenta otra vez por captura. Las que quedaron `Autocosteada` antes de que
+  se guardara `AutocosteadaAt` no tienen momento y no entran.
 - El tiempo **no** es proporcional al número de líneas (se procesan en paralelo): por eso se
   corta por tamaño en vez de dividir por línea. El tramo `1-10` coincide con el umbral de
   costeo síncrono (`UmbralCosteoDiferido = 10`).

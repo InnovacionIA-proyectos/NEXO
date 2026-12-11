@@ -66,9 +66,13 @@ public sealed class clsMetricasAdapter(clsNexoDbContext db) : IMetricasPort
             atendidas == 0 ? 0 : Math.Round(100.0 * aTiempo / atendidas, 1));
     }
 
-    /// <summary>KPIs del piloto. El tiempo de resolución sale de clsEstadoAutoCosteo: saga Completado = TerminadoEn - SolicitadoEn;
-    /// saga Parcial (hubo intervención manual) = Cotizacion.EntregadaAt - Solicitud.CreatedAt, y sin entrega no entra.
-    /// El filtro Desde/Hasta es por SolicitadoEn.</summary>
+    /// <summary>
+    /// KPIs del piloto. El tiempo de resolución sale de dos fuentes que no se solapan:
+    /// 1) las solicitudes con saga (clsEstadoAutoCosteo, cargues por lineas:bulk): saga Completado = TerminadoEn - SolicitadoEn; saga Parcial (hubo
+    ///    intervención manual) = Cotizacion.EntregadaAt - Solicitud.CreatedAt, y sin entrega no entra. El filtro Desde/Hasta es por SolicitadoEn.
+    /// 2) las solicitudes SIN saga (captura): ver <see cref="TiemposPorCapturaAsync"/>.
+    /// Si una solicitud tiene saga, la saga manda y la captura no la vuelve a contar, aunque la saga siga en curso.
+    /// </summary>
     public async Task<clsKpisPilotoDto> KpisPilotoAsync(
         DateTimeOffset? desde, DateTimeOffset? hasta, TamanoPliego? tamano, CancellationToken ct)
     {
@@ -115,6 +119,8 @@ public sealed class clsMetricasAdapter(clsNexoDbContext db) : IMetricasPort
             // Parcial sin entregar (o sin solicitud): todavía no hay "cotización lista", no entra.
         }
 
+        lista.AddRange(await TiemposPorCapturaAsync(desde, hasta, tamano, ct));
+
         var minutos = lista.OrderBy(m => m).ToList();
         double? promedio = minutos.Count == 0 ? null : Math.Round(minutos.Average(), 1);
         double? mediana = minutos.Count == 0 ? null : Math.Round(Mediana(minutos), 1);
@@ -147,6 +153,46 @@ public sealed class clsMetricasAdapter(clsNexoDbContext db) : IMetricasPort
             totalLineas == 0 ? null : Math.Round(100.0 * autoCosteadas / totalLineas, 1),
             cotizacionesEmitidas, lineasConFleteManual,
             tamano is { } tm ? clsTamanoPliego.Etiqueta(tm) : null);
+    }
+
+    /// <summary>
+    /// Tiempo de costeo de las solicitudes que NO tienen saga (las creadas por captura, que costean por su cuenta):
+    /// - con <c>AutocosteadaAt</c> y en estado Autocosteada o Entregada (el costeo automático terminó con todas las líneas auto-costeadas) =
+    ///   AutocosteadaAt - CreatedAt; el momento lo fija el recálculo de estado en la petición y en el segundo plano;
+    /// - con intervención manual = primera Cotizacion.EntregadaAt - CreatedAt; si no se ha entregado, no entra.
+    /// Una Autocosteada que volvió a EnCosteo conserva AutocosteadaAt pero ya no entra por el primer caso. Las que quedaron Autocosteadas
+    /// antes de que existiera AutocosteadaAt no tienen momento guardado y se dejan por fuera.
+    /// Desde/Hasta filtran por la creación de la solicitud; el tamaño usa su número de líneas.
+    /// </summary>
+    private async Task<List<double>> TiemposPorCapturaAsync(
+        DateTimeOffset? desde, DateTimeOffset? hasta, TamanoPliego? tamano, CancellationToken ct)
+    {
+        var solicitudes = db.Solicitudes.AsNoTracking()
+            .Where(s => !db.Set<clsEstadoAutoCosteo>().Any(g => g.SolicitudId == s.Id))
+            .Where(s => s.AutocosteadaAt != null || db.Cotizaciones.Any(c => c.SolicitudId == s.Id && c.EntregadaAt != null));
+        if (desde is not null) solicitudes = solicitudes.Where(s => s.CreatedAt >= desde);
+        if (hasta is not null) solicitudes = solicitudes.Where(s => s.CreatedAt <= hasta);
+
+        var filas = await solicitudes.Select(s => new
+        {
+            s.CreatedAt,
+            s.Estado,
+            s.AutocosteadaAt,
+            Entregada = db.Cotizaciones.Where(c => c.SolicitudId == s.Id && c.EntregadaAt != null).Min(c => c.EntregadaAt),
+            Lineas = s.Lineas.Count(),
+        }).ToListAsync(ct);
+
+        var tiempos = new List<double>();
+        foreach (var f in filas)
+        {
+            if (tamano is { } t && !clsTamanoPliego.Contiene(t, f.Lineas)) continue;
+
+            if (f.AutocosteadaAt is { } autocosteada && f.Estado is EstadoSolicitud.Autocosteada or EstadoSolicitud.Entregada)
+                tiempos.Add((autocosteada - f.CreatedAt).TotalMinutes);
+            else if (f.Entregada is { } entregada)
+                tiempos.Add((entregada - f.CreatedAt).TotalMinutes);
+        }
+        return tiempos;
     }
 
     private static double Mediana(List<double> ordenadoAscendente)
