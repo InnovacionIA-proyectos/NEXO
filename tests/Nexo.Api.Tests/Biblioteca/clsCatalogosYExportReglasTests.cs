@@ -88,10 +88,14 @@ public class clsCatalogosYExportReglasTests
 
     // ------------------------------------------------------------------ export de reglas
 
-    private sealed class SapDeMentira(string codigo) : ITiposVehiculoPort
+    private sealed class NexoDeMentira(string codigo) : IVehiculosNexoPort
     {
-        public Task<IReadOnlyList<clsTipoVehiculoDto>> ListarAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<clsTipoVehiculoDto>>([new(codigo, codigo, true)]);
+        public Task<IReadOnlyList<clsCodigoVehiculoNexo>> ListarCodigosAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<clsCodigoVehiculoNexo>>([new(codigo, codigo)]);
+
+        public Task<IReadOnlyList<string>> ListarCarroceriasOficialesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<IReadOnlyList<clsCarroceriaDelCatalogo>> ListarCatalogoDeCarroceriasAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<clsCarroceriaDelCatalogo>>([]);
     }
 
     private static HttpContent Multipart(XLWorkbook wb)
@@ -131,11 +135,11 @@ public class clsCatalogosYExportReglasTests
     public async Task El_export_se_edita_se_reimporta_y_solo_entra_lo_nuevo_sin_filas_invalidas()
     {
         var tipoNuevo = _fx.WithDb(db => db.ReglasSoloSicetac.Select(r => r.TipoVehiculo).First());
-        // El catálogo de SAP (dbSolucionesTI) es de mentira: solo importa que el tipo de la regla nueva esté en él.
+        // El catálogo de vehículos de NEXO es de mentira: solo importa que el tipo de la regla nueva esté en él.
         var admin = _fx.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
-            s.RemoveAll<ITiposVehiculoPort>();
-            s.AddSingleton<ITiposVehiculoPort>(new SapDeMentira(tipoNuevo));
+            s.RemoveAll<IVehiculosNexoPort>();
+            s.AddSingleton<IVehiculosNexoPort>(new NexoDeMentira(tipoNuevo));
         })).CreateClient();
         admin.DefaultRequestHeaders.Add(clsTestAuthHandler.RoleHeader, "AdminTarifas");
         // Una ruta entre dos municipios reales que todavía no tenga regla con ese vehículo.

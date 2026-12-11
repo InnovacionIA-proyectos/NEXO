@@ -33,8 +33,7 @@ public sealed class clsResolverCatalogosDeLineasCommandHandler(
             throw new clsValidationFailedException("SIN_LINEAS", "Debe enviar al menos una línea a resolver.");
 
         var rutas = await rutasCatalogo.ListarAsync(ct);
-        var rutasPorClave = rutas.GroupBy(r => clsResolucionDeCatalogos.ClaveRuta(r.Origen, r.Destino))
-            .ToDictionary(g => g.Key, g => g.First());
+        var rutasPorClave = clsResolucionDeCatalogos.IndexarRutasPorClave(rutas);
 
         var vehiculos = await vehiculosCatalogo.ListarAsync(ct);
         var vehiculosPorClave = clsResolucionDeCatalogos.IndexarVehiculosPorClave(vehiculos);

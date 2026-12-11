@@ -23,7 +23,9 @@ public sealed class clsCargarLineasBulkCommandHandler(
     IRegistroDeTrabajos trabajos,
     TimeProvider clock,
     IEstadoDeSolicitudPort estadoDeSolicitud,
-    IUnitOfWork uow)
+    IUnitOfWork uow,
+    IMunicipiosRepository municipiosCatalogo,
+    IRutasCatalogoPort rutasCatalogo)
     : ICommandHandler<clsCargarLineasBulkCommand, Guid>
 {
     public async Task<Guid> Handle(clsCargarLineasBulkCommand command, CancellationToken ct = default)
@@ -36,9 +38,11 @@ public sealed class clsCargarLineasBulkCommandHandler(
 
         // Horas por línea: si no trae las suyas, el default de ESTA solicitud (CondicionesServicio, o 4h+4h si nunca se serializó).
         var tiemposSolicitud = clsCondicionesServicioDto.Desde(s.CondicionesServicio).TiemposLogisticos!;
+        var ciudadesPorLinea = await clsCiudadesDeContenedor.ResolverLineasAsync(command.Lineas, municipiosCatalogo, rutasCatalogo, ct);
         // Numera en orden de este lote (1..N); no continúa la numeración de un bulk anterior sobre la misma solicitud.
         var nuevas = command.Lineas.Select((lr, i) =>
         {
+            var ciudades = ciudadesPorLinea[i];
             var (horasCargue, horasDescargue) = clsResolucionHorasLinea.Resolver(
                 lr.HorasCargue, lr.HorasDescargue, esDevolucionContenedor: false,
                 tiemposSolicitud.HorasCargue, tiemposSolicitud.HorasDescargue);
@@ -54,6 +58,12 @@ public sealed class clsCargarLineasBulkCommandHandler(
                 HorasCargue = horasCargue,
                 HorasDescargue = horasDescargue,
                 GrupoRutaId = lr.GrupoRutaId,
+                RetornaContenedor = ciudades.RetornaContenedor,
+                CiudadDevolucionContenedor = ciudades.CiudadDevolucion,
+                CiudadDevolucionMunicipioId = ciudades.CiudadDevolucionMunicipioId,
+                LevanteContenedorDiferente = ciudades.LevanteDiferente,
+                CiudadLevanteContenedor = ciudades.CiudadLevante,
+                CiudadLevanteMunicipioId = ciudades.CiudadLevanteMunicipioId,
                 NumeroLinea = i + 1,
             };
         }).ToList();

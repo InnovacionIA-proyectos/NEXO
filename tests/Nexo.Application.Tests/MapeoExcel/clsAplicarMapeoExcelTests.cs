@@ -238,15 +238,64 @@ public class clsAplicarMapeoExcelTests
     }
 
     [Fact]
-    public async Task Los_errores_devueltos_tienen_tope_pero_el_total_se_cuenta_completo()
+    public async Task Con_mas_de_100_filas_con_error_se_devuelven_todas()
     {
         var filas = Enumerable.Range(0, 150).Select(_ => new[] { "A", "B", "no" }).ToArray();
 
         var r = await Manejador().Handle(Consulta(Basico, filas));
 
-        Assert.Equal(clsAplicarMapeoExcelQueryHandler.MaxErroresDevueltos, r.Errores.Count);
+        Assert.Equal(150, r.Errores.Count);
+        Assert.Equal(Enumerable.Range(2, 150), r.Errores.Select(e => e.Fila));
         Assert.Equal((150, 150), (r.FilasConErrores, r.TotalErrores));
         Assert.Empty(r.Lineas);
+    }
+
+    [Fact]
+    public async Task De_cada_fila_con_error_se_devuelven_solo_los_primeros_5_motivos_y_el_total_cuenta_todos()
+    {
+        var columnas = new[] { Col(0, "origen"), Col(1, "destino"), Col(2, "peso"), Col(3, "valorMercancia"), Col(4, "horasCargue"), Col(5, "horasDescargue"), Col(6, "cantidad"), Col(7, "largoCm"), Col(8, "anchoCm") };
+
+        var r = await Manejador().Handle(Consulta(columnas, [["A", "B", "x", "x", "x", "x", "x", "x", "x"], ["A", "B", "8000", "x", "", "", "", "", ""]]));
+
+        Assert.Equal(5, r.Errores.Count(e => e.Fila == 2));
+        Assert.Single(r.Errores, e => e.Fila == 3);
+        Assert.Equal((2, 8), (r.FilasConErrores, r.TotalErrores));
+    }
+
+    [Fact]
+    public async Task Una_fila_sin_peso_no_es_error_y_pasa_con_el_peso_vacio()
+    {
+        var r = await Manejador().Handle(Consulta(Basico, [["A", "B", ""], ["C", "D", "8000"]]));
+
+        Assert.Empty(r.Errores);
+        Assert.Equal((2, 0), (r.Lineas.Count, r.FilasConErrores));
+        Assert.Null(r.Lineas[0].Peso);
+        Assert.Equal(8000m, r.Lineas[1].Peso);
+    }
+
+    [Fact]
+    public async Task Un_peso_con_unidad_o_en_rango_se_lee_en_kilos_y_sin_unidad_vale_la_de_la_columna()
+    {
+        var kg = new[] { Col(0, "origen"), Col(1, "destino"), Col(2, "peso") };
+        var ton = new[] { Col(0, "origen"), Col(1, "destino"), Col(2, "peso", "peso_toneladas_a_kg") };
+
+        var enKg = await Manejador().Handle(Consulta(kg, [["A", "B", "4.5 ton"], ["A", "B", "1.500 kg"], ["A", "B", "de 8 a 17 ton"], ["A", "B", "8000"]]));
+        // Con la columna en toneladas, lo que trae unidad se respeta y lo que no, se multiplica por 1.000.
+        var enTon = await Manejador().Handle(Consulta(ton, [["A", "B", "4.5 ton"], ["A", "B", "1.500 kg"], ["A", "B", "8"], ["A", "B", "de 8 a 17"]]));
+
+        Assert.Empty(enKg.Errores);
+        Assert.Equal([4500m, 1500m, 17000m, 8000m], enKg.Lineas.Select(l => l.Peso));
+        Assert.Empty(enTon.Errores);
+        Assert.Equal([4500m, 1500m, 8000m, 17000m], enTon.Lineas.Select(l => l.Peso));
+    }
+
+    [Fact]
+    public async Task Un_peso_que_no_se_entiende_sigue_siendo_error_de_numero()
+    {
+        var r = await Manejador().Handle(Consulta(Basico, [["A", "B", "mucho"]]));
+
+        var e = Assert.Single(r.Errores);
+        Assert.Equal(("peso", "NUMERO_INVALIDO"), (e.Campo, e.Codigo));
     }
 
     // ---------------------------------------------------------------- las reglas de la captura
@@ -258,7 +307,9 @@ public class clsAplicarMapeoExcelTests
 
         var r = await Manejador().Handle(Consulta(columnas, [["", "CALI", "8000", "x"], ["A", "B", "", "x"], ["A", "B", "0", "x"]]));
 
-        Assert.Equal([(2, "LINEA_INCOMPLETA"), (3, "PESO_REQUERIDO"), (4, "PESO_REQUERIDO")], r.Errores.Select(e => (e.Fila, e.Codigo)));
+        // Una fila sin peso pasa (la captura lo exige después); un peso en 0 sigue siendo error.
+        Assert.Equal([(2, "LINEA_INCOMPLETA"), (4, "PESO_REQUERIDO")], r.Errores.Select(e => (e.Fila, e.Codigo)));
+        Assert.Null(Assert.Single(r.Lineas).Peso);
     }
 
     [Fact]

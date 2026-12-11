@@ -720,6 +720,8 @@ interface LineaCosteoDto {
   ciudadDevolucionContenedor: string | null  // ciudad a la que se devuelve el contenedor (el retorno va del destino de la línea a esta ciudad); null si la línea no retorna
   levanteContenedorDiferente: boolean        // true si el levante es en otra ciudad que el origen de la línea
   ciudadLevanteContenedor: string | null     // ciudad del levante (el aprovisionamiento va de esta ciudad al origen de la línea); null si el levante no es en otra ciudad
+  ciudadLevanteMunicipioId: number | null    // id de tbl_municipios (el de GET /ciudades) de la ciudad de levante; null en líneas anteriores o capturadas con texto libre
+  ciudadDevolucionMunicipioId: number | null // ídem para la ciudad de devolución
 }
 interface TiemposLogisticosDto { horasCargue: Decimal; horasDescargue: Decimal }
 interface SolicitudCosteoDto {
@@ -1063,6 +1065,8 @@ esta es la forma de seguirla. **No se mezcla en Pendientes.**
 | `horasCargue` | *opcional* | decimal | 0–240 |
 | `horasDescargue` | *opcional* | decimal | 0–240 |
 | `grupoRutaId` | *opcional* | UUID | Lo pone **quien crea las líneas del grupo** (Cotifly, o el portal al crear una línea por camión recomendado) — NEXO solo lo guarda tal cual, nunca lo genera |
+| `ciudadLevanteMunicipioId` | *opcional* | int | `id` de `tbl_municipios` (el de `GET .../ciudades`) de la ciudad donde se levanta el contenedor vacío. Se guarda con el nombre oficial del municipio. Un levante en el mismo municipio que el origen de la ruta no cuenta como levante |
+| `ciudadDevolucionMunicipioId` | *opcional* | int | Ídem para la ciudad a la que se devuelve el contenedor vacío; marca la línea como «retorna contenedor». `400 MUNICIPIO_NO_ENCONTRADO` si un id no está en el catálogo («Línea N: el municipio de levante X no existe en el catálogo») |
 
 Sin horas propias, la línea usa las de la solicitud (`CondicionesServicio`, 4h+4h
 si nunca se guardaron condiciones) — mismo criterio que la captura de una línea
@@ -1087,7 +1091,10 @@ catálogo. No crea ninguna solicitud; es el paso previo a `lineas:bulk`.
 - **→** `200 CatalogoLineaResueltoDto[]`, en el mismo orden y con el mismo `indice` de las líneas enviadas
 - **Errores**: `400 SIN_LINEAS` (array vacío) · `400 MUNICIPIO_NO_ENCONTRADO` (un id que no está en el catálogo; el mensaje dice la línea)
 - **Municipios**: con los dos ids la ruta se busca **primero por municipios** y después por texto. Por texto solo se **completan** los ids que la ruta tiene vacíos; **nunca se cambian** los que ya tiene
-  (un mismo nombre existe en varios departamentos: si el texto coincide con una ruta de otro municipio se reutiliza esa ruta tal cual). Una ruta **nueva** con id toma su nombre del municipio del catálogo, no del texto.
+  (un mismo nombre existe en varios departamentos). Por texto **solo sirve una ruta que no tenga otro municipio en ninguno de los dos extremos**: si el texto ya es de una ruta con otro municipio
+  se **crea una ruta nueva**, y como `Origen`/`Destino` son únicos el extremo que choca lleva el departamento (`RIONEGRO (SANTANDER)`) y, si ese nombre también existe, el código DANE (`RIONEGRO (SANTANDER 68615000)`).
+  Una línea **sin** ids con ese texto sigue yendo a la ruta de siempre. Si dos rutas tienen el mismo texto normalizado (`Bogotá` y `BOGOTA`) gana la que tiene más municipios y, entre iguales, la más antigua.
+  Una ruta **nueva** con id toma su nombre del municipio del catálogo, no del texto.
   La misma regla aplica a `POST /api/captura-solicitudes` (`origenMunicipioId`/`destinoMunicipioId` de cada línea). `lineas:bulk` no cambia: recibe la ruta ya resuelta.
 - **Alias**: el `tipoVehiculo` se busca primero en el diccionario de alias (§3.19): `TB`, `T.B`, `Turbo` y `2L2` resuelven
   a la **misma** configuración (se guarda el código, `2L2`, no el texto). La `carroceria` no pasa por el diccionario. Un texto que el
@@ -1471,6 +1478,7 @@ errores por fila. No usa la IA, no lee el archivo y **no persiste nada**. Recibe
 
 Qué hace con cada celda (todo determinista; lo que no se entiende se reporta, nunca se adivina):
 - `peso_toneladas_a_kg`: una sola coma o punto es el decimal (`4,5` y `4.5` son 4,5 t); con los dos, el último es el decimal (`1.234,5`). El resultado se multiplica por 1000.
+- **Peso con unidad o en rango** (campos `peso` y `pesoKg`): se lee en kg. `4.5 ton` = 4.500, `1.500 kg` = 1.500 y `de 8 a 17 ton` = 17.000 (del rango se toma el tope; también `8 - 17 ton` y `entre 8 y 17 ton`). Unidades: `kg`, `kilos`, `t`, `ton`, `toneladas`. Sin unidad se aplica la de la columna, como siempre.
 - `dividir_origen_destino`: parte «ORIGEN - DESTINO» por un separador con espacios (` - `, ` – `, ` / `, ` > `, ` → `, ` | `) o por un único guion sin espacios. Con más de un separador o una parte vacía, error.
 - `numero_coma_decimal`: `1.234,56` → 1234,56. Sin esta conversión un número se lee con punto decimal (`1234.56` o `1,234.56`); un `$` o `COP` delante se ignora.
 - `fecha` (campo `deadline`): día primero (`31/10/2026`, `31/10/2026 14:30`) o ISO (`2026-10-31`). Una fecha sin hora vale hasta las 23:59:59 de ese día en Colombia (UTC-5).
@@ -1480,7 +1488,8 @@ Qué hace con cada celda (todo determinista; lo que no se entiende se reporta, n
 - Una fila sin dato alguno en las columnas usadas se salta sin error (`filasVacias`).
 
 Cada fila convertida pasa por los **mismos límites** del cuerpo de la captura (longitudes y rangos) y por sus **mismas reglas**: origen y destino, tope de 10.000 unidades,
-peso requerido y coherente con la carga. Lo que sale en `lineas` la captura lo acepta. Una fila con errores **no** sale como línea: se reportan todos sus errores.
+peso coherente con la carga. Lo que sale en `lineas` la captura lo acepta, salvo el peso: **una fila sin peso no es error**, sale con `peso: null` para que la persona lo complete (la captura sí lo exige: `PESO_REQUERIDO`).
+Un peso en 0 sigue siendo error. Una fila con errores **no** sale como línea: se reportan todas las filas con error, cada una con sus primeros 5 motivos.
 
 | Body | | Tipo | Restricción |
 |---|---|---|---|
@@ -1496,7 +1505,7 @@ interface ResultadoAplicarMapeoDto {
   filasVacias: number
   filasConErrores: number
   lineas: LineaImportadaDto[]       // las filas convertidas y válidas, en el orden del archivo
-  errores: ErrorDeFilaDto[]         // máx. 100; totalErrores trae la cuenta completa
+  errores: ErrorDeFilaDto[]         // todas las filas con error, cada una con sus primeros 5 motivos; totalErrores trae la cuenta completa de motivos
   totalErrores: number
 }
 interface LineaImportadaDto {       // la forma de una línea de POST /api/captura-solicitudes, más fila, referencia y deadline
@@ -1749,7 +1758,9 @@ tal como llegó (limpio de espacios).
 | `exclusivo`, `consolidado`, `retornaContenedor`, `levanteContenedorDiferente` | *opcional* | boolean | `retornaContenedor` agrega el tramo vacío de retorno (1 h + 1 h, aparte) y **no cambia las horas de la línea** |
 | `horasCargue`, `horasDescargue` | *opcional* | decimal | 0–240. Hay que mandar **las dos** para que se respeten; si falta una, aplica el default. Default: **4 + 4** (o las de la solicitud); **1 + 1** si la línea ES una devolución de contenedor (`lineaNegocio` = devolución) |
 | `ciudadDevolucionContenedor` | *opcional* | string | máx. 150 |
+| `ciudadDevolucionMunicipioId` | *opcional* | int | `id` de `tbl_municipios` (el de `GET .../ciudades`). Con id se guarda el **nombre oficial** del municipio y su id, y el costeo del retorno usa el código DANE de ese municipio (no busca por nombre: RIONEGRO existe en Antioquia, id 85, y en Santander, id 911). Sin id, solo el texto, como siempre. `400 MUNICIPIO_NO_ENCONTRADO` si no existe («Línea N: el municipio de devolución X no existe en el catálogo») y no se guarda nada |
 | `ciudadLevanteContenedor` | *opcional* | string | máx. 150 |
+| `ciudadLevanteMunicipioId` | *opcional* | int | Ídem para el levante. Un levante con el mismo id que `origenMunicipioId` (o, si falta alguno, con el mismo nombre que el origen) no cuenta como levante |
 | `valorAprovisionamiento` | *opcional* | decimal | monetario. Se ignora: el aprovisionamiento lo calcula el servidor con la ciudad de levante (`ciudadLevanteContenedor`) |
 | `valorMercancia` | *opcional* | decimal | monetario |
 | `posiciones` | *opcional* | array | máx. 200 por línea |
@@ -2235,14 +2246,14 @@ Crea las reglas que el front **ya verificó** (pantalla de verificación de la c
 |---|---|---|---|
 | `origenDane` | **requerido** | string | Código DANE de `tbl_municipios` (8 dígitos; si llega sin el cero inicial, como lo deja Excel en un número, se completa: `5001000` → `05001000`) |
 | `destinoDane` | **requerido** | string | Ídem |
-| `tipoVehiculo` | **requerido** | string | Un tipo del catálogo de vehículos de SAP |
+| `tipoVehiculo` | **requerido** | string | Un código de `GET /api/catalogos/vehiculos-nexo` (C2, 2L1, 2L3, 3S2, 2_5, 2_7…); se guarda en mayúsculas |
 
 ```ts
 POST /api/reglas-solo-sicetac/lote
 [{ origenDane: "05001000", destinoDane: "11001000", tipoVehiculo: "3S3" }, ...]
 interface LoteReglasResultDto { creadas: number, omitidas: { fila: number, motivo: string }[] }   // fila: posición en el arreglo, desde 1
 ```
-- **Se omite** (con su `motivo`): una regla que **ya existe** (o repetida en el mismo envío), un origen o destino que **no es un código DANE de `tbl_municipios`** («El origen 'X' no es un código DANE del catálogo de municipios»), un tipo de vehículo que no está en el catálogo o un dato vacío.
+- **Se omite** (con su `motivo`): una regla que **ya existe** (o repetida en el mismo envío), un origen o destino que **no es un código DANE de `tbl_municipios`** («El origen 'X' no es un código DANE del catálogo de municipios»), un tipo de vehículo que no es un código de `vehiculos-nexo` («'2' no es un tipo de vehículo del catálogo»: el sencillo es `C2`) o un dato vacío.
 - **→** `200 LoteReglasResultDto`
 - **Errores**: `400 REGLAS_REQUERIDAS` (arreglo vacío) · `400 DEMASIADAS_REGLAS` (más de 1.000)
 
@@ -2256,8 +2267,8 @@ Columnas: las de la exportación (`GET .../exportar-excel`). **Se lee el «Códi
   «Fila N: el origen 'Cartagena' no es un código DANE del catálogo de municipios.» (o «el destino»): antes se creaba una regla que nunca aplicaba a ninguna línea, porque las reglas se comparan por código DANE.
   Un código sin el cero inicial (`5001000`) se completa a los 8 dígitos.
 - Una regla que **ya existe** se cuenta como `duplicadas` aunque su código de
-  vehículo no esté en el catálogo de SAP (hay reglas con `3S2`/`2L3`, que SAP no trae).
-  El catálogo solo se exige a las reglas que se van a crear.
+  vehículo no esté en el catálogo de NEXO. El catálogo (`GET /api/catalogos/vehiculos-nexo`) solo se exige a las reglas que se van a crear.
+  La regla se compara con el código de vehículo de la línea, que es siempre el de NEXO: una regla con `2` nunca aplica y una con `C2` sí.
 - Se conserva por compatibilidad; el front nuevo usa la verificación previa y `POST .../lote`.
 
 #### `GET /api/reglas-solo-sicetac/plantilla-excel`
