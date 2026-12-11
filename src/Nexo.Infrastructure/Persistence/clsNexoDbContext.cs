@@ -219,6 +219,10 @@ public class clsNexoDbContext : DbContext
              .WithMany()
              .HasForeignKey(x => x.ConfigVehiculoId)
              .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CiudadLevanteMunicipioId);
+            e.HasIndex(x => x.CiudadDevolucionMunicipioId);
+            e.HasOne<clsMunicipio>().WithMany().HasForeignKey(x => x.CiudadLevanteMunicipioId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<clsMunicipio>().WithMany().HasForeignKey(x => x.CiudadDevolucionMunicipioId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<clsRuta>(e =>

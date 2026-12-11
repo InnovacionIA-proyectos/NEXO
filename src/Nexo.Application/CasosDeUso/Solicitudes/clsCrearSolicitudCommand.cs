@@ -24,11 +24,14 @@ public sealed record clsCrearLineaInput(
     /// <summary>Id de ruta con que Cotifly agrupa las líneas de una misma carga heterogénea; lo pone SIEMPRE Cotifly, nunca NEXO.</summary>
     Guid? GrupoRutaId = null,
     /// <summary>Carrocería de la línea (código o nombre del catálogo); se guarda aunque la línea no tenga vehículo.</summary>
-    string? Carroceria = null);
+    string? Carroceria = null,
+    /// <summary>Id de tbl_municipios de la ciudad de levante y de la de devolución del contenedor; opcionales.</summary>
+    int? CiudadLevanteMunicipioId = null, int? CiudadDevolucionMunicipioId = null);
 
 public sealed class clsCrearSolicitudCommandHandler(
     ISolicitudesRepository solicitudes, IClientesPort clientes, IClientesDwPort clientesDw, IAuditoriaPort auditoria,
-    ICurrentUserPort usuarioActual, TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow)
+    ICurrentUserPort usuarioActual, TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow,
+    IMunicipiosRepository municipiosCatalogo, IRutasCatalogoPort rutasCatalogo)
     : ICommandHandler<clsCrearSolicitudCommand, Guid>
 {
     public async Task<Guid> Handle(clsCrearSolicitudCommand command, CancellationToken ct = default)
@@ -56,6 +59,8 @@ public sealed class clsCrearSolicitudCommandHandler(
             var (horasCargue, horasDescargue) = clsResolucionHorasLinea.Resolver(
                 lr.HorasCargue, lr.HorasDescargue, esDevolucionContenedor: false, tiempos.HorasCargue, tiempos.HorasDescargue);
 
+            var ciudades = (await clsCiudadesDeContenedor.ResolverLineasAsync([lr], municipiosCatalogo, rutasCatalogo, ct))[0];
+
             solicitud.Lineas.Add(new clsLineaSolicitud
             {
                 SolicitudId = solicitud.Id,
@@ -68,6 +73,12 @@ public sealed class clsCrearSolicitudCommandHandler(
                 HorasCargue = horasCargue,
                 HorasDescargue = horasDescargue,
                 GrupoRutaId = lr.GrupoRutaId,
+                RetornaContenedor = ciudades.RetornaContenedor,
+                CiudadDevolucionContenedor = ciudades.CiudadDevolucion,
+                CiudadDevolucionMunicipioId = ciudades.CiudadDevolucionMunicipioId,
+                LevanteContenedorDiferente = ciudades.LevanteDiferente,
+                CiudadLevanteContenedor = ciudades.CiudadLevante,
+                CiudadLevanteMunicipioId = ciudades.CiudadLevanteMunicipioId,
                 NumeroLinea = 1,
             });
         }

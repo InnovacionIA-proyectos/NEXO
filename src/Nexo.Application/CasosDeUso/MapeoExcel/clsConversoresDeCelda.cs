@@ -18,6 +18,9 @@ public static class clsConversoresDeCelda
 
         /// <summary>Para toneladas (<c>4,5</c> o <c>4.5</c>): una sola coma o punto es el decimal; con los dos, el último es el decimal.</summary>
         Toneladas,
+
+        /// <summary>Para kilos (<c>1.500</c>, <c>1,500</c>, <c>1.500,5</c>): un separador seguido de exactamente tres dígitos es de miles; si no, es el decimal.</summary>
+        Kilos,
     }
 
     private static readonly Regex Miles = new(@"^-?\d{1,3}(,\d{3})+(\.\d+)?$", RegexOptions.Compiled);
@@ -41,6 +44,9 @@ public static class clsConversoresDeCelda
             case ModoNumero.Toneladas:
                 s = NormalizarToneladas(s);
                 break;
+            case ModoNumero.Kilos:
+                s = NormalizarKilos(s);
+                break;
             default:
                 if (Miles.IsMatch(s)) s = s.Replace(",", string.Empty);
                 break;
@@ -56,6 +62,68 @@ public static class clsConversoresDeCelda
         if (punto >= 0 && coma >= 0)
             return punto > coma ? s.Replace(",", string.Empty) : s.Replace(".", string.Empty).Replace(',', '.');
         return s.Replace(',', '.');
+    }
+
+    private static readonly Regex MilesConPunto = new(@"^-?\d{1,3}(\.\d{3})+$", RegexOptions.Compiled);
+
+    private static string NormalizarKilos(string s)
+    {
+        var punto = s.LastIndexOf('.');
+        var coma = s.LastIndexOf(',');
+        if (punto >= 0 && coma >= 0) return NormalizarToneladas(s);
+        if (punto >= 0) return MilesConPunto.IsMatch(s) ? s.Replace(".", string.Empty) : s;
+        return Miles.IsMatch(s) ? s.Replace(",", string.Empty) : s.Replace(',', '.');
+    }
+
+    private static readonly Regex PesoSimple = new(@"^(?<a>[\d.,]+)\s*(?<u>[a-z]+)?$", RegexOptions.Compiled);
+    private static readonly Regex PesoEnRango = new(
+        @"^(?:de\s+|entre\s+)?(?<a>[\d.,]+)\s*(?<ua>[a-z]+)?\s*(?:a|-|–|—|y|hasta)\s*(?<b>[\d.,]+)\s*(?<ub>[a-z]+)?$", RegexOptions.Compiled);
+
+    private static readonly Dictionary<string, decimal> KilosPorUnidad = new()
+    {
+        ["kg"] = 1m, ["kgs"] = 1m, ["kilo"] = 1m, ["kilos"] = 1m, ["kilogramo"] = 1m, ["kilogramos"] = 1m,
+        ["t"] = 1000m, ["tn"] = 1000m, ["tm"] = 1000m, ["ton"] = 1000m, ["tons"] = 1000m, ["tonelada"] = 1000m, ["toneladas"] = 1000m,
+    };
+
+    /// <summary>
+    /// Un peso escrito con unidad («4.5 ton», «1.500 kg») o en rango («de 8 a 17 ton», «8 - 17»), en kilos; de un rango se toma el tope. Sin unidad
+    /// vale la de la columna (<paramref name="modoSinUnidad"/> y <paramref name="kilosPorUnidadDeLaColumna"/>). False si no se entiende.
+    /// </summary>
+    public static bool TryPeso(string? texto, ModoNumero modoSinUnidad, decimal kilosPorUnidadDeLaColumna, out decimal kilos)
+    {
+        kilos = 0;
+        if (string.IsNullOrWhiteSpace(texto)) return false;
+
+        var s = clsResolucionDeCatalogos.SinTildes(texto.Replace('\u00A0', ' ').Trim()).ToLowerInvariant();
+        string a, b = string.Empty, unidad = string.Empty;
+        var simple = PesoSimple.Match(s);
+        if (simple.Success)
+        {
+            a = simple.Groups["a"].Value;
+            unidad = simple.Groups["u"].Value;
+        }
+        else
+        {
+            var rango = PesoEnRango.Match(s);
+            if (!rango.Success) return false;
+            a = rango.Groups["a"].Value;
+            b = rango.Groups["b"].Value;
+            unidad = rango.Groups["ub"].Success && rango.Groups["ub"].Length > 0 ? rango.Groups["ub"].Value : rango.Groups["ua"].Value;
+        }
+
+        var modo = modoSinUnidad;
+        var multiplicador = kilosPorUnidadDeLaColumna;
+        if (unidad.Length > 0)
+        {
+            if (!KilosPorUnidad.TryGetValue(unidad, out multiplicador)) return false;
+            modo = multiplicador == 1m ? ModoNumero.Kilos : ModoNumero.Toneladas;
+        }
+
+        if (!TryNumero(a, modo, out var primero)) return false;
+        if (b.Length == 0) { kilos = primero * multiplicador; return true; }
+        if (!TryNumero(b, modo, out var segundo)) return false;
+        kilos = Math.Max(primero, segundo) * multiplicador;
+        return true;
     }
 
     private static readonly HashSet<string> Si = ["SI", "S", "X", "TRUE", "VERDADERO", "1", "YES", "Y"];

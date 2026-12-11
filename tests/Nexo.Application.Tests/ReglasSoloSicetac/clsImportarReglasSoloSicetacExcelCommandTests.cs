@@ -18,7 +18,7 @@ public class clsImportarReglasSoloSicetacExcelCommandTests
 
     private readonly Mock<IExcelReglasSoloSicetacPort> _excel = new();
     private readonly Mock<IReglasSoloSicetacRepository> _reglas = new();
-    private readonly Mock<ITiposVehiculoPort> _tiposVehiculo = new();
+    private readonly Mock<IVehiculosNexoPort> _vehiculosNexo = new();
     private readonly Mock<IMunicipiosRepository> _municipios = new();
     private readonly Mock<IUnitOfWork> _uow = new();
 
@@ -31,18 +31,18 @@ public class clsImportarReglasSoloSicetacExcelCommandTests
         ]);
 
     private clsImportarReglasSoloSicetacExcelCommandHandler Handler() =>
-        new(_excel.Object, _reglas.Object, _tiposVehiculo.Object, _municipios.Object, _uow.Object);
+        new(_excel.Object, _reglas.Object, _vehiculosNexo.Object, _municipios.Object, _uow.Object);
 
     private clsCrearReglasSoloSicetacEnLoteCommandHandler HandlerLote() =>
-        new(_reglas.Object, _tiposVehiculo.Object, _municipios.Object, _uow.Object);
+        new(_reglas.Object, _vehiculosNexo.Object, _municipios.Object, _uow.Object);
 
     private void SinReglasExistentes() =>
         _reglas.Setup(r => r.ClavesOrigenDestinoTipoVehiculoAsync(default))
             .ReturnsAsync((IReadOnlySet<string>)new HashSet<string>());
 
     private void ConCatalogo(params string[] codigos) =>
-        _tiposVehiculo.Setup(t => t.ListarAsync(default))
-            .ReturnsAsync(codigos.Select(c => new clsTipoVehiculoDto(c, c, true)).ToList());
+        _vehiculosNexo.Setup(t => t.ListarCodigosAsync(default))
+            .ReturnsAsync(codigos.Select(c => new clsCodigoVehiculoNexo(c, c)).ToList());
 
     [Fact]
     public async Task Fila_valida_con_tipo_de_vehiculo_del_catalogo_se_crea()
@@ -223,6 +223,47 @@ public class clsImportarReglasSoloSicetacExcelCommandTests
         Assert.Contains("Ya existe", resultado.Omitidas[2].Motivo);
         Assert.Contains("obligatorios", resultado.Omitidas[3].Motivo);
         _uow.Verify(u => u.SaveChangesAsync(default), Times.Once);
+    }
+
+    [Fact]
+    public async Task El_lote_valida_el_vehiculo_contra_los_codigos_de_NEXO_acepta_c2_2L3_y_3S2_guardando_C2_y_rechaza_el_2_de_SAP()
+    {
+        SinReglasExistentes();
+        ConCatalogo("C2", "2L1", "2L3", "3S2", "2_5", "2_7");   // el catálogo de NEXO: no trae «2»
+        List<clsReglaSoloSicetac>? agregadas = null;
+        _reglas.Setup(r => r.AgregarRango(It.IsAny<IEnumerable<clsReglaSoloSicetac>>())).Callback<IEnumerable<clsReglaSoloSicetac>>(rs => agregadas = rs.ToList());
+
+        var resultado = await HandlerLote().Handle(new clsCrearReglasSoloSicetacEnLoteCommand(
+        [
+            new(Medellin, Bogota, "c2"),
+            new(Medellin, "76001000", "2L3"),
+            new(Bogota, "76001000", "3S2"),
+            new(Bogota, Medellin, "2"),
+        ]));
+
+        Assert.Equal(3, resultado.Creadas);
+        Assert.Equal(new[] { "C2", "2L3", "3S2" }, agregadas!.Select(r => r.TipoVehiculo).ToArray());
+        var omitida = Assert.Single(resultado.Omitidas);
+        Assert.Equal(4, omitida.Fila);
+        Assert.Contains("'2' no es un tipo de vehículo del catálogo", omitida.Motivo);
+    }
+
+    [Fact]
+    public async Task El_Excel_acepta_los_codigos_de_NEXO_y_rechaza_el_2_con_el_mensaje_de_siempre()
+    {
+        SinReglasExistentes();
+        ConCatalogo("C2", "2L1", "2_5", "2_7");
+        _excel.Setup(e => e.Leer(It.IsAny<Stream>()))
+            .Returns([new clsFilaReglaSoloSicetacDto(Medellin, Bogota, "C2"), new clsFilaReglaSoloSicetacDto(Medellin, "76001000", "2")]);
+        List<clsReglaSoloSicetac>? agregadas = null;
+        _reglas.Setup(r => r.AgregarRango(It.IsAny<IEnumerable<clsReglaSoloSicetac>>())).Callback<IEnumerable<clsReglaSoloSicetac>>(rs => agregadas = rs.ToList());
+
+        var result = await Handler().Handle(new clsImportarReglasSoloSicetacExcelCommand(Stream.Null));
+
+        Assert.Equal(1, result.Creadas);
+        Assert.Equal(1, result.Invalidas);
+        Assert.Equal("C2", Assert.Single(agregadas!).TipoVehiculo);
+        Assert.Contains("'2' no es un tipo de vehículo del catálogo", Assert.Single(result.Errores));
     }
 
     [Fact]

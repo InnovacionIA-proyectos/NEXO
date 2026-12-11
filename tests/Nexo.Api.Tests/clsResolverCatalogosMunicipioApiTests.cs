@@ -97,12 +97,12 @@ public class clsResolverCatalogosMunicipioApiTests(clsApiFixture fx)
     }
 
     [Fact]
-    public async Task Una_ruta_existente_sin_municipios_los_recibe_y_con_otros_municipios_no_se_pisa()
+    public async Task Una_ruta_existente_sin_municipios_los_recibe_y_con_otros_municipios_se_crea_una_nueva_sin_tocar_la_existente()
     {
         var marca = Marca();
         var (origenId, origenNombre) = NuevoMunicipio(marca, "A");
         var (destinoId, destinoNombre) = NuevoMunicipio(marca, "B");
-        var (ajenoId, _) = NuevoMunicipio(marca, "C");
+        var (ajenoId, ajenoNombre) = NuevoMunicipio(marca, "C");
         using var c = fx.Client("Comercial");
         try
         {
@@ -112,10 +112,52 @@ public class clsResolverCatalogosMunicipioApiTests(clsApiFixture fx)
             await c.PostAsJsonAsync(Ruta, new[] { Linea(origenNombre, destinoNombre, origenId, destinoId) });
             Assert.Equal((origenId, destinoId), (Fila(existente).OrigenMunicipioId, Fila(existente).DestinoMunicipioId));
 
-            // Otro municipio para el mismo texto: se reutiliza la ruta y no se cambia el que ya tiene.
-            var otra = await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(origenNombre, destinoNombre, ajenoId, destinoId) }));
-            Assert.Equal(existente, otra);
+            // Otro municipio para el mismo texto: la ruta existente no se toca y la línea va a una ruta nueva con el nombre oficial del municipio.
+            var resp = await c.PostAsJsonAsync(Ruta, new[] { Linea(origenNombre, destinoNombre, ajenoId, destinoId) });
+            var dto = (await resp.Json())[0];
+            var otra = dto.GetProperty("rutaId").GetGuid();
+            Assert.NotEqual(existente, otra);
+            Assert.True(dto.GetProperty("rutaCreada").GetBoolean());
             Assert.Equal(origenId, Fila(existente).OrigenMunicipioId);
+            var nueva = Fila(otra);
+            Assert.Equal((ajenoNombre, destinoNombre), (nueva.Origen, nueva.Destino));
+            Assert.Equal((ajenoId, destinoId), (nueva.OrigenMunicipioId, nueva.DestinoMunicipioId));
+
+            // La misma línea otra vez usa la ruta nueva, y una línea sin ids con el texto de siempre sigue yendo a la ruta de siempre.
+            Assert.Equal(otra, await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(origenNombre, destinoNombre, ajenoId, destinoId) })));
+            Assert.Equal(existente, await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(origenNombre, destinoNombre) })));
+        }
+        finally { Limpiar(marca); }
+    }
+
+    [Fact]
+    public async Task Dos_municipios_homonimos_van_a_rutas_distintas_y_el_segundo_lleva_el_departamento()
+    {
+        var marca = Marca();
+        var (destinoId, destinoNombre) = NuevoMunicipio(marca, "DESTINO");
+        var nombre = $"{marca} RIO";
+        var (norteId, surId) = fx.WithDb(db =>
+        {
+            var norte = new clsMunicipio { CodigoDane = (marca + "N").PadLeft(20, '0')[^20..], Municipio = nombre, Departamento = "NORTE", Pais = "CO" };
+            var sur = new clsMunicipio { CodigoDane = (marca + "S").PadLeft(20, '0')[^20..], Municipio = nombre, Departamento = "SUR", Pais = "CO" };
+            db.Municipios.AddRange(norte, sur);
+            db.SaveChanges();
+            return (norte.Id, sur.Id);
+        });
+        using var c = fx.Client("Comercial");
+        try
+        {
+            var rutaNorte = await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(nombre, destinoNombre, norteId, destinoId) }));
+            var rutaSur = await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(nombre, destinoNombre, surId, destinoId) }));
+
+            Assert.NotEqual(rutaNorte, rutaSur);
+            Assert.Equal((nombre, norteId), (Fila(rutaNorte).Origen, Fila(rutaNorte).OrigenMunicipioId));
+            Assert.Equal(($"{nombre} (SUR)", surId), (Fila(rutaSur).Origen, Fila(rutaSur).OrigenMunicipioId));
+
+            // Cada municipio vuelve a su ruta, y el texto sin ids sigue yendo a la primera.
+            Assert.Equal(rutaSur, await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(nombre, destinoNombre, surId, destinoId) })));
+            Assert.Equal(rutaNorte, await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(nombre, destinoNombre, norteId, destinoId) })));
+            Assert.Equal(rutaNorte, await RutaDe(await c.PostAsJsonAsync(Ruta, new[] { Linea(nombre, destinoNombre) })));
         }
         finally { Limpiar(marca); }
     }

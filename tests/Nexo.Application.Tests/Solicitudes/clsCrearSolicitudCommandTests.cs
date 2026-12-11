@@ -21,11 +21,13 @@ public class clsCrearSolicitudCommandTests
     private readonly Mock<ICurrentUserPort> _usuarioActual = new();
     private readonly Mock<IUnitOfWork> _uow = new();
     private readonly Mock<IPublicadorDeMensajes> _publicador = new();
+    private readonly Mock<IMunicipiosRepository> _municipios = new();
+    private readonly Mock<IRutasCatalogoPort> _rutas = new();
     private static readonly TimeProvider Clock = TimeProvider.System;
 
     private clsCrearSolicitudCommandHandler Handler() => new(
         _solicitudes.Object, _clientes.Object, _clientesDw.Object, _auditoria.Object, _usuarioActual.Object, Clock,
-        _publicador.Object, _uow.Object);
+        _publicador.Object, _uow.Object, _municipios.Object, _rutas.Object);
 
     private void PermitirClienteYParametros(Guid clienteId)
     {

@@ -52,6 +52,12 @@ public class clsCrearLineaRequest
     /// <summary>Carrocería de la línea (la que devolvió <c>resolver-catalogos</c>, o el código o nombre del catálogo); se guarda aunque la línea no tenga vehículo.</summary>
     [MaxLength(100)]
     public string? Carroceria { get; set; }
+
+    /// <summary>Id de <c>tbl_municipios</c> (el de <c>GET /ciudades</c>) de la ciudad donde se levanta el contenedor vacío. Opcional; se guarda con el nombre oficial del municipio.</summary>
+    public int? CiudadLevanteMunicipioId { get; set; }
+
+    /// <summary>Id de <c>tbl_municipios</c> de la ciudad a la que se devuelve el contenedor vacío. Opcional; marca la línea como «retorna contenedor».</summary>
+    public int? CiudadDevolucionMunicipioId { get; set; }
 }
 
 /// <summary>Carga masiva de líneas de un pliego de licitación.</summary>

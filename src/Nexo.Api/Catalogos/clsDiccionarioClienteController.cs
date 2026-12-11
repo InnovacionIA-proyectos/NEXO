@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Nexo.Api.Common.Auth;
 using Nexo.Api.Common.RateLimiting;
 using Nexo.Application.CasosDeUso.DiccionarioCliente;
 using Nexo.Application.CasosDeUso.DiccionarioCliente.DTOs;
@@ -106,7 +107,7 @@ public class clsDiccionarioClienteController(
     : ControllerBase
 {
     // El Comercial también lo mantiene: es quien importa los Excel de sus clientes y enseña qué significa cada término.
-    private const string RolesEscritura = "Comercial,AdminBiblioteca,AdminTarifas,Admin";
+    private const string RolesEscritura = clsRolesDeCliente.DiccionarioYBusqueda;
 
     /// <summary>
     /// Los términos del diccionario. Con <c>clienteId</c> (o <c>clienteNit</c>; manda el id) trae los de ese cliente y, por defecto,

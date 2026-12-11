@@ -108,6 +108,12 @@ public class clsCapturaLineaRequest
     /// <summary>Id de la recomendación de vehículo del Cubicador usada para capturar esta línea (idRecomendacionVehiculo de POST /api/cubicacion), para cruzarla con lo despachado. Null si no pasó por el Cubicador.</summary>
     [MaxLength(64)]
     public string? IdRecomendacionVehiculo { get; set; }
+
+    /// <summary>Id de <c>tbl_municipios</c> (el de <c>GET /ciudades</c>) de la ciudad de levante; con él se guarda el nombre oficial y el costeo usa su DANE. Null si viene como texto.</summary>
+    public int? CiudadLevanteMunicipioId { get; set; }
+
+    /// <summary>Id de <c>tbl_municipios</c> de la ciudad de devolución del contenedor; mismo uso que <see cref="CiudadLevanteMunicipioId"/>.</summary>
+    public int? CiudadDevolucionMunicipioId { get; set; }
 }
 
 /// <summary>Una línea de texto libre a resolver contra el catálogo, sin crear solicitud: entrada de POST /api/solicitudes/resolver-catalogos.</summary>

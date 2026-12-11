@@ -1,8 +1,9 @@
 namespace Nexo.Application.CasosDeUso.Metricas.DTOs;
 
 /// <summary>
-/// Los 4 indicadores cuantitativos de éxito del piloto. El tiempo de costeo es el ciclo completo: pliego 100% automático (saga Completado) = TerminadoEn - SolicitadoEn;
-/// con intervención manual (saga Parcial) = desde la creación de la solicitud hasta Cotizacion.EntregadaAt; un Parcial sin entregar no entra.
+/// Los 4 indicadores cuantitativos de éxito del piloto. El tiempo de costeo es el ciclo completo: pliego 100% automático = desde que se crea la solicitud hasta que termina el
+/// costeo automático (saga Completado: TerminadoEn - SolicitadoEn; captura: AutocosteadaAt - CreatedAt); con intervención manual (saga Parcial, o captura) = desde la creación
+/// de la solicitud hasta Cotizacion.EntregadaAt; sin entregar no entra. Una solicitud con saga se mide solo por su saga.
 /// </summary>
 /// <param name="LineasConFleteManual">
 /// Líneas con Fuente=Manual. No equivale a "por debajo del piso" (el piso vigente al fijarlo no se persiste): es la señal de cuántas líneas requieren verificar RN-02.

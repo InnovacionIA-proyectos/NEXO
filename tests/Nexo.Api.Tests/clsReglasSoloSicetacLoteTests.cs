@@ -23,18 +23,23 @@ public class clsReglasSoloSicetacLoteTests(clsApiFixture fx)
     private const string Importar = "/api/reglas-solo-sicetac/importar-excel";
     private const string Vehiculo = "3S3";
 
-    private sealed class SapDeMentira : ITiposVehiculoPort
+    /// <summary>El catálogo de vehículos de NEXO (<c>tbl_mapeo_vehiculo_tarifario</c>): las reglas se validan contra él, no contra el de SAP.</summary>
+    private sealed class NexoDeMentira : IVehiculosNexoPort
     {
-        public Task<IReadOnlyList<clsTipoVehiculoDto>> ListarAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<clsTipoVehiculoDto>>([new(Vehiculo, Vehiculo, true), new("2L3", "2L3", true)]);
+        public Task<IReadOnlyList<clsCodigoVehiculoNexo>> ListarCodigosAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<clsCodigoVehiculoNexo>>([new(Vehiculo, Vehiculo), new("2L3", "2L3"), new("C2", "Sencillo"), new("3S2", "3S2")]);
+
+        public Task<IReadOnlyList<string>> ListarCarroceriasOficialesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<IReadOnlyList<clsCarroceriaDelCatalogo>> ListarCatalogoDeCarroceriasAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<clsCarroceriaDelCatalogo>>([]);
     }
 
     private HttpClient Cliente(string rol)
     {
         var fabrica = fx.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
-            s.RemoveAll<ITiposVehiculoPort>();
-            s.AddSingleton<ITiposVehiculoPort>(new SapDeMentira());
+            s.RemoveAll<IVehiculosNexoPort>();
+            s.AddSingleton<IVehiculosNexoPort>(new NexoDeMentira());
         }));
         var c = fabrica.CreateClient();
         c.DefaultRequestHeaders.Add(clsTestAuthHandler.RoleHeader, rol);
