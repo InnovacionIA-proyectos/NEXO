@@ -16,6 +16,9 @@ public static class clsMotivosSinIa
 
     /// <summary>El modelo llegó al límite de tokens de salida antes de terminar.</summary>
     public const string RespuestaTruncada = "IA_RESPUESTA_TRUNCADA";
+
+    /// <summary>No hizo falta llamar a la IA (por ejemplo, todos los textos ya estaban guardados); no es una falla, ni siquiera con la IA apagada.</summary>
+    public const string NoUsada = "IA_NO_USADA";
 }
 
 /// <summary>Un turno de la conversación. <paramref name="Rol"/> es <c>user</c> o <c>assistant</c>.</summary>

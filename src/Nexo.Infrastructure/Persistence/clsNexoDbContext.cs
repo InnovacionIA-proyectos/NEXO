@@ -34,10 +34,13 @@ public class clsNexoDbContext : DbContext
     public DbSet<clsConfiguracionVehiculo> ConfiguracionesVehiculo => Set<clsConfiguracionVehiculo>();
     public DbSet<clsAliasElemento> AliasElementos => Set<clsAliasElemento>();
     public DbSet<clsTerminoCliente> TerminosCliente => Set<clsTerminoCliente>();
+    public DbSet<clsDesgloseCliente> DesglosesCliente => Set<clsDesgloseCliente>();
+    public DbSet<clsInstruccionesDesgloseCliente> InstruccionesDesgloseCliente => Set<clsInstruccionesDesgloseCliente>();
     public DbSet<clsPlantillaMapeoCliente> PlantillasMapeo => Set<clsPlantillaMapeoCliente>();
     public DbSet<clsRecetaLecturaCliente> RecetasLectura => Set<clsRecetaLecturaCliente>();
     public DbSet<clsTarifaHistorica> TarifasHistoricas => Set<clsTarifaHistorica>();
     public DbSet<clsServicioConexo> ServiciosConexos => Set<clsServicioConexo>();
+    public DbSet<clsServicioConexoZona> ServiciosConexosZonas => Set<clsServicioConexoZona>();
     public DbSet<clsCotizacion> Cotizaciones => Set<clsCotizacion>();
     public DbSet<clsCotizacionLinea> CotizacionLineas => Set<clsCotizacionLinea>();
     public DbSet<clsCotizacionConexo> CotizacionConexos => Set<clsCotizacionConexo>();
@@ -257,6 +260,27 @@ public class clsNexoDbContext : DbContext
             e.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        // El desglose de columnas mezcladas que una persona confirmó, por cliente y campo. Sin migración de EF: el esquema vive en ESQUEMA_NEXO.sql.
+        b.Entity<clsDesgloseCliente>(e =>
+        {
+            e.ToTable("tbl_desgloses_cliente");
+            e.Property(x => x.Campo).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Texto).HasMaxLength(150).IsRequired();
+            e.Property(x => x.TextoNormalizado).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Valores).IsRequired();
+            e.HasIndex(x => new { x.ClienteId, x.Campo, x.TextoNormalizado }).IsUnique().HasDatabaseName("IX_desgloses_cliente_Texto");
+            e.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<clsInstruccionesDesgloseCliente>(e =>
+        {
+            e.ToTable("tbl_instrucciones_desglose_cliente");
+            e.Property(x => x.Campo).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Instrucciones).HasMaxLength(4000).IsRequired();
+            e.HasIndex(x => new { x.ClienteId, x.Campo }).IsUnique().HasDatabaseName("IX_instrucciones_desglose_cliente_Campo");
+            e.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         // El mapeo de columnas que un cliente ya confirmó, para reusarlo con los mismos encabezados. Sin migración de EF: el esquema vive en ESQUEMA_NEXO.sql.
         b.Entity<clsPlantillaMapeoCliente>(e =>
         {
@@ -323,6 +347,14 @@ public class clsNexoDbContext : DbContext
              .WithMany()
              .HasForeignKey(x => x.ActualizadoPor)
              .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<clsServicioConexoZona>(e =>
+        {
+            e.ToTable("tbl_servicios_conexos_zonas");
+            e.HasKey(x => new { x.ServicioConexoId, x.Extremo, x.ZonaTarificacion });
+            e.HasIndex(x => x.ZonaTarificacion);
+            e.HasOne(x => x.Servicio).WithMany(s => s.Zonas).HasForeignKey(x => x.ServicioConexoId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<clsCotizacion>(e =>

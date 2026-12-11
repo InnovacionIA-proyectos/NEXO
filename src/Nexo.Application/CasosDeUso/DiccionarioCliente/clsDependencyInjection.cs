@@ -13,5 +13,6 @@ public static class clsDependencyInjection
         .AddScoped<IQueryHandler<clsObtenerOpcionesDiccionarioClienteQuery, clsOpcionesDiccionarioClienteDto>, clsObtenerOpcionesDiccionarioClienteQueryHandler>()
         .AddScoped<ICommandHandler<clsCrearTerminoClienteCommand, clsTerminoClienteDto>, clsCrearTerminoClienteCommandHandler>()
         .AddScoped<ICommandHandler<clsEditarTerminoClienteCommand, clsTerminoClienteDto>, clsEditarTerminoClienteCommandHandler>()
+        .AddScoped<ICommandHandler<clsGuardarValoresClienteCommand, clsGuardarValoresClienteResultDto>, clsGuardarValoresClienteCommandHandler>()
         .AddScoped<ICommandHandler<clsEliminarTerminoClienteCommand, Unit>, clsEliminarTerminoClienteCommandHandler>();
 }

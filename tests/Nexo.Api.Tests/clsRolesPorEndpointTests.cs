@@ -57,6 +57,11 @@ public class clsRolesPorEndpointTests(clsApiFixture fx)
             new("GET recetas-lectura", HttpMethod.Get, "/api/captura-solicitudes/recetas-lectura", ["Comercial", "Admin"]),
             new("DELETE recetas-lectura", HttpMethod.Delete, $"/api/captura-solicitudes/recetas-lectura/{Inexistente}", ["Comercial", "Admin"]),
 
+            // ---- desglose de columnas mezcladas: lo usa quien importa archivos
+            new("POST desglosar-valores", HttpMethod.Post, "/api/captura-solicitudes/desglosar-valores", ["Comercial", "Admin"], new { }),
+            new("GET desgloses-cliente", HttpMethod.Get, "/api/captura-solicitudes/desgloses-cliente", ["Comercial", "Admin"]),
+            new("PUT desgloses-cliente", HttpMethod.Put, "/api/captura-solicitudes/desgloses-cliente", ["Comercial", "Admin"], new { }),
+
             // ---- cotizaciones: AdminBiblioteca no entra
             new("Cotizaciones GET /{id}", HttpMethod.Get, $"/api/cotizaciones/{Inexistente}", Mesa),
             new("Cotizaciones POST", HttpMethod.Post, "/api/cotizaciones", CosteoYCubicador, new { }),
@@ -92,6 +97,7 @@ public class clsRolesPorEndpointTests(clsApiFixture fx)
             new("Diccionario cliente POST", HttpMethod.Post, "/api/diccionario-cliente", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"], new { }),
             new("Diccionario cliente PUT", HttpMethod.Put, $"/api/diccionario-cliente/{Inexistente}", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"], new { }),
             new("Diccionario cliente DELETE", HttpMethod.Delete, $"/api/diccionario-cliente/{Inexistente}", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"]),
+            new("Diccionario cliente PUT valores", HttpMethod.Put, "/api/diccionario-cliente/valores", ["Comercial", "AdminBiblioteca", "AdminTarifas", "Admin"], new { }),
 
             // ---- Cubicador completo para AdminTarifas (#310); AdminBiblioteca no
             new("planes-cargue POST", HttpMethod.Post, "/api/planes-cargue", CosteoYCubicador, new { }),

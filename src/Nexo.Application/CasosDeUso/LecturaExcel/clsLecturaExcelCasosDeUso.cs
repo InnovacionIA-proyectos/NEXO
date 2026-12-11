@@ -63,9 +63,12 @@ public static class clsRecetasLecturaReglas
 /// 2) sin receta ni instrucciones y con un formato guardado del cliente que se parece (≥ 85 %), usa ese formato SIN IA;
 /// 3) en cualquier otro caso pide una receta a la IA, tomando de base la receta enviada o la guardada más parecida (≥ 50 %) y las instrucciones de la persona;
 /// 4) si la IA no está disponible o responde algo inválido, usa la base que haya o una lectura simple, y lo dice. No guarda nada: guardar es una confirmación aparte.
+/// Con <paramref name="Hojas"/> la persona escoge cuáles usar: la IA recibe solo esas, un formato guardado se usa sin IA solo si lee todas, y la receta que sale deja las demás sin usar
+/// (se ignoran, sin validar, cuando llega una receta sin instrucciones: esa se ejecuta tal cual).
 /// </summary>
 public sealed record clsLeerEstructuraCommand(
-    Stream Archivo, string NombreArchivo, Guid? ClienteId, string? ClienteNit, string? Instrucciones, string? RecetaJson)
+    Stream Archivo, string NombreArchivo, Guid? ClienteId, string? ClienteNit, string? Instrucciones, string? RecetaJson,
+    IReadOnlyList<string>? Hojas = null)
     : ICommand<clsLecturaEstructuraDto>;
 
 public sealed class clsLeerEstructuraCommandHandler(
@@ -94,6 +97,9 @@ public sealed class clsLeerEstructuraCommandHandler(
         }
 
         var hojas = await lector.LeerAsync(command.Archivo, ct);
+        // Una receta sin instrucciones se ejecuta tal cual: las hojas no cuentan (ni se validan). En los demás caminos, una hoja que no existe se rechaza antes de llamar a la IA.
+        var elegidas = enviada is not null && instrucciones is null ? null : clsHojasElegidas.Resolver(command.Hojas, hojas);
+        var hojasParaIa = elegidas ?? hojas;
         var clienteId = command.ClienteId ?? await clienteDeImportacion.BuscarLocalAsync(command.ClienteNit, ct);
         var guardadas = clienteId is { } id ? await recetas.ListarAsync(id, ct) : [];
         var (guardada, guardadaLectura, similitud, _) = clsRecetasLecturaReglas.MasParecida(guardadas, hojas);
@@ -112,7 +118,8 @@ public sealed class clsLeerEstructuraCommandHandler(
             ExigirValida(enviada, hojas);
             (receta, origen, motivoSinIa) = (enviada, "manual", "SIN_INSTRUCCION");
         }
-        else if (enviada is null && instrucciones is null && guardada is not null && guardadaLectura is not null && similitud >= clsHuellaDeEstructura.UmbralIgual)
+        else if (enviada is null && instrucciones is null && guardada is not null && guardadaLectura is not null && similitud >= clsHuellaDeEstructura.UmbralIgual
+            && (elegidas is null || clsHojasElegidas.LeeTodas(guardadaLectura, elegidas)))
         {
             (receta, origen, motivoSinIa) = (guardadaLectura, "guardada", "RECETA_GUARDADA");
             guardada = await RegistrarUsoAsync(guardada, ct);
@@ -126,7 +133,7 @@ public sealed class clsLeerEstructuraCommandHandler(
                 cambios = new clsCambiosDeFormatoDto(faltan, nuevos);
             }
 
-            var propuesta = await ProponerAsync(hojas, instrucciones, @base, enviada is null ? guardada?.Instrucciones : null, cambios, ct);
+            var propuesta = await ProponerAsync(hojasParaIa, instrucciones, @base, enviada is null ? guardada?.Instrucciones : null, cambios, ct);
             avisos.AddRange(propuesta.Avisos);
             if (propuesta.Receta is not null)
             {
@@ -145,7 +152,7 @@ public sealed class clsLeerEstructuraCommandHandler(
                 }
                 else
                 {
-                    receta = clsRecetaPorDefecto.Generar(hojas);
+                    receta = clsRecetaPorDefecto.Generar(hojasParaIa);
                     origen = "automatica";
                     avisos.Add(motivoSinIa == clsMotivosSinIa.RespuestaTruncada
                         ? "El archivo es muy grande o complejo para que la IA lo describa de una vez: se hizo una lectura simple (una tabla por hoja). Indica en las instrucciones qué hojas usar o envía el archivo por partes."
@@ -153,6 +160,9 @@ public sealed class clsLeerEstructuraCommandHandler(
                 }
             }
         }
+
+        // La receta que se devuelve (y que el front puede guardar como formato) ya deja sin usar las hojas que la persona no escogió.
+        if (elegidas is not null) receta = clsHojasElegidas.Restringir(receta, hojas, elegidas);
 
         var validacion = clsValidadorDeReceta.Validar(receta, hojas);
         avisos.AddRange(validacion.Avisos);

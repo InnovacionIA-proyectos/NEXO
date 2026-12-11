@@ -105,7 +105,13 @@ public record clsLineaCosteoDto(
     /// "pendiente" por una línea que se dejó sin costear a propósito.</summary>
     string? MotivoRechazo = null,
     /// <summary><c>true</c> si la línea retorna el contenedor: la Mesa muestra aparte las horas del retorno y su piso SICE-TAC propio.</summary>
-    bool RetornaContenedor = false);
+    bool RetornaContenedor = false,
+    /// <summary>Ciudad a la que se devuelve el contenedor (el retorno va del destino de la línea a esta ciudad); null si la línea no retorna.</summary>
+    string? CiudadDevolucionContenedor = null,
+    /// <summary><c>true</c> si el levante del contenedor es en otra ciudad que el origen de la línea.</summary>
+    bool LevanteContenedorDiferente = false,
+    /// <summary>Ciudad del levante (el aprovisionamiento va de esta ciudad al origen de la línea); null si el levante no es en otra ciudad.</summary>
+    string? CiudadLevanteContenedor = null);
 
 public record clsSolicitudCosteoDto(
     clsSolicitudDto Solicitud, clsTiemposLogisticosDto Tiempos, IReadOnlyList<clsLineaCosteoDto> Lineas,

@@ -253,5 +253,8 @@ public static class clsDependencyInjection
     public static IServiceCollection AddMapeoExcelUseCases(this IServiceCollection services) => services
         .AddScoped<IQueryHandler<clsSugerirMapeoExcelQuery, clsSugerenciaMapeoDto>, clsSugerirMapeoExcelQueryHandler>()
         .AddScoped<IQueryHandler<clsAplicarMapeoExcelQuery, clsResultadoAplicarMapeoDto>, clsAplicarMapeoExcelQueryHandler>()
-        .AddScoped<IQueryHandler<clsNormalizarValoresQuery, clsResultadoNormalizacionDto>, clsNormalizarValoresQueryHandler>();
+        .AddScoped<IQueryHandler<clsNormalizarValoresQuery, clsResultadoNormalizacionDto>, clsNormalizarValoresQueryHandler>()
+        .AddScoped<IQueryHandler<Desglose.clsDesglosarValoresQuery, Desglose.clsResultadoDesgloseDto>, Desglose.clsDesglosarValoresQueryHandler>()
+        .AddScoped<IQueryHandler<Desglose.clsObtenerDesglosesClienteQuery, Desglose.clsDesglosesClienteDto>, Desglose.clsObtenerDesglosesClienteQueryHandler>()
+        .AddScoped<ICommandHandler<Desglose.clsGuardarDesglosesClienteCommand, Desglose.clsGuardarDesglosesResultDto>, Desglose.clsGuardarDesglosesClienteCommandHandler>();
 }

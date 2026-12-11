@@ -50,6 +50,12 @@ public class clsCrearServicioConexoRequest
 
     /// <summary>Id de <c>tbl_municipios</c> del destino. Obligatorio en Acompañamiento.</summary>
     public int? DestinoMunicipioId { get; set; }
+
+    /// <summary>Zonas SAP (<c>ZTC_...</c>) que cubre el servicio de región en el origen. En cada extremo va un municipio o zonas, no los dos.</summary>
+    public List<string>? OrigenZonas { get; set; }
+
+    /// <summary>Zonas SAP que cubre el servicio de región en el destino.</summary>
+    public List<string>? DestinoZonas { get; set; }
 }
 
 /// <summary>PATCH: solo se actualizan los campos presentes (no nulos).</summary>
@@ -101,6 +107,12 @@ public class clsEditarServicioConexoRequest
 
     /// <summary>Nuevo municipio de destino (id de <c>tbl_municipios</c>). Sin este campo no se toca.</summary>
     public int? DestinoMunicipioId { get; set; }
+
+    /// <summary>Zonas SAP del origen: ausente no las toca; una lista (aunque vaya vacía) reemplaza las que había.</summary>
+    public List<string>? OrigenZonas { get; set; }
+
+    /// <summary>Zonas SAP del destino: ausente no las toca; una lista reemplaza las que había.</summary>
+    public List<string>? DestinoZonas { get; set; }
 }
 
 /// <summary>Una fila de <c>POST api/servicios-conexos/lote</c>. Lo que falta o es inválido se reporta como omitida de esa fila, no como un 400 de todo el lote.</summary>
@@ -144,4 +156,8 @@ public class clsServicioEnLoteRequest
     public int? OrigenMunicipioId { get; set; }
 
     public int? DestinoMunicipioId { get; set; }
+
+    public List<string>? OrigenZonas { get; set; }
+
+    public List<string>? DestinoZonas { get; set; }
 }

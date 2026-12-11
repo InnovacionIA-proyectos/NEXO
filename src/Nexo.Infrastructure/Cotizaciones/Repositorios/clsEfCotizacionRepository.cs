@@ -18,20 +18,20 @@ public sealed class clsEfCotizacionRepository(clsNexoDbContext db) : ICotizacion
     public Task<clsCotizacion?> ObtenerConLineasYConexosAsync(Expression<Func<clsCotizacion, bool>> filtro, CancellationToken ct) =>
         db.Cotizaciones
             .Include(c => c.Lineas)
-            .Include(c => c.Conexos).ThenInclude(x => x.clsServicioConexo)
+            .Include(c => c.Conexos).ThenInclude(x => x.clsServicioConexo).ThenInclude(sc => sc!.Zonas)
             .FirstOrDefaultAsync(filtro, ct);
 
     public Task<clsCotizacion?> ObtenerParaMarcarResultadoAsync(Guid id, CancellationToken ct) =>
         db.Cotizaciones
             .Include(x => x.Lineas).ThenInclude(l => l.clsLineaSolicitud)
-            .Include(x => x.Conexos).ThenInclude(x => x.clsServicioConexo)
+            .Include(x => x.Conexos).ThenInclude(x => x.clsServicioConexo).ThenInclude(sc => sc!.Zonas)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
     public Task<clsCotizacion?> ObtenerParaExportarAsync(Expression<Func<clsCotizacion, bool>> filtro, CancellationToken ct) =>
         db.Cotizaciones.AsNoTracking()
             .Include(x => x.Lineas).ThenInclude(l => l.clsLineaSolicitud).ThenInclude(ls => ls!.clsRuta)
             .Include(x => x.Lineas).ThenInclude(l => l.clsLineaSolicitud).ThenInclude(ls => ls!.clsConfiguracionVehiculo)
-            .Include(x => x.Conexos).ThenInclude(x => x.clsServicioConexo)
+            .Include(x => x.Conexos).ThenInclude(x => x.clsServicioConexo).ThenInclude(sc => sc!.Zonas)
             .Include(x => x.clsSolicitud).ThenInclude(s => s!.clsCliente)
             .FirstOrDefaultAsync(filtro, ct);
 

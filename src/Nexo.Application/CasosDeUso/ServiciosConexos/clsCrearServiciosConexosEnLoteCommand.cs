@@ -45,12 +45,13 @@ public sealed class clsCrearServiciosConexosEnLoteCommandHandler(
                     throw new clsValidationFailedException("SERVICIO_INVALIDO", "El costo unitario es obligatorio y no puede ser negativo.");
 
                 var tipo = s.TipoServicio?.Trim() ?? string.Empty;
-                var (origenId, destinoId) = clsMunicipiosDelServicio.Validar(
-                    tipo, s.OrigenMunicipioId, s.DestinoMunicipioId, catalogo, extremo => $"Fila {fila}: el municipio de {extremo} no está en el catálogo");
+                var ubicacion = clsMunicipiosDelServicio.Validar(
+                    tipo, s.OrigenMunicipioId, s.OrigenZonas, s.DestinoMunicipioId, s.DestinoZonas, catalogo, causa => $"Fila {fila}: {causa}");
 
                 var servicio = clsCrearServicioConexoCommandHandler.Armar(new clsCrearServicioConexoCommand(
                     s.CodigoServicio ?? string.Empty, tipo, s.Origen, s.Destino, s.Puerto, s.Ruta, s.TipoMaquina, s.CostoUnitario.Value, s.Unidad!, s.Vigencia.Value,
-                    s.Categoria, s.Activo ?? true, s.PrecioVenta, origenId, destinoId), usuarioActual.Id);
+                    s.Categoria, s.Activo ?? true, s.PrecioVenta, ubicacion.OrigenMunicipioId, ubicacion.DestinoMunicipioId,
+                    ubicacion.OrigenZonas, ubicacion.DestinoZonas), usuarioActual.Id);
 
                 var clave = ClaveDe(servicio);
                 if (!claves.Add(clave))

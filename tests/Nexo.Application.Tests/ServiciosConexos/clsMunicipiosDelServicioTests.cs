@@ -13,7 +13,10 @@ namespace Nexo.Application.Tests.ServiciosConexos;
 /// <summary>El municipio de origen y de destino de los servicios conexos: qué lleva cada tipo, crear, editar y la carga por lote.</summary>
 public class clsMunicipiosDelServicioTests
 {
-    private static readonly IReadOnlySet<int> Catalogo = new HashSet<int> { 10, 20, 30 };
+    private static readonly IReadOnlySet<int> Municipios = new HashSet<int> { 10, 20, 30 };
+
+    private static readonly clsCatalogoDeUbicaciones Catalogo = new(
+        Municipios, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["ZTC_CALI"] = "ZTC_CALI", ["ZTC_PEREIRA"] = "ZTC_PEREIRA", ["ZTC_ARMENIA"] = "ZTC_ARMENIA" });
 
     private readonly Mock<IServiciosConexosRepository> _repo = new();
     private readonly Mock<IMunicipiosRepository> _municipios = new();
@@ -24,7 +27,13 @@ public class clsMunicipiosDelServicioTests
     public clsMunicipiosDelServicioTests()
     {
         _municipios.Setup(m => m.ListarAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
-            (IReadOnlyList<clsMunicipio>)Catalogo.Select(id => new clsMunicipio { Id = id, Municipio = $"M{id}" }).ToList());
+            (IReadOnlyList<clsMunicipio>)new[]
+            {
+                new clsMunicipio { Id = 10, Municipio = "M10", ZonaTarificacion = "ZTC_CALI" },
+                new clsMunicipio { Id = 20, Municipio = "M20", ZonaTarificacion = "ZTC_PEREIRA" },
+                new clsMunicipio { Id = 30, Municipio = "M30", ZonaTarificacion = "ZTC_ARMENIA" },
+                new clsMunicipio { Id = 31, Municipio = "M31", ZonaTarificacion = "ZTC_ARMENIA" },
+            });
         _repo.Setup(r => r.ClavesDimensionesAsync(It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<string>)[]);
         _repo.Setup(r => r.ExisteDimensionesAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
@@ -34,17 +43,18 @@ public class clsMunicipiosDelServicioTests
     }
 
     private static clsServicioEnLoteDto Fila(
-        string tipo, int? origen, int? destino, string codigo = "COD", string? ciudad = null, string? destinoTexto = null) =>
-        new(codigo, tipo, ciudad, destinoTexto, null, null, null, 1000m, null, "Por unidad", new DateOnly(2026, 12, 31), null, true, origen, destino);
+        string tipo, int? origen, int? destino, string codigo = "COD", string? ciudad = null, string? destinoTexto = null,
+        string[]? origenZonas = null, string[]? destinoZonas = null) =>
+        new(codigo, tipo, ciudad, destinoTexto, null, null, null, 1000m, null, "Por unidad", new DateOnly(2026, 12, 31), null, true, origen, destino, origenZonas, destinoZonas);
 
     private Task<clsLoteServiciosResultDto> Lote(params clsServicioEnLoteDto[] filas) =>
         new clsCrearServiciosConexosEnLoteCommandHandler(_repo.Object, _municipios.Object, _usuario.Object, _uow.Object)
             .Handle(new clsCrearServiciosConexosEnLoteCommand(filas));
 
-    private Task<clsServicioConexoDto> Crear(string tipo, int? origen, int? destino) =>
+    private Task<clsServicioConexoDto> Crear(string tipo, int? origen, int? destino, string[]? origenZonas = null, string[]? destinoZonas = null) =>
         new clsCrearServicioConexoCommandHandler(_repo.Object, _municipios.Object, _usuario.Object, _uow.Object)
             .Handle(new clsCrearServicioConexoCommand("COD", tipo, "CALI", null, null, null, null, 1000m, "Por unidad",
-                new DateOnly(2026, 12, 31), null, true, null, origen, destino));
+                new DateOnly(2026, 12, 31), null, true, null, origen, destino, origenZonas, destinoZonas));
 
     // ---- qué lleva cada tipo
 
@@ -67,13 +77,15 @@ public class clsMunicipiosDelServicioTests
     [Fact]
     public void Validar_guarda_solo_los_extremos_que_el_tipo_usa()
     {
-        var (origen, destino) = clsMunicipiosDelServicio.Validar("Almacenamiento", 10, 20, Catalogo, e => e);
-        Assert.Equal(10, origen);
-        Assert.Null(destino);
+        var a = clsMunicipiosDelServicio.Validar("Almacenamiento", 10, null, 20, null, Catalogo, e => e);
+        Assert.Equal(10, a.OrigenMunicipioId);
+        Assert.Null(a.DestinoMunicipioId);
 
-        var (po, pd) = clsMunicipiosDelServicio.Validar("Precinto", 10, 20, Catalogo, e => e);
-        Assert.Null(po);
-        Assert.Null(pd);
+        var p = clsMunicipiosDelServicio.Validar("Precinto", 10, ["ZTC_CALI"], 20, null, Catalogo, e => e);
+        Assert.Null(p.OrigenMunicipioId);
+        Assert.Null(p.DestinoMunicipioId);
+        Assert.Empty(p.OrigenZonas);
+        Assert.Empty(p.DestinoZonas);
     }
 
     [Theory]
@@ -82,19 +94,182 @@ public class clsMunicipiosDelServicioTests
     public void Validar_rechaza_un_origen_que_falta_o_que_no_existe(int? id, string extremo)
     {
         var ex = Assert.Throws<clsValidationFailedException>(() =>
-            clsMunicipiosDelServicio.Validar("ITR", id, null, Catalogo, e => $"de {e}"));
+            clsMunicipiosDelServicio.Validar("ITR", id, null, null, null, Catalogo, causa => $"Fila 3: {causa}"));
 
         Assert.Equal("MUNICIPIO_NO_ENCONTRADO", ex.Code);
-        Assert.Equal($"de {extremo}", ex.Message);
+        Assert.Equal($"Fila 3: el municipio de {extremo} no está en el catálogo", ex.Message);
     }
 
     [Fact]
     public void Validar_exige_el_destino_en_el_acompanamiento()
     {
         var ex = Assert.Throws<clsValidationFailedException>(() =>
-            clsMunicipiosDelServicio.Validar("Acompañante vehicular total en auto", 10, null, Catalogo, e => e));
+            clsMunicipiosDelServicio.Validar("Acompañante vehicular total en auto", 10, null, null, null, Catalogo, e => e));
 
-        Assert.Equal("destino", ex.Message);
+        Assert.Equal("el municipio de destino no está en el catálogo", ex.Message);
+    }
+
+    // ---- zonas SAP de los servicios de región
+
+    [Fact]
+    public void Un_extremo_puede_llevar_zonas_en_vez_de_municipio_y_se_guardan_con_la_forma_del_catalogo()
+    {
+        var u = clsMunicipiosDelServicio.Validar("Almacenamiento", null, ["ztc_pereira", " ZTC_ARMENIA ", "ZTC_PEREIRA"], null, null, Catalogo, e => e);
+
+        Assert.Null(u.OrigenMunicipioId);
+        Assert.Equal(new[] { "ZTC_ARMENIA", "ZTC_PEREIRA" }, u.OrigenZonas.ToArray());
+    }
+
+    [Theory]
+    [InlineData("Almacenamiento", "origen")]
+    [InlineData("Acompañante vehicular total en moto", "origen")]
+    public void Un_extremo_con_municipio_y_zonas_a_la_vez_se_rechaza(string tipo, string extremo)
+    {
+        var ex = Assert.Throws<clsValidationFailedException>(() =>
+            clsMunicipiosDelServicio.Validar(tipo, 10, ["ZTC_CALI"], 20, null, Catalogo, causa => $"Fila 2: {causa}"));
+
+        Assert.Equal("MUNICIPIO_Y_ZONAS", ex.Code);
+        Assert.Equal($"Fila 2: el {extremo} lleva municipio o zonas, no los dos", ex.Message);
+    }
+
+    [Fact]
+    public void Una_zona_que_no_existe_se_rechaza_con_su_nombre()
+    {
+        var ex = Assert.Throws<clsValidationFailedException>(() =>
+            clsMunicipiosDelServicio.Validar("Almacenamiento", null, ["ZTC_CALI", "ZTC_X"], null, null, Catalogo, causa => $"Fila 2: {causa}"));
+
+        Assert.Equal("ZONA_NO_ENCONTRADA", ex.Code);
+        Assert.Equal("Fila 2: la zona ZTC_X no está en el catálogo de municipios", ex.Message);
+    }
+
+    [Fact]
+    public void El_destino_tambien_puede_llevar_zonas_y_un_extremo_sin_municipio_ni_zonas_sigue_rechazandose()
+    {
+        var u = clsMunicipiosDelServicio.Validar("Acompañante vehicular total en moto", 10, null, null, ["ZTC_CALI"], Catalogo, e => e);
+        Assert.Equal(10, u.OrigenMunicipioId);
+        Assert.Equal(new[] { "ZTC_CALI" }, u.DestinoZonas.ToArray());
+
+        Assert.Throws<clsValidationFailedException>(() =>
+            clsMunicipiosDelServicio.Validar("Acompañante vehicular total en moto", 10, null, null, [], Catalogo, e => e));
+    }
+
+    [Fact]
+    public async Task Crear_un_servicio_de_region_guarda_sus_zonas_y_el_dto_las_devuelve()
+    {
+        var dto = await Crear("Almacenamiento", null, null, ["ZTC_PEREIRA", "ZTC_ARMENIA"]);
+
+        Assert.Null(dto.OrigenMunicipioId);
+        Assert.Equal(new[] { "ZTC_ARMENIA", "ZTC_PEREIRA" }, dto.OrigenZonas!.ToArray());
+        Assert.Empty(dto.DestinoZonas!);
+        var guardado = Assert.Single(_agregados);
+        Assert.Equal(2, guardado.Zonas.Count(z => z.Extremo == "Origen" && z.ServicioConexoId == guardado.Id));
+    }
+
+    [Fact]
+    public async Task Crear_con_municipio_y_zonas_o_con_una_zona_inexistente_se_rechaza_y_no_guarda()
+    {
+        var ambos = await Assert.ThrowsAsync<clsValidationFailedException>(() => Crear("Almacenamiento", 10, null, ["ZTC_CALI"]));
+        var inexistente = await Assert.ThrowsAsync<clsValidationFailedException>(() => Crear("Almacenamiento", null, null, ["ZTC_X"]));
+
+        Assert.Equal("El origen lleva municipio o zonas, no los dos.", ambos.Message);
+        Assert.Equal("La zona ZTC_X no está en el catálogo de municipios.", inexistente.Message);
+        Assert.Empty(_agregados);
+    }
+
+    [Fact]
+    public async Task Lote_guarda_las_zonas_y_rechaza_las_filas_con_municipio_y_zonas_o_con_zonas_inexistentes()
+    {
+        var r = await Lote(
+            Fila("Almacenamiento", null, null, "A", origenZonas: ["ZTC_PEREIRA", "ZTC_ARMENIA"]),
+            Fila("Almacenamiento", 10, null, "B", origenZonas: ["ZTC_CALI"]),
+            Fila("Almacenamiento", null, null, "C", origenZonas: ["ZTC_X"]),
+            Fila("Acompañante vehicular total en moto", null, null, "D", origenZonas: ["ZTC_CALI"], destinoZonas: ["ZTC_PEREIRA"]));
+
+        Assert.Equal(2, r.Creadas);
+        Assert.Equal(new[] { "Fila 2: el origen lleva municipio o zonas, no los dos", "Fila 3: la zona ZTC_X no está en el catálogo de municipios" },
+            r.Omitidas.Select(o => o.Motivo).ToArray());
+        Assert.Equal(2, _agregados[0].Zonas.Count);
+        Assert.Single(_agregados[1].Zonas, z => z.Extremo == "Origen");
+        Assert.Single(_agregados[1].Zonas, z => z.Extremo == "Destino");
+    }
+
+    // ---- editar las zonas
+
+    private static clsServicioConexo DeRegion()
+    {
+        var s = new clsServicioConexo
+        {
+            Id = Guid.NewGuid(), CodigoServicio = "ALM_EJE", TipoServicio = "Almacenamiento", Origen = "EJE CAFETERO", CostoUnitario = 1000m,
+            Unidad = "Por estiba", Vigencia = new DateOnly(2026, 1, 1),
+        };
+        foreach (var z in new[] { "ZTC_PEREIRA", "ZTC_ARMENIA" })
+            s.Zonas.Add(new clsServicioConexoZona { ServicioConexoId = s.Id, Extremo = "Origen", ZonaTarificacion = z });
+        return s;
+    }
+
+    private Task<clsServicioConexoDto> EditarZonas(
+        clsServicioConexo s, decimal? costo = null, int? origen = null, string[]? origenZonas = null, int? destino = null, string[]? destinoZonas = null)
+    {
+        _repo.Setup(r => r.ObtenerAsync(s.Id, It.IsAny<CancellationToken>())).ReturnsAsync(s);
+        return new clsEditarServicioConexoCommandHandler(_repo.Object, _municipios.Object, _usuario.Object, _uow.Object)
+            .Handle(new clsEditarServicioConexoCommand(s.Id, null, null, null, null, null, null, null, costo, null, null, null, null, null, false,
+                origen, destino, origenZonas, destinoZonas));
+    }
+
+    [Fact]
+    public async Task Editar_el_precio_de_un_servicio_de_region_no_le_pone_municipio_ni_toca_sus_zonas()
+    {
+        var s = DeRegion();
+
+        var dto = await EditarZonas(s, costo: 1500m);
+
+        Assert.Equal(1500m, dto.CostoUnitario);
+        Assert.Null(dto.OrigenMunicipioId);
+        Assert.Equal(new[] { "ZTC_ARMENIA", "ZTC_PEREIRA" }, dto.OrigenZonas!.ToArray());
+    }
+
+    [Fact]
+    public async Task Editar_con_zonas_reemplaza_las_que_habia()
+    {
+        var s = DeRegion();
+
+        var dto = await EditarZonas(s, origenZonas: ["ZTC_PEREIRA", "ZTC_CALI"]);
+
+        Assert.Equal(new[] { "ZTC_CALI", "ZTC_PEREIRA" }, dto.OrigenZonas!.ToArray());
+    }
+
+    [Fact]
+    public async Task Editar_con_una_lista_vacia_quita_las_zonas_y_con_un_municipio_las_reemplaza()
+    {
+        var vacia = DeRegion();
+        var conMunicipio = DeRegion();
+
+        var a = await EditarZonas(vacia, origenZonas: []);
+        var b = await EditarZonas(conMunicipio, origen: 10);
+
+        Assert.Empty(a.OrigenZonas!);
+        Assert.Equal(10, b.OrigenMunicipioId);
+        Assert.Empty(b.OrigenZonas!);
+    }
+
+    [Fact]
+    public async Task Editar_con_zonas_quita_el_municipio_y_rechaza_municipio_y_zonas_a_la_vez_o_zonas_inexistentes()
+    {
+        var conMunicipio = new clsServicioConexo
+        {
+            Id = Guid.NewGuid(), CodigoServicio = "ALM", TipoServicio = "Almacenamiento", Origen = "CALI", CostoUnitario = 1000m,
+            Unidad = "Por estiba", Vigencia = new DateOnly(2026, 1, 1), OrigenMunicipioId = 10,
+        };
+        var dto = await EditarZonas(conMunicipio, origenZonas: ["ZTC_CALI"]);
+        Assert.Null(dto.OrigenMunicipioId);
+        Assert.Equal(new[] { "ZTC_CALI" }, dto.OrigenZonas!.ToArray());
+
+        var s = DeRegion();
+        var ambos = await Assert.ThrowsAsync<clsValidationFailedException>(() => EditarZonas(s, origen: 10, origenZonas: ["ZTC_CALI"]));
+        var inexistente = await Assert.ThrowsAsync<clsValidationFailedException>(() => EditarZonas(s, origenZonas: ["ZTC_X"]));
+        Assert.Equal("MUNICIPIO_Y_ZONAS", ambos.Code);
+        Assert.Equal("ZONA_NO_ENCONTRADA", inexistente.Code);
+        Assert.Equal(new[] { "ZTC_ARMENIA", "ZTC_PEREIRA" }, s.Zonas.Select(z => z.ZonaTarificacion).OrderBy(z => z).ToArray());
     }
 
     // ---- crear

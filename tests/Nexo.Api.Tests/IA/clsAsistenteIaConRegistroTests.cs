@@ -276,4 +276,59 @@ public class clsAsistenteIaConRegistroTests
     {
         Assert.Null(clsPreciosIa.Estimar("modelo-que-no-existe", 1000, 1000, 0, 0));
     }
+
+    // ------------------------------------------------------------ llamadas en paralelo
+
+    private sealed class clsRepositorioQueNoAdmiteDos : IUsoIaRepository
+    {
+        private int _enCurso;
+        public int MaximoSimultaneas { get; private set; }
+        public int Registros { get; private set; }
+
+        private async Task Operar()
+        {
+            var ahora = Interlocked.Increment(ref _enCurso);
+            MaximoSimultaneas = Math.Max(MaximoSimultaneas, ahora);
+            await Task.Delay(15);
+            Interlocked.Decrement(ref _enCurso);
+        }
+
+        public async Task RegistrarAsync(clsRegistroUsoIa registro, CancellationToken ct = default) { await Operar(); Registros++; }
+
+        public async Task<long> TokensConsumidosDesdeAsync(Guid usuarioId, DateTimeOffset desde, CancellationToken ct = default) { await Operar(); return 0; }
+
+        public Task<IReadOnlyList<clsGastoIaDto>> GastoPorFuncionYMesAsync(DateTimeOffset desde, DateTimeOffset hasta, string? funcion, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<clsGastoIaDto>>([]);
+    }
+
+    private sealed class clsInternoLento : IAsistenteIaPort
+    {
+        private int _enCurso;
+        public int MaximoSimultaneas { get; private set; }
+        public bool Habilitada(clsFuncionIa funcion) => true;
+
+        public async Task<clsRespuestaIa> CompletarAsync(clsPeticionIa peticion, CancellationToken ct = default)
+        {
+            MaximoSimultaneas = Math.Max(MaximoSimultaneas, Interlocked.Increment(ref _enCurso));
+            await Task.Delay(40, ct);
+            Interlocked.Decrement(ref _enCurso);
+            return Respuesta();
+        }
+    }
+
+    [Fact]
+    public async Task Varias_llamadas_en_paralelo_consultan_el_tope_y_registran_de_a_una_pero_el_proveedor_responde_en_paralelo()
+    {
+        var repo = new clsRepositorioQueNoAdmiteDos();
+        var interno = new clsInternoLento();
+        var decorador = new clsAsistenteIaConRegistro(
+            interno, repo, Options.Create(new clsOpcionesAnthropic { LimiteTokensPorUsuarioDia = 1000, Model = "claude-sonnet-5-5" }),
+            new clsRelojFijo(new DateTimeOffset(2026, 10, 27, 15, 0, 0, TimeSpan.Zero)), NullLogger<clsAsistenteIaConRegistro>.Instance);
+
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => decorador.CompletarAsync(Peticion(Usuario))));
+
+        Assert.Equal(6, repo.Registros);
+        Assert.Equal(1, repo.MaximoSimultaneas);          // el DbContext del request no admite dos operaciones al tiempo
+        Assert.True(interno.MaximoSimultaneas > 1, "la llamada al proveedor sí debe ir en paralelo");
+    }
 }

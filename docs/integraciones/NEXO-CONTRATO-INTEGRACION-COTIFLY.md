@@ -218,7 +218,7 @@ Cada conexo de la cotización trae **dos valores**, y no son lo mismo:
 - El `total` de la cotización suma **`valorVenta`**, no el costo. El correo de entrega y el Excel de la cotización muestran solo la venta.
 - **El margen de Cotifly se aplica solo al flete**, nunca a un servicio conexo.
 - El valor de un conexo **no se escribe a mano**: sale de la biblioteca de servicios.
-- `GET /api/servicios-conexos` trae `costoUnitario` y `precioVenta` (puede ser `null`: se cotiza al costo), y `origenMunicipioId` / `destinoMunicipioId` (ids de `tbl_municipios`; `null` en el precinto y en los servicios que aún no los tienen).
+- `GET /api/servicios-conexos` trae `costoUnitario` y `precioVenta` (puede ser `null`: se cotiza al costo), y `origenMunicipioId` / `destinoMunicipioId` (ids de `tbl_municipios`; `null` en el precinto y en los servicios que aún no los tienen). Un servicio de región (una tarifa que aplica en varios municipios) trae `origenZonas` / `destinoZonas` (zonas SAP `ZTC_…`, `[]` si no tiene) y en ese extremo no lleva municipio.
 
 ## 8. Reglas de negocio ya decididas
 
@@ -226,6 +226,7 @@ Cada conexo de la cotización trae **dos valores**, y no son lo mismo:
 |---|---|
 | **Peso** | `peso` es el total que se transporta **incluyendo la tara**, siempre en **kg**; NEXO no suma ni resta tara. Con `posiciones[]`, la suma `cantidad × pesoKg` no puede superar `peso` (tolerancia 1 %): si lo supera, `400 PESO_INCONSISTENTE`. `peso` mayor que la suma (la tara) es válido |
 | **`pesoKg` de una posición** | Es el de **una unidad**, no el total de la posición (NEXO y el Cubicador lo multiplican por `cantidad`) |
+| **Extradimensionado** | **Nunca se costea solo**: la línea queda `porCostear` con el motivo «Extradimensionado: la tarifa la pone el Administrador de Tarifas.» (el valor recomendado, si lo hay, se muestra como referencia) y la tarifa la pone el Administrador de Tarifas. Aplica en todas las líneas de negocio |
 | **Línea sin vehículo** | Solo vale para **Cupo** (o una línea sin clase de viaje): queda `porCostear`, sin precio, con el motivo «Línea sin vehículo: requiere consulta completa» y la resuelve el Administrador de Tarifas. Contenedor, Carga suelta y Extradimensionado deducen o exigen el vehículo. **Mandar el vehículo siempre que se tenga** |
 | **Línea de negocio** | Exactamente seis: `Nacional`, `Puerto a interior`, `Interior a puerto`, `Devolución de contenedor`, `Andino`, `Licitaciones` (también como `puertoAInterior`, mayúsculas o con guiones). Vacío = sin línea. **Cualquier otro texto → `400 LINEA_NEGOCIO_INVALIDO`** con el número de línea y el valor recibido (antes se perdía en silencio) |
 | **Códigos del Cubicador** | Un código desconocido **no se rechaza**: nace en cuarentena y un humano decide. El `tipoVehiculo` pasa antes por los alias; la `carroceria` no |
