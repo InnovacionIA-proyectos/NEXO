@@ -138,6 +138,44 @@ public class clsEstadoAutocosteadaTests(clsApiFixture fx) : IDisposable
     }
 
     [Fact]
+    public async Task Capturar_con_todas_las_lineas_autocosteadas_ya_cuenta_en_el_tiempo_de_costeo_del_Tablero()
+    {
+        var antes = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var id = Capturar(ultimaSinValor: false);
+
+        var url = $"/api/metricas/kpis-piloto?desde={Uri.EscapeDataString(antes.ToString("o"))}";
+        var resp = await fx.Client("LiderProceso").GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var kpis = await resp.Json();
+
+        Assert.True(kpis.GetProperty("pliegosResueltos").GetInt32() >= 1);
+        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, kpis.GetProperty("tiempoPromedioResolucionMinutos").ValueKind);
+        Assert.True(AutocosteadaAt(id) >= antes);
+    }
+
+    [Fact]
+    public async Task Una_captura_de_mas_de_10_lineas_deja_su_momento_de_costeo_automatico_cuando_termina_en_segundo_plano()
+    {
+        var resp = await ClienteConBiblioteca(ultimaSinValor: false).PostJson("/api/captura-solicitudes", new
+        {
+            clienteId = fx.AnyClienteId(),
+            tipo = "spot",
+            lineas = Enumerable.Range(1, 11).Select(i => new { origen = "Medellín", destino = "Bogotá", peso = 1000 + i }).ToArray(),
+        });
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+        var json = await resp.Json();
+        var id = json.GetProperty("id").GetGuid();
+        _solicitudes.Add(id);
+        Assert.True(json.GetProperty("costeoEnProceso").GetBoolean());
+
+        var limite = DateTime.UtcNow.AddSeconds(30);
+        while (AutocosteadaAt(id) is null && DateTime.UtcNow < limite) await Task.Delay(250);
+
+        Assert.Equal(EstadoSolicitud.Autocosteada, EstadoDe(id));
+        Assert.NotNull(AutocosteadaAt(id));
+    }
+
+    [Fact]
     public async Task Capturar_con_una_linea_sin_valor_deja_la_solicitud_Pendiente_y_al_abrir_la_Mesa_pasa_a_EnCosteo()
     {
         var id = Capturar(ultimaSinValor: true);
