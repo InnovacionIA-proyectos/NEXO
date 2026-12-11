@@ -95,7 +95,7 @@ en la sección que se indica; la matriz completa de permisos es la §5.
 | `POST` | `/api/captura-solicitudes/aplicar-mapeo` | Comercial, Admin |
 | `GET` | `/api/captura-solicitudes/aprovisionamiento` | Comercial, Admin |
 | `GET` | `/api/captura-solicitudes/ciudades` | Todos |
-| `GET` | `/api/captura-solicitudes/clientes` | Comercial, Admin |
+| `GET` | `/api/captura-solicitudes/clientes` | Comercial, AdminBiblioteca, AdminTarifas, Admin |
 | `GET` | `/api/captura-solicitudes/departamentos` | Todos |
 | `GET` | `/api/captura-solicitudes/municipios` | Todos |
 | `POST` | `/api/captura-solicitudes/normalizar-valores` | Comercial, Admin |
@@ -1850,6 +1850,8 @@ municipio, se busca por el texto del nombre de la ruta de SICE-TAC; una ciudad q
 - **Query**: `q` *opcional* (nombre, NIT o BP).
 - **→** `200 ClienteBusquedaDto[]`. Con el DW configurado busca en clientes
   reales; sin él, en la tabla local.
+- **Roles**: los mismos que escriben en el Diccionario del cliente (Comercial, AdminBiblioteca, AdminTarifas, Admin), para que quien guarda un término pueda buscar el
+  cliente por nombre. LiderProceso y ServiciosLogisticos reciben `403 SIN_PERMISO_CABINA_FLETES`. El resto de `/api/captura-solicitudes` sigue en Comercial y Admin.
 
 #### `GET /api/captura-solicitudes/departamentos`
 Departamentos de Colombia con municipio en el catálogo propio (`tbl_municipios`). Incluye departamentos con municipios sin

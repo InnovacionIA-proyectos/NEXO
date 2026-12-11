@@ -78,11 +78,11 @@ public class clsCatalogosYExportReglasTests
         }
     }
 
-    [Fact] // revisado caso por caso: aprovisionamiento y clientes se quedan para Comercial/Admin.
-    public async Task Aprovisionamiento_y_Clientes_no_cambian_de_roles()
+    [Fact] // revisado caso por caso: aprovisionamiento se queda para Comercial/Admin; clientes lo abren también los roles del Diccionario del cliente.
+    public async Task Aprovisionamiento_no_cambia_de_roles_y_Clientes_lo_abren_los_roles_del_diccionario()
     {
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fx.Client("AdminBiblioteca").GetAsync("/api/captura-solicitudes/clientes?q=a")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _fx.Client("AdminBiblioteca").GetAsync("/api/captura-solicitudes/aprovisionamiento?levante=a&origen=b")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _fx.Client("AdminBiblioteca").GetAsync("/api/captura-solicitudes/clientes?q=a")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _fx.Client("Comercial").GetAsync("/api/captura-solicitudes/clientes?q=a")).StatusCode);
     }
 
