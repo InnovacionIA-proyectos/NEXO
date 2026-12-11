@@ -69,6 +69,12 @@ public class clsLineaSolicitud : IAuditable
     [MaxLength(150)]
     public string? CiudadLevanteContenedor { get; set; }
 
+    /// <summary>Municipio del catálogo de la ciudad de levante; con él el costeo usa el DANE exacto en vez de buscar por nombre (un nombre se repite en varios departamentos).</summary>
+    public int? CiudadLevanteMunicipioId { get; set; }
+
+    /// <summary>Municipio del catálogo de la ciudad de devolución; mismo uso que <see cref="CiudadLevanteMunicipioId"/>.</summary>
+    public int? CiudadDevolucionMunicipioId { get; set; }
+
     /// <summary>Valor del aprovisionamiento: reposicionar el contenedor vacío desde la ciudad de levante hasta el origen (piso regulado SICE-TAC, condición VACIO).</summary>
     [Range(typeof(decimal), "0", "9999999999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal? ValorAprovisionamiento { get; set; }

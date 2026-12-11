@@ -156,7 +156,7 @@ public class clsCapturaSolicitudesController(
             lr.Posiciones?.Select(p => new clsPosicionCargaDto(
                 p.Descripcion, p.Cantidad, p.LargoCm, p.AnchoCm, p.AltoCm, p.PesoKg, p.CodigoTipoMercancia)).ToList(),
             lr.HorasCargue, lr.HorasDescargue, lr.OrigenMunicipioId, lr.DestinoMunicipioId, lr.GrupoRutaId,
-            lr.IdRecomendacionVehiculo
+            lr.IdRecomendacionVehiculo, lr.CiudadLevanteMunicipioId, lr.CiudadDevolucionMunicipioId
         )).ToList();
 
         var command = new clsCapturarSolicitudCommand(

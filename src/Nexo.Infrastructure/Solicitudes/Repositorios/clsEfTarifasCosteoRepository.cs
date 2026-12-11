@@ -24,16 +24,33 @@ public sealed class clsEfTarifasCosteoRepository(clsNexoDbContext db, IPropuesta
 
     public Task<string?> MotivoSicetacNoUsadoAsync(CancellationToken ct) => propuestas.MotivoSicetacNoUsadoAsync(ct);
 
-    public async Task<IReadOnlyList<clsHistoricaSugeridaDto>> HistoricasSugeridasAsync(
-        Guid rutaId, TipologiaCarga? tipologia, DateTimeOffset ahora, int top, CancellationToken ct)
-    {
-        var hist = await db.TarifasHistoricas.AsNoTracking()
-            .Where(h => h.RutaId == rutaId && (h.Tipologia == tipologia || h.Tipologia == null))
-            .OrderByDescending(h => h.Fecha)
-            .Take(top)
-            .ToListAsync(ct);
+    /// <summary>Tamaño de cada IN (...) de rutas: por debajo del tope de parámetros de SQL Server.</summary>
+    private const int RutasPorConsulta = 500;
 
-        return hist.Select(h => new clsHistoricaSugeridaDto(h.Id, h.Valor, h.Fecha, h.Tipologia, VigenciaHistorica(h.Fecha, ahora))).ToList();
+    public async Task<IReadOnlyDictionary<(Guid RutaId, TipologiaCarga? Tipologia), IReadOnlyList<clsHistoricaSugeridaDto>>> HistoricasSugeridasAsync(
+        IReadOnlyCollection<(Guid RutaId, TipologiaCarga? Tipologia)> claves, DateTimeOffset ahora, int top, CancellationToken ct)
+    {
+        var resultado = claves.Distinct().ToDictionary(c => c, _ => (IReadOnlyList<clsHistoricaSugeridaDto>)[]);
+
+        // Una consulta por tipología (son pocas) y por tanda de rutas, en vez de una por línea: las filas con menos de `top` más recientes en su misma
+        // ruta. Con fechas empatadas pueden venir de más; abajo se ordena y se recorta a `top`.
+        foreach (var porTipologia in claves.Distinct().GroupBy(c => c.Tipologia))
+        {
+            var tipologia = porTipologia.Key;
+            foreach (var tanda in porTipologia.Select(c => c.RutaId).Distinct().Chunk(RutasPorConsulta))
+            {
+                var hist = await db.TarifasHistoricas.AsNoTracking()
+                    .Where(h => h.RutaId != null && tanda.Contains(h.RutaId.Value) && (h.Tipologia == tipologia || h.Tipologia == null))
+                    .Where(h => db.TarifasHistoricas.Count(x =>
+                        x.RutaId == h.RutaId && (x.Tipologia == tipologia || x.Tipologia == null) && x.Fecha > h.Fecha) < top)
+                    .ToListAsync(ct);
+
+                foreach (var g in hist.GroupBy(h => h.RutaId!.Value))
+                    resultado[(g.Key, tipologia)] = g.OrderByDescending(h => h.Fecha).Take(top)
+                        .Select(h => new clsHistoricaSugeridaDto(h.Id, h.Valor, h.Fecha, h.Tipologia, VigenciaHistorica(h.Fecha, ahora))).ToList();
+            }
+        }
+        return resultado;
     }
 
     /// <summary>Vigencia de una tarifa histórica como referencia: máximo 1 semana; los últimos 2 días se marcan "por vencer".</summary>
