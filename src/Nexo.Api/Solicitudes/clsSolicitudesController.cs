@@ -60,7 +60,8 @@ public class clsSolicitudesController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> Crear([FromBody] clsCrearSolicitudRequest req, CancellationToken ct = default)
     {
-        var linea = req.Linea is null ? null : new clsCrearLineaInput(req.Linea.RutaId, req.Linea.ConfigVehiculoId, req.Linea.Tipologia, req.Linea.Peso, req.Linea.ValorMercancia, Carroceria: req.Linea.Carroceria);
+        var linea = req.Linea is null ? null : new clsCrearLineaInput(req.Linea.RutaId, req.Linea.ConfigVehiculoId, req.Linea.Tipologia, req.Linea.Peso, req.Linea.ValorMercancia,
+            Carroceria: req.Linea.Carroceria, CiudadLevanteMunicipioId: req.Linea.CiudadLevanteMunicipioId, CiudadDevolucionMunicipioId: req.Linea.CiudadDevolucionMunicipioId);
         var id = await crear.Handle(new clsCrearSolicitudCommand(req.ClienteId, req.ClienteBp, req.Tipo, req.Modalidad, req.Deadline, req.ValorEstimado, req.ProbabilidadCierre, linea), ct);
         return Created($"/api/solicitudes/{id}", new { id });
     }
@@ -102,7 +103,7 @@ public class clsSolicitudesController(
     {
         var lineas = req.Lineas.Select(lr => new clsCrearLineaInput(
             lr.RutaId, lr.ConfigVehiculoId, lr.Tipologia, lr.Peso, lr.ValorMercancia, lr.HorasCargue, lr.HorasDescargue,
-            lr.GrupoRutaId, lr.Carroceria)).ToList();
+            lr.GrupoRutaId, lr.Carroceria, lr.CiudadLevanteMunicipioId, lr.CiudadDevolucionMunicipioId)).ToList();
         var trabajoId = await cargarLineas.Handle(new clsCargarLineasBulkCommand(id, lineas), ct);
 
         return Accepted(new

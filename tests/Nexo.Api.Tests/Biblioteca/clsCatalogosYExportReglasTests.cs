@@ -78,20 +78,24 @@ public class clsCatalogosYExportReglasTests
         }
     }
 
-    [Fact] // revisado caso por caso: aprovisionamiento y clientes se quedan para Comercial/Admin.
-    public async Task Aprovisionamiento_y_Clientes_no_cambian_de_roles()
+    [Fact] // revisado caso por caso: aprovisionamiento se queda para Comercial/Admin; clientes lo abren también los roles del Diccionario del cliente.
+    public async Task Aprovisionamiento_no_cambia_de_roles_y_Clientes_lo_abren_los_roles_del_diccionario()
     {
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fx.Client("AdminBiblioteca").GetAsync("/api/captura-solicitudes/clientes?q=a")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _fx.Client("AdminBiblioteca").GetAsync("/api/captura-solicitudes/aprovisionamiento?levante=a&origen=b")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _fx.Client("AdminBiblioteca").GetAsync("/api/captura-solicitudes/clientes?q=a")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _fx.Client("Comercial").GetAsync("/api/captura-solicitudes/clientes?q=a")).StatusCode);
     }
 
     // ------------------------------------------------------------------ export de reglas
 
-    private sealed class SapDeMentira(string codigo) : ITiposVehiculoPort
+    private sealed class NexoDeMentira(string codigo) : IVehiculosNexoPort
     {
-        public Task<IReadOnlyList<clsTipoVehiculoDto>> ListarAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<clsTipoVehiculoDto>>([new(codigo, codigo, true)]);
+        public Task<IReadOnlyList<clsCodigoVehiculoNexo>> ListarCodigosAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<clsCodigoVehiculoNexo>>([new(codigo, codigo)]);
+
+        public Task<IReadOnlyList<string>> ListarCarroceriasOficialesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<IReadOnlyList<clsCarroceriaDelCatalogo>> ListarCatalogoDeCarroceriasAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<clsCarroceriaDelCatalogo>>([]);
     }
 
     private static HttpContent Multipart(XLWorkbook wb)
@@ -131,11 +135,11 @@ public class clsCatalogosYExportReglasTests
     public async Task El_export_se_edita_se_reimporta_y_solo_entra_lo_nuevo_sin_filas_invalidas()
     {
         var tipoNuevo = _fx.WithDb(db => db.ReglasSoloSicetac.Select(r => r.TipoVehiculo).First());
-        // El catálogo de SAP (dbSolucionesTI) es de mentira: solo importa que el tipo de la regla nueva esté en él.
+        // El catálogo de vehículos de NEXO es de mentira: solo importa que el tipo de la regla nueva esté en él.
         var admin = _fx.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
-            s.RemoveAll<ITiposVehiculoPort>();
-            s.AddSingleton<ITiposVehiculoPort>(new SapDeMentira(tipoNuevo));
+            s.RemoveAll<IVehiculosNexoPort>();
+            s.AddSingleton<IVehiculosNexoPort>(new NexoDeMentira(tipoNuevo));
         })).CreateClient();
         admin.DefaultRequestHeaders.Add(clsTestAuthHandler.RoleHeader, "AdminTarifas");
         // Una ruta entre dos municipios reales que todavía no tenga regla con ese vehículo.

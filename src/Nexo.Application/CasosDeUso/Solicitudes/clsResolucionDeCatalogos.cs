@@ -51,10 +51,22 @@ public static class clsResolucionDeCatalogos
     }
 
     /// <summary>
+    /// Indexa las rutas por clave normalizada. Si varias comparten clave ("Bogotá" y "BOGOTA") gana la que tiene más municipios y, entre iguales,
+    /// la más antigua, para que el resultado no dependa del orden en que vienen de la base.
+    /// </summary>
+    public static Dictionary<string, clsRuta> IndexarRutasPorClave(IEnumerable<clsRuta> rutas) =>
+        rutas.GroupBy(r => ClaveRuta(r.Origen, r.Destino))
+            .ToDictionary(g => g.Key, g => g
+                .OrderByDescending(r => (r.OrigenMunicipioId is null ? 0 : 1) + (r.DestinoMunicipioId is null ? 0 : 1))
+                .ThenBy(r => r.CreatedAt).ThenBy(r => r.Id).First());
+
+    /// <summary>
     /// Busca la ruta en el diccionario cargado o la crea. Con los ids de municipio que el frontend resolvió con el buscador de ciudades se busca
-    /// primero por municipios y después por texto; por texto solo se completan los ids que la ruta tiene vacíos, nunca se cambian los que ya tiene
-    /// (un mismo nombre existe en varios departamentos). Una ruta nueva con id toma su nombre del municipio del catálogo
-    /// (<paramref name="municipios"/>, por id).
+    /// primero por municipios (en todas las rutas) y después por texto; por texto solo sirve una ruta que no tenga OTRO municipio en ninguno de los
+    /// dos extremos, y a esa solo se le completan los ids vacíos, nunca se cambian los que ya tiene (un mismo nombre existe en varios departamentos).
+    /// Si el texto ya es de una ruta con otro municipio se crea una ruta nueva, y como Origen/Destino son únicos el extremo que choca lleva el
+    /// departamento («RIONEGRO (SANTANDER)») y, si ese nombre también existe, el código DANE («RIONEGRO (SANTANDER 68615000)»). Una ruta nueva
+    /// con id toma su nombre del municipio del catálogo (<paramref name="municipios"/>, por id). Sin ids todo sigue por texto.
     /// </summary>
     public static (clsRuta clsRuta, bool Creada) ResolverRuta(
         string origen, string destino, IDictionary<string, clsRuta> rutasPorClave, IRutasCatalogoPort catalogo,
@@ -75,25 +87,69 @@ public static class clsResolucionDeCatalogos
             if (porMunicipios is not null) return (porMunicipios, false);
         }
 
-        if (!rutasPorClave.TryGetValue(clave, out var ruta))
-            rutasPorClave.TryGetValue(ClaveRuta(nombreOrigen, nombreDestino), out ruta);
-
-        if (ruta is not null)
+        // Por texto, con el texto escrito o con el nombre oficial; la que sirve es la primera sin otro municipio en un extremo.
+        foreach (var claveTexto in new[] { clave, ClaveRuta(nombreOrigen, nombreDestino) }.Distinct())
         {
-            ruta.OrigenMunicipioId ??= origenMunicipioId;
-            ruta.DestinoMunicipioId ??= destinoMunicipioId;
-            return (ruta, false);
+            if (rutasPorClave.TryGetValue(claveTexto, out var ruta) && Compatible(ruta, origenMunicipioId, destinoMunicipioId))
+                return (Completar(ruta, origenMunicipioId, destinoMunicipioId), false);
         }
 
-        ruta = new clsRuta
+        // El texto es de una ruta con otro municipio (o no hay ruta): se crea una nueva y el extremo que choca lleva el departamento.
+        var chocaOrigen = ExtremoOcupado(rutasPorClave, clave, nombreOrigen, nombreDestino, r => r.OrigenMunicipioId, origenMunicipioId);
+        var chocaDestino = ExtremoOcupado(rutasPorClave, clave, nombreOrigen, nombreDestino, r => r.DestinoMunicipioId, destinoMunicipioId);
+        // Primero con los nombres oficiales tal cual; si ese par ya es de otra ruta, con el departamento y, si también, con el departamento y el DANE.
+        foreach (var variante in new[] { Variante.Nombre, Variante.Departamento, Variante.DepartamentoYDane })
         {
-            Origen = nombreOrigen, Destino = nombreDestino,
-            OrigenMunicipioId = origenMunicipioId, DestinoMunicipioId = destinoMunicipioId,
-        };
+            var o = chocaOrigen ? NombreConDepartamento(nombreOrigen, origenMunicipioId, municipios, variante) : nombreOrigen;
+            var d = chocaDestino ? NombreConDepartamento(nombreDestino, destinoMunicipioId, municipios, variante) : nombreDestino;
+            if (!rutasPorClave.TryGetValue(ClaveRuta(o, d), out var existente))
+                return (Crear(o, d, origenMunicipioId, destinoMunicipioId, clave, rutasPorClave, catalogo), true);
+            if (Compatible(existente, origenMunicipioId, destinoMunicipioId))
+                return (Completar(existente, origenMunicipioId, destinoMunicipioId), false);
+        }
+
+        return (Crear(nombreOrigen, nombreDestino, origenMunicipioId, destinoMunicipioId, clave, rutasPorClave, catalogo), true);
+    }
+
+    /// <summary>La ruta sirve para la línea si, en cada extremo con id, no tiene otro municipio.</summary>
+    private static bool Compatible(clsRuta ruta, int? origenMunicipioId, int? destinoMunicipioId) =>
+        (origenMunicipioId is null || ruta.OrigenMunicipioId is null || ruta.OrigenMunicipioId == origenMunicipioId)
+        && (destinoMunicipioId is null || ruta.DestinoMunicipioId is null || ruta.DestinoMunicipioId == destinoMunicipioId);
+
+    private static clsRuta Completar(clsRuta ruta, int? origenMunicipioId, int? destinoMunicipioId)
+    {
+        ruta.OrigenMunicipioId ??= origenMunicipioId;
+        ruta.DestinoMunicipioId ??= destinoMunicipioId;
+        return ruta;
+    }
+
+    /// <summary>true si la ruta que ya tiene ese texto es de otro municipio en este extremo.</summary>
+    private static bool ExtremoOcupado(
+        IDictionary<string, clsRuta> rutasPorClave, string clave, string nombreOrigen, string nombreDestino,
+        Func<clsRuta, int?> extremo, int? municipioId) =>
+        municipioId is { } id && new[] { clave, ClaveRuta(nombreOrigen, nombreDestino) }.Distinct()
+            .Any(k => rutasPorClave.TryGetValue(k, out var r) && extremo(r) is { } otro && otro != id);
+
+    private enum Variante { Nombre, Departamento, DepartamentoYDane }
+
+    private static string NombreConDepartamento(string nombre, int? municipioId, IReadOnlyDictionary<int, clsMunicipio>? municipios, Variante variante)
+    {
+        if (variante == Variante.Nombre || municipioId is not { } id) return nombre;
+        if (municipios is null || !municipios.TryGetValue(id, out var m)) return $"{nombre} ({(variante == Variante.DepartamentoYDane ? "ID " : "")}{id})";
+        var departamento = Limpiar(m.Departamento)?.ToUpperInvariant();
+        return variante == Variante.DepartamentoYDane ? $"{nombre} ({departamento} {m.CodigoDane})" : $"{nombre} ({departamento})";
+    }
+
+    private static clsRuta Crear(
+        string origen, string destino, int? origenMunicipioId, int? destinoMunicipioId, string claveTexto,
+        IDictionary<string, clsRuta> rutasPorClave, IRutasCatalogoPort catalogo)
+    {
+        var ruta = new clsRuta { Origen = origen, Destino = destino, OrigenMunicipioId = origenMunicipioId, DestinoMunicipioId = destinoMunicipioId };
         catalogo.Agregar(ruta);
-        rutasPorClave[clave] = ruta;
-        rutasPorClave[ClaveRuta(nombreOrigen, nombreDestino)] = ruta;
-        return (ruta, true);
+        // La clave del texto escrito solo se ocupa si estaba libre: si es de otra ruta (otro municipio) debe seguir siendo suya.
+        rutasPorClave.TryAdd(claveTexto, ruta);
+        rutasPorClave[ClaveRuta(origen, destino)] = ruta;
+        return ruta;
     }
 
     private static string? NombreDelMunicipio(int? id, IReadOnlyDictionary<int, clsMunicipio>? municipios) =>
@@ -103,21 +159,37 @@ public static class clsResolucionDeCatalogos
     /// Los municipios de los ids que traen las líneas, por id; null si ninguna trae ids. 400 <c>MUNICIPIO_NO_ENCONTRADO</c> si algún id no
     /// está en el catálogo.
     /// </summary>
+    public static Task<IReadOnlyDictionary<int, clsMunicipio>?> CargarMunicipiosAsync(
+        IMunicipiosRepository repositorio, IEnumerable<(int Linea, int? OrigenId, int? DestinoId)> lineas, CancellationToken ct) =>
+        CargarMunicipiosAsync(repositorio, lineas, [], ct);
+
+    /// <summary>Igual, y además valida los ids de la ciudad de levante y la de devolución del contenedor.</summary>
     public static async Task<IReadOnlyDictionary<int, clsMunicipio>?> CargarMunicipiosAsync(
-        IMunicipiosRepository repositorio, IEnumerable<(int Linea, int? OrigenId, int? DestinoId)> lineas, CancellationToken ct)
+        IMunicipiosRepository repositorio, IEnumerable<(int Linea, int? OrigenId, int? DestinoId)> lineas,
+        IEnumerable<(int Linea, int? LevanteId, int? DevolucionId)> ciudadesDeContenedor, CancellationToken ct)
     {
         var pedidas = lineas.ToList();
-        if (pedidas.All(l => l.OrigenId is null && l.DestinoId is null)) return null;
+        var deContenedor = ciudadesDeContenedor.ToList();
+        if (pedidas.All(l => l.OrigenId is null && l.DestinoId is null) && deContenedor.All(l => l.LevanteId is null && l.DevolucionId is null)) return null;
 
         var catalogo = (await repositorio.ListarAsync(ct)).ToDictionary(m => m.Id);
         foreach (var (linea, origenId, destinoId) in pedidas)
         {
-            if (origenId is { } o && !catalogo.ContainsKey(o))
-                throw new Common.Exceptions.clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", $"Línea {linea}: el municipio de origen {o} no existe en el catálogo.");
-            if (destinoId is { } d && !catalogo.ContainsKey(d))
-                throw new Common.Exceptions.clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", $"Línea {linea}: el municipio de destino {d} no existe en el catálogo.");
+            ValidarId(catalogo, linea, "origen", origenId);
+            ValidarId(catalogo, linea, "destino", destinoId);
+        }
+        foreach (var (linea, levanteId, devolucionId) in deContenedor)
+        {
+            ValidarId(catalogo, linea, "levante", levanteId);
+            ValidarId(catalogo, linea, "devolución", devolucionId);
         }
         return catalogo;
+    }
+
+    private static void ValidarId(Dictionary<int, clsMunicipio> catalogo, int linea, string cual, int? id)
+    {
+        if (id is { } i && !catalogo.ContainsKey(i))
+            throw new Common.Exceptions.clsValidationFailedException("MUNICIPIO_NO_ENCONTRADO", $"Línea {linea}: el municipio de {cual} {i} no existe en el catálogo.");
     }
 
     /// <summary>

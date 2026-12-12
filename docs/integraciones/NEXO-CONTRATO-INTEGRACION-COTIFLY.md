@@ -65,7 +65,7 @@ Siempre el mismo formato; **se ramifica por `code`**, nunca por `message`:
 
 ## 3. Catálogos y búsquedas (para armar el formulario)
 
-Todas son `GET`, JSON. Salvo `clientes` y `aprovisionamiento` (Comercial/Admin), las abre cualquier rol válido.
+Todas son `GET`, JSON. Salvo `clientes` (Comercial, AdminBiblioteca, AdminTarifas y Admin) y `aprovisionamiento` (Comercial/Admin), las abre cualquier rol válido.
 
 | Endpoint | Para qué | Respuesta |
 |---|---|---|

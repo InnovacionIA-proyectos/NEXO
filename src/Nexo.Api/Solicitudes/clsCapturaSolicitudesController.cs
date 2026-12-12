@@ -1,3 +1,4 @@
+using Nexo.Api.Common.Auth;
 using Nexo.Api.Common.Errors;
 using Nexo.Application.CasosDeUso.MapeoExcel;
 using Nexo.Application.CasosDeUso.MapeoExcel.Desglose;
@@ -156,7 +157,7 @@ public class clsCapturaSolicitudesController(
             lr.Posiciones?.Select(p => new clsPosicionCargaDto(
                 p.Descripcion, p.Cantidad, p.LargoCm, p.AnchoCm, p.AltoCm, p.PesoKg, p.CodigoTipoMercancia)).ToList(),
             lr.HorasCargue, lr.HorasDescargue, lr.OrigenMunicipioId, lr.DestinoMunicipioId, lr.GrupoRutaId,
-            lr.IdRecomendacionVehiculo
+            lr.IdRecomendacionVehiculo, lr.CiudadLevanteMunicipioId, lr.CiudadDevolucionMunicipioId
         )).ToList();
 
         var command = new clsCapturarSolicitudCommand(
@@ -187,9 +188,13 @@ public class clsCapturaSolicitudesController(
         return Ok(new clsAprovisionamientoDto(candidato));
     }
 
-    /// <summary>Búsqueda de clientes para el formulario: con el DW configurado, sobre los clientes reales (DimBPSolicitante) por nombre, NIT o BP; si no, sobre la tabla local.</summary>
+    /// <summary>
+    /// Búsqueda de clientes para el formulario: con el DW configurado, sobre los clientes reales (DimBPSolicitante) por nombre, NIT o BP; si no, sobre la tabla local.
+    /// Los mismos roles que escriben en el Diccionario del cliente. Sin límite de solicitudes: el campo busca mientras se escribe y la política estándar
+    /// cuenta por rol (no por persona), así que cortaría al Comercial y a Cotifly.
+    /// </summary>
     [HttpGet("clientes")]
-    [Authorize(Roles = "Comercial,Admin")]
+    [Authorize(Roles = clsRolesDeCliente.DiccionarioYBusqueda)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<clsClienteBusquedaDto>>> Clientes([FromQuery] string? q, CancellationToken ct = default)
         => Ok(await buscarClientes.Handle(new clsBuscarClientesQuery(q), ct));

@@ -111,7 +111,9 @@ public record clsLineaCosteoDto(
     /// <summary><c>true</c> si el levante del contenedor es en otra ciudad que el origen de la línea.</summary>
     bool LevanteContenedorDiferente = false,
     /// <summary>Ciudad del levante (el aprovisionamiento va de esta ciudad al origen de la línea); null si el levante no es en otra ciudad.</summary>
-    string? CiudadLevanteContenedor = null);
+    string? CiudadLevanteContenedor = null,
+    /// <summary>Id de <c>tbl_municipios</c> de la ciudad de levante y de la de devolución (el de <c>GET /ciudades</c>); null si la línea no los trae (líneas anteriores o texto libre).</summary>
+    int? CiudadLevanteMunicipioId = null, int? CiudadDevolucionMunicipioId = null);
 
 public record clsSolicitudCosteoDto(
     clsSolicitudDto Solicitud, clsTiemposLogisticosDto Tiempos, IReadOnlyList<clsLineaCosteoDto> Lineas,

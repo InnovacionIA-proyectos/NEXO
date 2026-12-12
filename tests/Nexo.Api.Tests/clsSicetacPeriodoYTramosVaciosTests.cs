@@ -71,7 +71,7 @@ public class clsSicetacPeriodoYTramosVaciosTests
     /// Reusa la ruta si ya existe (Origen/Destino es único) y nunca la borra.</param>
     private (Guid SolicitudId, Guid LineaId) CrearLinea(
         bool retornaContenedor = false, string? ciudadDevolucion = null, decimal? horasCargue = null, decimal? horasDescargue = null,
-        bool rutaConNombreReal = false, string? carroceria = null)
+        bool rutaConNombreReal = false, string? carroceria = null, int? ciudadDevolucionMunicipioId = null)
     {
         return _fx.WithDb(db =>
         {
@@ -96,6 +96,7 @@ public class clsSicetacPeriodoYTramosVaciosTests
                 clsConfiguracionVehiculo = vehiculo, ConfigVehiculoId = vehiculo.Id,
                 Peso = 18000, ClaseViaje = ClaseViaje.Cupo,
                 RetornaContenedor = retornaContenedor, CiudadDevolucionContenedor = ciudadDevolucion,
+                CiudadDevolucionMunicipioId = ciudadDevolucionMunicipioId,
                 HorasCargue = horasCargue, HorasDescargue = horasDescargue,
             };
             solicitud.Lineas.Add(linea);
@@ -288,6 +289,30 @@ public class clsSicetacPeriodoYTramosVaciosTests
             Assert.True(propuesta.Sicetac!.ValorTiemposLogisticos > 0m);
         }
         finally { Limpiar(solicitudId); }
+    }
+
+    [Fact]
+    public async Task El_retorno_usa_el_DANE_del_municipio_guardado_y_no_el_nombre_de_la_ciudad()
+    {
+        // La ciudad de devolución escrita no resuelve a ningún municipio por nombre; con su municipio guardado el tramo vacío sí se encuentra.
+        var periodo = PeriodoMasRecienteDelDw();
+        var cartagenaId = _fx.WithDb(db => db.Municipios.Where(m => m.Pais == "CO" && m.Municipio.StartsWith("CARTAGENA")).OrderBy(m => m.Id).Select(m => m.Id).First());
+        var (sinId, lineaSinId) = CrearLinea(retornaContenedor: true, ciudadDevolucion: "Ciudad inexistente de prueba", horasCargue: 4, horasDescargue: 4, rutaConNombreReal: true, carroceria: "Furgón");
+        var (conId, lineaConId) = CrearLinea(retornaContenedor: true, ciudadDevolucion: "Ciudad inexistente de prueba", horasCargue: 4, horasDescargue: 4, rutaConNombreReal: true, carroceria: "Furgón", ciudadDevolucionMunicipioId: cartagenaId);
+        try
+        {
+            using var fabrica = ConReloj(MedioDelMes(periodo));
+            using var scope = fabrica.Services.CreateScope();
+            var propuestas = scope.ServiceProvider.GetRequiredService<IPropuestaTarifaPort>();
+
+            var sin = (await propuestas.ProponerAsync(sinId)).Lineas.Single(l => l.LineaId == lineaSinId);
+            var con = (await propuestas.ProponerAsync(conId)).Lineas.Single(l => l.LineaId == lineaConId);
+
+            Assert.Null(sin.RetornoContenedor);
+            Assert.NotNull(con.RetornoContenedor);
+            Assert.Equal("retorno_contenedor", con.RetornoContenedor!.Fuente);
+        }
+        finally { Limpiar(sinId); Limpiar(conId); }
     }
 
     [Fact]

@@ -150,8 +150,8 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         string Huella(clsLineaSolicitud l) => string.Join('|',
             l.clsRuta?.Origen, l.clsRuta?.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria),
             l.Tipologia, l.Peso, l.LineaNegocio, l.ClaseViaje, l.ClaseContenedor,
-            l.Exclusivo, l.Consolidado, l.RetornaContenedor, l.CiudadDevolucionContenedor,
-            l.LevanteContenedorDiferente, l.CiudadLevanteContenedor,
+            l.Exclusivo, l.Consolidado, l.RetornaContenedor, l.CiudadDevolucionContenedor, l.CiudadDevolucionMunicipioId,
+            l.LevanteContenedorDiferente, l.CiudadLevanteContenedor, l.CiudadLevanteMunicipioId,
             HorasEfectivasDeLinea(l, horasSolicitud));
 
         var grupos = lineas.GroupBy(Huella).ToList();
@@ -501,9 +501,9 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
             var ciudad = linea.CiudadDevolucionContenedor;
             if (!string.IsNullOrWhiteSpace(ciudad) && dw is not null)
             {
-                // El extremo de la línea ya trae su código DANE; el de la ciudad de devolución se resuelve por nombre. Con los dos
-                // códigos la ruta se compara exacta; si la ciudad no se resuelve a un único municipio, por texto.
-                var devolucionDane = await ResolverDaneCiudadAsync(db, ciudad, ct);
+                // El extremo de la línea ya trae su código DANE; el de la ciudad de devolución sale de su municipio guardado o, sin él, se resuelve
+                // por nombre. Con los dos códigos la ruta se compara exacta; si la ciudad no se resuelve a un único municipio, por texto.
+                var devolucionDane = await ResolverDaneCiudadAsync(db, ciudad, ct, linea.CiudadDevolucionMunicipioId);
                 var (dOrigen, dDestino) = destinoDane is not null && devolucionDane is not null ? (destinoDane, devolucionDane) : (null, null);
                 retorno = await RetornoContenedorAsync(dw, destino, Normalizar(ciudad), dOrigen, dDestino, vehiculo, carroceria, esContenedor, ct);
             }
@@ -518,7 +518,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
             var ciudad = linea.CiudadLevanteContenedor;
             if (!string.IsNullOrWhiteSpace(ciudad) && dw is not null)
             {
-                var levanteDane = await ResolverDaneCiudadAsync(db, ciudad, ct);
+                var levanteDane = await ResolverDaneCiudadAsync(db, ciudad, ct, linea.CiudadLevanteMunicipioId);
                 var (dOrigen, dDestino) = levanteDane is not null && origenDane is not null ? (levanteDane, origenDane) : (null, null);
                 aprovisionamiento = await AprovisionamientoContenedorAsync(dw, Normalizar(ciudad), origen, dOrigen, dDestino, vehiculo, carroceria, esContenedor, ct);
             }
@@ -960,8 +960,19 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
     /// Código DANE del municipio colombiano de una ciudad escrita a mano (levante o devolución): primero nombre exacto; si no, municipios cuyo nombre contiene el texto o está contenido en él ("Bogotá" ~ "BOGOTA, D.C.").
     /// Null si no hay ninguno o hay más de uno distinto: una ciudad ambigua no se adivina y el tramo se busca por texto.
     /// </summary>
-    private async Task<string?> ResolverDaneCiudadAsync(clsNexoDbContext db, string ciudad, CancellationToken ct)
+    private async Task<string?> ResolverDaneCiudadAsync(clsNexoDbContext db, string ciudad, CancellationToken ct, int? municipioId = null)
     {
+        // Con el municipio guardado en la línea el DANE es exacto: un mismo nombre existe en varios departamentos.
+        if (municipioId is { } id)
+        {
+            var porId = await _cache.GetOrCreateAsync("prop:municipios-dane-por-id", async e =>
+            {
+                e.AbsoluteExpirationRelativeToNow = CacheTtl;
+                return await db.Municipios.AsNoTracking().ToDictionaryAsync(m => m.Id, m => m.CodigoDane, ct);
+            });
+            if (porId!.TryGetValue(id, out var dane)) return dane;
+        }
+
         var municipios = await _cache.GetOrCreateAsync("prop:municipios-colombia", async e =>
         {
             e.AbsoluteExpirationRelativeToNow = CacheTtl;

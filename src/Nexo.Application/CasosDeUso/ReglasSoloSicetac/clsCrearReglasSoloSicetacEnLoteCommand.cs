@@ -16,7 +16,7 @@ namespace Nexo.Application.CasosDeUso.ReglasSoloSicetac;
 public sealed record clsCrearReglasSoloSicetacEnLoteCommand(IReadOnlyList<clsReglaEnLoteDto> Reglas) : ICommand<clsLoteReglasResultDto>;
 
 public sealed class clsCrearReglasSoloSicetacEnLoteCommandHandler(
-    IReglasSoloSicetacRepository reglas, ITiposVehiculoPort tiposVehiculo, IMunicipiosRepository municipios, IUnitOfWork uow)
+    IReglasSoloSicetacRepository reglas, IVehiculosNexoPort vehiculosNexo, IMunicipiosRepository municipios, IUnitOfWork uow)
     : ICommandHandler<clsCrearReglasSoloSicetacEnLoteCommand, clsLoteReglasResultDto>
 {
     public const int MaxReglasPorLote = 1000;
@@ -31,7 +31,7 @@ public sealed class clsCrearReglasSoloSicetacEnLoteCommandHandler(
         var evaluador = new clsEvaluadorDeReglas(
             await clsCatalogoDeReglas.CodigosDaneAsync(municipios, ct),
             new HashSet<string>(await reglas.ClavesOrigenDestinoTipoVehiculoAsync(ct)),
-            await clsCatalogoDeReglas.CodigosVehiculoAsync(tiposVehiculo, ct));
+            await clsCatalogoDeReglas.CodigosVehiculoAsync(vehiculosNexo, ct));
 
         var nuevas = new List<clsReglaSoloSicetac>();
         var omitidas = new List<clsOmitidaDeLoteDto>();

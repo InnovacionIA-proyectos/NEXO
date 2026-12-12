@@ -13,7 +13,7 @@ public sealed record clsImportarReglasSoloSicetacExcelCommand(Stream Archivo) : 
 
 public sealed class clsImportarReglasSoloSicetacExcelCommandHandler(
     IExcelReglasSoloSicetacPort excel, IReglasSoloSicetacRepository reglas,
-    ITiposVehiculoPort tiposVehiculo, IMunicipiosRepository municipios, IUnitOfWork uow)
+    IVehiculosNexoPort vehiculosNexo, IMunicipiosRepository municipios, IUnitOfWork uow)
     : ICommandHandler<clsImportarReglasSoloSicetacExcelCommand, clsImportarReglasResultDto>
 {
     private const int TopeErrores = 20;
@@ -26,7 +26,7 @@ public sealed class clsImportarReglasSoloSicetacExcelCommandHandler(
         var evaluador = new clsEvaluadorDeReglas(
             await clsCatalogoDeReglas.CodigosDaneAsync(municipios, ct),
             new HashSet<string>(await reglas.ClavesOrigenDestinoTipoVehiculoAsync(ct)),
-            await clsCatalogoDeReglas.CodigosVehiculoAsync(tiposVehiculo, ct));
+            await clsCatalogoDeReglas.CodigosVehiculoAsync(vehiculosNexo, ct));
 
         int leidas = 0, creadas = 0, duplicadas = 0, invalidas = 0, fila = 1;
         var nuevas = new List<clsReglaSoloSicetac>();

@@ -26,6 +26,8 @@ public class clsCargarLineasBulkCommandTests
     private readonly Mock<IRegistroDeTrabajos> _trabajos = new();
     private readonly Mock<IUnitOfWork> _uow = new();
     private readonly Mock<IEstadoDeSolicitudPort> _estado = new();
+    private readonly Mock<IMunicipiosRepository> _municipios = new();
+    private readonly Mock<IRutasCatalogoPort> _rutas = new();
     private readonly clsFakeTimeProvider _clock = new();
 
     private static readonly Guid UsuarioId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -34,7 +36,7 @@ public class clsCargarLineasBulkCommandTests
     {
         _usuarioActual.SetupGet(u => u.Id).Returns(UsuarioId);
         return new(_solicitudes.Object, _auditoria.Object, _usuarioActual.Object,
-                   _publicador.Object, _trabajos.Object, _clock, _estado.Object, _uow.Object);
+                   _publicador.Object, _trabajos.Object, _clock, _estado.Object, _uow.Object, _municipios.Object, _rutas.Object);
     }
 
     private static clsCargarLineasBulkCommand Comando(Guid solicitudId, int lineas = 3) =>

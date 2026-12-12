@@ -17,8 +17,12 @@ public class clsRutaConMunicipiosTests
     private static readonly clsMunicipio GuadalupeHuila = new() { Id = 30, CodigoDane = "41319000", Municipio = "GUADALUPE", Departamento = "HUILA", Pais = "CO" };
     private static readonly clsMunicipio GuadalupeSantander = new() { Id = 31, CodigoDane = "68320000", Municipio = "GUADALUPE", Departamento = "SANTANDER", Pais = "CO" };
 
+    private static readonly clsMunicipio Medellin = new() { Id = 5, CodigoDane = "05001000", Municipio = "MEDELLIN", Departamento = "ANTIOQUIA", Pais = "CO" };
+    private static readonly clsMunicipio RionegroAntioquia = new() { Id = 85, CodigoDane = "05615000", Municipio = "RIONEGRO", Departamento = "ANTIOQUIA", Pais = "CO" };
+    private static readonly clsMunicipio RionegroSantander = new() { Id = 911, CodigoDane = "68615000", Municipio = "RIONEGRO", Departamento = "SANTANDER", Pais = "CO" };
+
     private static readonly IReadOnlyDictionary<int, clsMunicipio> Catalogo =
-        new[] { Cartagena, Uribia, GuadalupeHuila, GuadalupeSantander }.ToDictionary(m => m.Id);
+        new[] { Cartagena, Uribia, GuadalupeHuila, GuadalupeSantander, Medellin, RionegroAntioquia, RionegroSantander }.ToDictionary(m => m.Id);
 
     private readonly Mock<IRutasCatalogoPort> _catalogo = new();
 
@@ -117,17 +121,108 @@ public class clsRutaConMunicipiosTests
     }
 
     [Fact]
-    public void Una_ruta_existente_con_otro_municipio_no_se_pisa()
+    public void Una_ruta_con_el_texto_de_otra_con_otro_municipio_crea_una_nueva_y_no_pisa_la_existente()
     {
         var existente = new clsRuta { Origen = "GUADALUPE", Destino = "URIBIA", OrigenMunicipioId = GuadalupeHuila.Id, DestinoMunicipioId = Uribia.Id };
 
         var (ruta, creada) = clsResolucionDeCatalogos.ResolverRuta(
             "Guadalupe", "Uribia", Indexar(existente), _catalogo.Object, GuadalupeSantander.Id, Uribia.Id, Catalogo);
 
+        Assert.True(creada);
+        Assert.NotSame(existente, ruta);
+        Assert.Equal(("GUADALUPE (SANTANDER)", "URIBIA"), (ruta.Origen, ruta.Destino));
+        Assert.Equal((GuadalupeSantander.Id, Uribia.Id), (ruta.OrigenMunicipioId, ruta.DestinoMunicipioId));
+        Assert.Equal(GuadalupeHuila.Id, existente.OrigenMunicipioId);
+        _catalogo.Verify(c => c.Agregar(ruta), Times.Once);
+    }
+
+    [Fact]
+    public void Medellin_Rionegro_de_Santander_crea_la_ruta_con_el_departamento_y_Antioquia_usa_la_que_ya_existia()
+    {
+        var existente = new clsRuta { Origen = "MEDELLIN", Destino = "RIONEGRO", OrigenMunicipioId = Medellin.Id, DestinoMunicipioId = RionegroAntioquia.Id };
+        var porClave = Indexar(existente);
+
+        var (santander, creada) = clsResolucionDeCatalogos.ResolverRuta(
+            "MEDELLIN", "RIONEGRO", porClave, _catalogo.Object, Medellin.Id, RionegroSantander.Id, Catalogo);
+        var (antioquia, antioquiaCreada) = clsResolucionDeCatalogos.ResolverRuta(
+            "MEDELLIN", "RIONEGRO", porClave, _catalogo.Object, Medellin.Id, RionegroAntioquia.Id, Catalogo);
+
+        Assert.True(creada);
+        Assert.Equal(("MEDELLIN", "RIONEGRO (SANTANDER)"), (santander.Origen, santander.Destino));
+        Assert.Equal(RionegroSantander.Id, santander.DestinoMunicipioId);
+        Assert.False(antioquiaCreada);
+        Assert.Same(existente, antioquia);
+        Assert.Equal(RionegroAntioquia.Id, existente.DestinoMunicipioId);
+    }
+
+    [Fact]
+    public void Una_linea_sin_ids_con_el_texto_de_una_ruta_con_municipios_usa_esa_ruta()
+    {
+        var existente = new clsRuta { Origen = "MEDELLIN", Destino = "RIONEGRO", OrigenMunicipioId = Medellin.Id, DestinoMunicipioId = RionegroAntioquia.Id };
+
+        var (ruta, creada) = clsResolucionDeCatalogos.ResolverRuta("Medellín", "Rionegro", Indexar(existente), _catalogo.Object);
+
         Assert.False(creada);
         Assert.Same(existente, ruta);
-        Assert.Equal(GuadalupeHuila.Id, existente.OrigenMunicipioId);
         _catalogo.Verify(c => c.Agregar(It.IsAny<clsRuta>()), Times.Never);
+    }
+
+    [Fact]
+    public void La_ruta_con_departamento_se_reutiliza_en_la_segunda_linea_de_la_misma_carga()
+    {
+        var existente = new clsRuta { Origen = "MEDELLIN", Destino = "RIONEGRO", OrigenMunicipioId = Medellin.Id, DestinoMunicipioId = RionegroAntioquia.Id };
+        var porClave = Indexar(existente);
+
+        var (primera, _) = clsResolucionDeCatalogos.ResolverRuta("MEDELLIN", "RIONEGRO", porClave, _catalogo.Object, Medellin.Id, RionegroSantander.Id, Catalogo);
+        var (segunda, creada) = clsResolucionDeCatalogos.ResolverRuta("MEDELLIN", "RIONEGRO", porClave, _catalogo.Object, Medellin.Id, RionegroSantander.Id, Catalogo);
+
+        Assert.False(creada);
+        Assert.Same(primera, segunda);
+        _catalogo.Verify(c => c.Agregar(It.IsAny<clsRuta>()), Times.Once);
+        Assert.Same(existente, porClave[clsResolucionDeCatalogos.ClaveRuta("MEDELLIN", "RIONEGRO")]);
+    }
+
+    [Fact]
+    public void Si_el_nombre_con_departamento_tambien_existe_con_otro_municipio_se_agrega_el_DANE()
+    {
+        var antioquia = new clsRuta { Origen = "MEDELLIN", Destino = "RIONEGRO", OrigenMunicipioId = Medellin.Id, DestinoMunicipioId = RionegroAntioquia.Id };
+        var ocupada = new clsRuta { Origen = "MEDELLIN", Destino = "RIONEGRO (SANTANDER)", OrigenMunicipioId = Medellin.Id, DestinoMunicipioId = 999 };
+
+        var (ruta, creada) = clsResolucionDeCatalogos.ResolverRuta(
+            "MEDELLIN", "RIONEGRO", Indexar(antioquia, ocupada), _catalogo.Object, Medellin.Id, RionegroSantander.Id, Catalogo);
+
+        Assert.True(creada);
+        Assert.Equal("RIONEGRO (SANTANDER 68615000)", ruta.Destino);
+        Assert.Equal(999, ocupada.DestinoMunicipioId);
+    }
+
+    [Fact]
+    public void Una_ruta_con_el_texto_y_solo_un_extremo_con_otro_municipio_lleva_el_departamento_en_ese_extremo()
+    {
+        var existente = new clsRuta { Origen = "MEDELLIN", Destino = "RIONEGRO", OrigenMunicipioId = Medellin.Id, DestinoMunicipioId = RionegroAntioquia.Id };
+
+        var (ruta, _) = clsResolucionDeCatalogos.ResolverRuta(
+            "MEDELLIN", "RIONEGRO", Indexar(existente), _catalogo.Object, null, RionegroSantander.Id, Catalogo);
+
+        Assert.Equal(("MEDELLIN", "RIONEGRO (SANTANDER)"), (ruta.Origen, ruta.Destino));
+        Assert.Null(ruta.OrigenMunicipioId);
+    }
+
+    [Fact]
+    public void Al_indexar_dos_rutas_con_el_mismo_texto_normalizado_gana_la_de_mas_municipios_y_luego_la_mas_antigua()
+    {
+        var sinMunicipios = new clsRuta { Origen = "Bogotá", Destino = "Cali", CreatedAt = DateTimeOffset.UtcNow.AddDays(-100) };
+        var conUno = new clsRuta { Origen = "BOGOTA", Destino = "Cali", OrigenMunicipioId = 1, CreatedAt = DateTimeOffset.UtcNow.AddDays(-10) };
+        var conDosNueva = new clsRuta { Origen = "bogota", Destino = "CALI", OrigenMunicipioId = 1, DestinoMunicipioId = 2, CreatedAt = DateTimeOffset.UtcNow };
+        var conDosVieja = new clsRuta { Origen = "Bogota ", Destino = "Cali", OrigenMunicipioId = 1, DestinoMunicipioId = 2, CreatedAt = DateTimeOffset.UtcNow.AddDays(-50) };
+
+        var a = clsResolucionDeCatalogos.IndexarRutasPorClave([sinMunicipios, conUno, conDosNueva, conDosVieja]);
+        var b = clsResolucionDeCatalogos.IndexarRutasPorClave([conDosVieja, conDosNueva, conUno, sinMunicipios]);
+
+        var clave = clsResolucionDeCatalogos.ClaveRuta("Bogotá", "Cali");
+        Assert.Single(a);
+        Assert.Same(conDosVieja, a[clave]);
+        Assert.Same(conDosVieja, b[clave]);
     }
 
     [Fact]

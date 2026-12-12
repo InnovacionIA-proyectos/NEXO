@@ -458,8 +458,10 @@ CREATE TABLE [dbo].[tbl_lineas_solicitud] (
     [Consolidado] bit NOT NULL DEFAULT (CONVERT([bit],(0))),
     [ClaseContenedor] nvarchar(20) NULL,
     [CiudadLevanteContenedor] nvarchar(150) NULL,
+    [CiudadLevanteMunicipioId] int NULL, -- Municipio del catálogo de la ciudad de levante (el costeo usa su DANE)
     [LevanteContenedorDiferente] bit NOT NULL DEFAULT (CONVERT([bit],(0))),
     [CiudadDevolucionContenedor] nvarchar(150) NULL,
+    [CiudadDevolucionMunicipioId] int NULL, -- Municipio del catálogo de la ciudad de devolución
     [RetornaContenedor] bit NOT NULL DEFAULT (CONVERT([bit],(0))),
     [ValorAprovisionamiento] decimal(18,2) NULL,
     [HorasCargue] decimal(6,2) NULL, -- Horas efectivas de ESTA línea, resueltas al capturar
@@ -1062,6 +1064,8 @@ CREATE INDEX [IX_items_plan_cargue_PlanCargueId] ON [dbo].[tbl_items_plan_cargue
 -- Filtrado a las pendientes: indexar las ya resueltas no aporta y la tabla crece.
 CREATE INDEX [IX_lineas_pendientes_de_costeo_SolicitudId] ON [dbo].[tbl_lineas_pendientes_de_costeo] ([SolicitudId]) WHERE ([ResueltaEn] IS NULL);
 CREATE INDEX [IX_lineas_pendientes_de_costeo_TrabajoId_LineaSolicitudId_Tipo] ON [dbo].[tbl_lineas_pendientes_de_costeo] ([TrabajoId], [LineaSolicitudId], [Tipo]);
+CREATE INDEX [IX_lineas_solicitud_CiudadDevolucionMunicipioId] ON [dbo].[tbl_lineas_solicitud] ([CiudadDevolucionMunicipioId]);
+CREATE INDEX [IX_lineas_solicitud_CiudadLevanteMunicipioId] ON [dbo].[tbl_lineas_solicitud] ([CiudadLevanteMunicipioId]);
 CREATE INDEX [IX_lineas_solicitud_ConfigVehiculoId] ON [dbo].[tbl_lineas_solicitud] ([ConfigVehiculoId]);
 CREATE INDEX [IX_lineas_solicitud_RutaId] ON [dbo].[tbl_lineas_solicitud] ([RutaId]);
 CREATE INDEX [IX_lineas_solicitud_SolicitudId] ON [dbo].[tbl_lineas_solicitud] ([SolicitudId]);
@@ -1129,6 +1133,8 @@ ALTER TABLE [dbo].[tbl_cotizaciones] ADD CONSTRAINT [FK_cotizaciones_solicitudes
 ALTER TABLE [dbo].[tbl_cotizaciones] ADD CONSTRAINT [FK_cotizaciones_usuarios_EntregadaPor] FOREIGN KEY ([EntregadaPor]) REFERENCES [dbo].[tbl_usuarios] ([Id]);
 ALTER TABLE [dbo].[tbl_items_plan_cargue] ADD CONSTRAINT [FK_items_plan_cargue_planes_cargue_PlanCargueId] FOREIGN KEY ([PlanCargueId]) REFERENCES [dbo].[tbl_planes_cargue] ([Id]) ON DELETE CASCADE;
 ALTER TABLE [dbo].[tbl_rechazos_cubicacion_linea] ADD CONSTRAINT [FK_rechazos_cubicacion_linea_lineas_solicitud_LineaSolicitudId] FOREIGN KEY ([LineaSolicitudId]) REFERENCES [dbo].[tbl_lineas_solicitud] ([Id]) ON DELETE CASCADE;
+ALTER TABLE [dbo].[tbl_lineas_solicitud] ADD CONSTRAINT [FK_lineas_solicitud_municipios_CiudadLevanteMunicipioId] FOREIGN KEY ([CiudadLevanteMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
+ALTER TABLE [dbo].[tbl_lineas_solicitud] ADD CONSTRAINT [FK_lineas_solicitud_municipios_CiudadDevolucionMunicipioId] FOREIGN KEY ([CiudadDevolucionMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);
 ALTER TABLE [dbo].[tbl_lineas_solicitud] ADD CONSTRAINT [FK_lineas_solicitud_configuraciones_vehiculo_ConfigVehiculoId] FOREIGN KEY ([ConfigVehiculoId]) REFERENCES [dbo].[tbl_configuraciones_vehiculo] ([Id]);
 ALTER TABLE [dbo].[tbl_lineas_solicitud] ADD CONSTRAINT [FK_lineas_solicitud_rutas_RutaId] FOREIGN KEY ([RutaId]) REFERENCES [dbo].[tbl_rutas] ([Id]);
 ALTER TABLE [dbo].[tbl_rutas] ADD CONSTRAINT [FK_rutas_municipios_OrigenMunicipioId] FOREIGN KEY ([OrigenMunicipioId]) REFERENCES [dbo].[tbl_municipios] ([Id]);

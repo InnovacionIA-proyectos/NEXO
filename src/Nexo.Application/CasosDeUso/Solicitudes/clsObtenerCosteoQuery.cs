@@ -42,17 +42,20 @@ public sealed class clsObtenerCosteoQueryHandler(
         // arreglo de la captura.
         var ordenadas = s.Lineas
             .OrderBy(l => l.NumeroLinea is null).ThenBy(l => l.NumeroLinea)
-            .ThenBy(l => l.CreatedAt).ThenBy(l => l.Id);
+            .ThenBy(l => l.CreatedAt).ThenBy(l => l.Id)
+            .ToList();
+
+        // Una licitación trae miles de líneas y muchas repiten ruta, vehículo y tipología: cada consulta se hace una sola vez por combinación.
+        var pisos = await PisosVigentesAsync(ordenadas, ct);
+        var clavesHistoricas = ordenadas.Where(l => l.RutaId is not null).Select(l => (l.RutaId!.Value, l.Tipologia)).Distinct().ToList();
+        var historicasPorClave = clavesHistoricas.Count == 0
+            ? new Dictionary<(Guid, TipologiaCarga?), IReadOnlyList<clsHistoricaSugeridaDto>>()
+            : await tarifas.HistoricasSugeridasAsync(clavesHistoricas, ahora, 5, ct);
+
         foreach (var l in ordenadas)
         {
-            var piso = l.clsRuta is { } ruta
-                ? await tarifas.PisoVigenteAsync(
-                    ruta.Origen, ruta.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, l.Tipologia,
-                    clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria), ct)
-                : null;
-            var historicas = l.RutaId is { } rutaId2
-                ? await tarifas.HistoricasSugeridasAsync(rutaId2, l.Tipologia, ahora, 5, ct)
-                : [];
+            var piso = l.clsRuta is not null ? pisos[ClavePiso(l)] : null;
+            IReadOnlyList<clsHistoricaSugeridaDto> historicas = l.RutaId is { } rutaId2 ? historicasPorClave[(rutaId2, l.Tipologia)] : [];
 
             lineas.Add(new clsLineaCosteoDto(
                 l.Id, l.RutaId, l.clsRuta == null ? null : $"{l.clsRuta.Origen} → {l.clsRuta.Destino}",
@@ -67,7 +70,8 @@ public sealed class clsObtenerCosteoQueryHandler(
                 clsTexto.MinusculaInicial(l.LineaNegocio), clsTexto.MinusculaInicial(l.ClaseViaje),
                 l.ClaseViaje == ClaseViaje.Contenedor ? l.ClaseContenedor : null,
                 l.clsRuta?.OrigenMunicipioId, l.clsRuta?.DestinoMunicipioId, l.MotivoRechazo, l.RetornaContenedor,
-                l.CiudadDevolucionContenedor, l.LevanteContenedorDiferente, l.CiudadLevanteContenedor));
+                l.CiudadDevolucionContenedor, l.LevanteContenedorDiferente, l.CiudadLevanteContenedor,
+                l.CiudadLevanteMunicipioId, l.CiudadDevolucionMunicipioId));
         }
 
         // Al abrir, marca la solicitud en costeo (si estaba pendiente).
@@ -83,5 +87,31 @@ public sealed class clsObtenerCosteoQueryHandler(
         // consulta si alguna línea quedó sin piso.
         var avisoSicetac = lineas.Any(l => l.PisoSicetac is null) ? await tarifas.MotivoSicetacNoUsadoAsync(ct) : null;
         return new clsSolicitudCosteoDto(s.ToDto(), tiempos, lineas, avisoSicetac);
+    }
+
+    /// <summary>Consultas de piso a DWSice en paralelo acotado: cada una usa su propio alcance de BD, así que no comparten contexto.</summary>
+    private const int ConcurrenciaPisos = 8;
+
+    private static (string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria) ClavePiso(clsLineaSolicitud l) =>
+        (l.clsRuta!.Origen, l.clsRuta.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, l.Tipologia,
+            clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria));
+
+    private async Task<Dictionary<(string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria), clsPisoSicetacDto?>> PisosVigentesAsync(
+        IEnumerable<clsLineaSolicitud> lineas, CancellationToken ct)
+    {
+        using var turno = new SemaphoreSlim(ConcurrenciaPisos);
+        var tareas = lineas.Where(l => l.clsRuta is not null).Select(ClavePiso).Distinct().ToDictionary(
+            clave => clave,
+            clave => ConsultarPisoAsync(clave, turno, ct));
+        await Task.WhenAll(tareas.Values);
+        return tareas.ToDictionary(t => t.Key, t => t.Value.Result);
+    }
+
+    private async Task<clsPisoSicetacDto?> ConsultarPisoAsync(
+        (string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria) clave, SemaphoreSlim turno, CancellationToken ct)
+    {
+        await turno.WaitAsync(ct);
+        try { return await tarifas.PisoVigenteAsync(clave.Origen, clave.Destino, clave.Vehiculo, clave.Tipologia, clave.Carroceria, ct); }
+        finally { turno.Release(); }
     }
 }

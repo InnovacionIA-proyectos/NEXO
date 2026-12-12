@@ -65,6 +65,53 @@ public class clsConversoresDeCeldaTests
         Assert.Equal((decimal)esperado, n);
     }
 
+    // ---------------------------------------------------------------- peso con unidad o en rango
+
+    [Theory]
+    [InlineData("4.5 ton", 4500)]
+    [InlineData("4,5 toneladas", 4500)]
+    [InlineData("4.5ton", 4500)]
+    [InlineData("1.500 kg", 1500)]
+    [InlineData("1,500 kg", 1500)]
+    [InlineData("1.500,5 kg", 1500.5)]
+    [InlineData("800 kg", 800)]
+    [InlineData("0.8 t", 800)]
+    [InlineData("de 8 a 17 ton", 17000)]
+    [InlineData("De 8 a 17 Toneladas", 17000)]
+    [InlineData("8 - 17 ton", 17000)]
+    [InlineData("8 ton - 17 ton", 17000)]
+    [InlineData("entre 8 y 17 ton", 17000)]
+    [InlineData("de 1.500 a 3.000 kg", 3000)]
+    [InlineData("17 a 8 ton", 17000)]
+    public void Un_peso_con_unidad_o_en_rango_se_lee_en_kilos(string texto, double esperado)
+    {
+        Assert.True(TryPeso(texto, ModoNumero.Invariante, 1m, out var kilos));
+        Assert.Equal((decimal)esperado, kilos);
+    }
+
+    [Theory]
+    [InlineData("8 - 17", ModoNumero.Invariante, 1, 17)]
+    [InlineData("de 8 a 17", ModoNumero.Toneladas, 1000, 17000)]
+    [InlineData("4.5", ModoNumero.Toneladas, 1000, 4500)]
+    public void Sin_unidad_un_rango_usa_la_de_la_columna(string texto, ModoNumero modo, int kilosPorUnidad, double esperado)
+    {
+        Assert.True(TryPeso(texto, modo, kilosPorUnidad, out var kilos));
+        Assert.Equal((decimal)esperado, kilos);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("mucho")]
+    [InlineData("4.5 libras")]
+    [InlineData("de ocho a 17 ton")]
+    [InlineData("8 ton a")]
+    [InlineData("4.5.5.5 ton")]
+    public void Un_peso_que_no_se_entiende_se_rechaza(string texto)
+    {
+        Assert.False(TryPeso(texto, ModoNumero.Invariante, 1m, out _));
+    }
+
     // ---------------------------------------------------------------- sí / no
 
     [Theory]

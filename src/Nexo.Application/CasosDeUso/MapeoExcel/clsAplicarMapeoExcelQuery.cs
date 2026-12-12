@@ -20,14 +20,16 @@ public sealed record clsAplicarMapeoExcelQuery(
 
 /// <summary>
 /// Determinista, sin IA: una celda que no se entiende se reporta con su fila y campo en vez de adivinarse. Cada línea convertida pasa
-/// además por las reglas de la captura (<see cref="clsCapturarSolicitudValidador.ValidarLinea"/>); las filas con errores se reportan completas.
+/// además por las reglas de la captura (<see cref="clsCapturarSolicitudValidador.ValidarLinea"/>), salvo el peso faltante; las filas con errores se
+/// reportan todas, cada una con sus primeros motivos.
 /// </summary>
 public sealed class clsAplicarMapeoExcelQueryHandler(IDiccionarioClienteRepository diccionario)
     : IQueryHandler<clsAplicarMapeoExcelQuery, clsResultadoAplicarMapeoDto>
 {
     public const int MaxFilas = 5000;
     public const int MaxColumnas = 100;
-    public const int MaxErroresDevueltos = 100;
+    /// <summary>Cuántos motivos se devuelven por fila con error; todas las filas con error se devuelven.</summary>
+    public const int MaxErroresPorFila = 5;
     private const string Ignorar = "ignorar";
 
     private static readonly string[] CamposDePosicion = ["descripcion", "cantidad", "largoCm", "anchoCm", "altoCm", "pesoKg", "codigoTipoMercancia"];
@@ -65,7 +67,7 @@ public sealed class clsAplicarMapeoExcelQueryHandler(IDiccionarioClienteReposito
 
             filasConErrores++;
             totalErrores += erroresFila.Count;
-            errores.AddRange(erroresFila.Take(Math.Max(0, MaxErroresDevueltos - errores.Count)));
+            errores.AddRange(erroresFila.Take(MaxErroresPorFila));
         }
 
         return new clsResultadoAplicarMapeoDto(filas.Count, filasVacias, filasConErrores, lineas, errores, totalErrores);
@@ -200,14 +202,21 @@ public sealed class clsAplicarMapeoExcelQueryHandler(IDiccionarioClienteReposito
             _ => ModoNumero.Invariante,
         };
 
-        if (!TryNumero(celda, modo, out var n))
+        var kilosPorUnidad = c.Transformacion == clsTransformacionesMapeo.PesoToneladasAKg ? 1000m : 1m;
+        var yaEnKilos = false;
+        var valido = TryNumero(celda, modo, out var n);
+        // Un peso con unidad («4.5 ton») o en rango («de 8 a 17 ton») se lee en kilos; sin unidad vale la de la columna.
+        if (!valido && (c.Campo is "peso" or "pesoKg") && TryPeso(celda, modo, kilosPorUnidad, out n))
+            valido = yaEnKilos = true;
+
+        if (!valido)
         {
             var pista = modo == ModoNumero.Invariante ? " Si usa coma decimal (1.234,56), marca la columna con «numero_coma_decimal»." : string.Empty;
             f.Error(c.Campo, "NUMERO_INVALIDO", $"«{celda}» no es un número válido (en «{c.Campo}»).{pista}");
             return;
         }
 
-        if (c.Transformacion == clsTransformacionesMapeo.PesoToneladasAKg) n *= 1000m;
+        if (!yaEnKilos) n *= kilosPorUnidad;
 
         if (c.Campo == "cantidad" && n != decimal.Truncate(n))
         {
@@ -276,6 +285,10 @@ public sealed class clsAplicarMapeoExcelQueryHandler(IDiccionarioClienteReposito
         try
         {
             clsCapturarSolicitudValidador.ValidarLinea(entrada, l.Fila);
+        }
+        catch (clsValidationFailedException ex) when (ex.Code == "PESO_REQUERIDO" && l.Peso is null)
+        {
+            // Una fila sin peso pasa con el peso vacío para que la persona lo complete; la captura sí lo exige.
         }
         catch (clsValidationFailedException ex)
         {

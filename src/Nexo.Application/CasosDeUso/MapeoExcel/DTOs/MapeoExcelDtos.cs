@@ -67,7 +67,7 @@ public sealed record clsErrorDeFilaDto(int Fila, string? Campo, string Codigo, s
 
 /// <summary>Resultado de aplicar un mapeo: una fila con error no entra en <paramref name="Lineas"/>, se reporta en <paramref name="Errores"/>. Nada se guarda.</summary>
 /// <param name="FilasVacias">Filas sin ningún dato en las columnas usadas; se saltan sin error.</param>
-/// <param name="TotalErrores">Cuántos errores hay en total; <paramref name="Errores"/> trae solo los primeros si son demasiados.</param>
+/// <param name="TotalErrores">Cuántos errores hay en total; <paramref name="Errores"/> trae todas las filas con error, cada una con sus primeros motivos.</param>
 public sealed record clsResultadoAplicarMapeoDto(
     int TotalFilas,
     int FilasVacias,

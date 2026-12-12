@@ -34,7 +34,9 @@ public sealed record clsCapturaLineaInput(
     /// <summary>Id de ruta con que Cotifly agrupa las líneas de una misma carga heterogénea; lo pone SIEMPRE Cotifly, nunca NEXO.</summary>
     Guid? GrupoRutaId = null,
     /// <summary>Id de la recomendación del Cubicador usada para capturar esta línea; null si no pasó por el Cubicador.</summary>
-    string? IdRecomendacionVehiculo = null);
+    string? IdRecomendacionVehiculo = null,
+    /// <summary>Id de tbl_municipios de la ciudad de levante y de la de devolución del contenedor (el de GET /ciudades); null si vienen como texto libre.</summary>
+    int? CiudadLevanteMunicipioId = null, int? CiudadDevolucionMunicipioId = null);
 
 public sealed record clsCapturarSolicitudCommand(
     Guid? ClienteId, string? ClienteBp, string Tipo, string? Modalidad, DateTimeOffset? Deadline,
@@ -67,7 +69,7 @@ public sealed class clsCapturarSolicitudCommandHandler(
         var clienteId = await clsResolucionDeCliente.ResolverAsync(command.ClienteId, command.ClienteBp, clientes, clientesDw, ct);
 
         var rutas = await rutasCatalogo.ListarAsync(ct);
-        var rutasPorClave = rutas.GroupBy(r => clsResolucionDeCatalogos.ClaveRuta(r.Origen, r.Destino)).ToDictionary(g => g.Key, g => g.First());
+        var rutasPorClave = clsResolucionDeCatalogos.IndexarRutasPorClave(rutas);
 
         var vehiculos = await vehiculosCatalogo.ListarAsync(ct);
         var vehiculosPorClave = clsResolucionDeCatalogos.IndexarVehiculosPorClave(vehiculos);
@@ -77,7 +79,8 @@ public sealed class clsCapturarSolicitudCommandHandler(
         var carrocerias = await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct);
 
         var municipios = await clsResolucionDeCatalogos.CargarMunicipiosAsync(
-            municipiosCatalogo, command.Lineas.Select((l, i) => (i + 1, l.OrigenMunicipioId, l.DestinoMunicipioId)), ct);
+            municipiosCatalogo, command.Lineas.Select((l, i) => (i + 1, l.OrigenMunicipioId, l.DestinoMunicipioId)),
+            command.Lineas.Select((l, i) => (i + 1, l.CiudadLevanteMunicipioId, l.CiudadDevolucionMunicipioId)), ct);
 
         var rutasCreadas = 0;
         var vehiculosCreados = 0;
@@ -117,12 +120,9 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
             if (vehiculoCreado) vehiculosCreados++;
 
-            var ciudadLevante = clsResolucionDeCatalogos.Limpiar(lr.CiudadLevanteContenedor);
-            var levanteDiferente = ciudadLevante is not null && clsResolucionDeCatalogos.Normalizar(ciudadLevante) != clsResolucionDeCatalogos.Normalizar(lr.Origen);
-            if (!levanteDiferente) ciudadLevante = null;
-
-            var ciudadDevolucion = clsResolucionDeCatalogos.Limpiar(lr.CiudadDevolucionContenedor);
-            var retornaContenedor = (lr.RetornaContenedor ?? false) || ciudadDevolucion is not null;
+            var ciudades = clsCiudadesDeContenedor.Resolver(
+                numeroLinea, lr.Origen, lr.OrigenMunicipioId, lr.CiudadLevanteContenedor, lr.CiudadLevanteMunicipioId,
+                lr.CiudadDevolucionContenedor, lr.CiudadDevolucionMunicipioId, lr.RetornaContenedor, lr.LevanteContenedorDiferente, municipios);
             // Solo una línea que ES una devolución de contenedor arranca con 1h+1h; el tramo vacío de un "retorna contenedor" se calcula
             // aparte (clsPropuestaTarifaAdapter).
             var lineaNegocio = clsLineasDeNegocio.Reconocer(lr.LineaNegocio);
@@ -147,11 +147,13 @@ public sealed class clsCapturarSolicitudCommandHandler(
                 ClaseContenedor = clsResolucionDeCatalogos.ResolverClaseContenedor(lr.ClaseContenedor, aliasContenedor),
                 Exclusivo = lr.Exclusivo ?? false,
                 Consolidado = lr.Consolidado ?? false,
-                RetornaContenedor = retornaContenedor,
-                CiudadDevolucionContenedor = ciudadDevolucion,
-                LevanteContenedorDiferente = (lr.LevanteContenedorDiferente ?? false) || levanteDiferente,
-                CiudadLevanteContenedor = ciudadLevante,
-                ValorAprovisionamiento = levanteDiferente ? lr.ValorAprovisionamiento : null,
+                RetornaContenedor = ciudades.RetornaContenedor,
+                CiudadDevolucionContenedor = ciudades.CiudadDevolucion,
+                CiudadDevolucionMunicipioId = ciudades.CiudadDevolucionMunicipioId,
+                LevanteContenedorDiferente = ciudades.LevanteDiferente,
+                CiudadLevanteContenedor = ciudades.CiudadLevante,
+                CiudadLevanteMunicipioId = ciudades.CiudadLevanteMunicipioId,
+                ValorAprovisionamiento = ciudades.CiudadLevante is not null ? lr.ValorAprovisionamiento : null,
                 HorasCargue = horasCargue,
                 HorasDescargue = horasDescargue,
                 Peso = peso,
