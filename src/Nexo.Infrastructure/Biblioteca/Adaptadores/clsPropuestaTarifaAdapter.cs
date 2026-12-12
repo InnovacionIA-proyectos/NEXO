@@ -611,16 +611,17 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
 
         clsRutaSicetacDw? fila = null;
         var relajado = false;
+        var filas = await FilasSiceCacheadasAsync($"{claveBase}:*", baseQ, ct);
         if (pidioVehiculo)
         {
             // El código con el que SICE-TAC conoce al vehículo (el Sencillo C2 es 2 en SICE-TAC); sin mapeo, el del propio vehículo.
             var config = (await _mapeo.SicetacAsync(vehiculo, ct: ct))!;
-            fila = SeleccionarSiceVacio(await FilasSiceCacheadasAsync($"{claveBase}:{config}", baseQ.Where(r => r.Configuracion == config), ct), carroceria, esContenedor);
+            fila = SeleccionarSiceVacio(DeLaConfiguracion(filas, config), carroceria, esContenedor);
             if (fila is not null) criterio += $" · configuración {config}";
         }
         if (fila is null && permitirVehiculoRelajado)
         {
-            fila = SeleccionarSiceVacio(await FilasSiceCacheadasAsync($"{claveBase}:*", baseQ, ct), carroceria, esContenedor);
+            fila = SeleccionarSiceVacio(filas, carroceria, esContenedor);
             relajado = pidioVehiculo && fila is not null;
         }
         if (fila is null) return null;
@@ -692,12 +693,13 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var (baseQ, criterio, claveBase) = consulta.Value;
 
         clsRutaSicetacDw? fila = null;
+        var filas = await FilasSiceCacheadasAsync($"{claveBase}:*", baseQ, ct);
         var pidioVehiculo = !string.IsNullOrWhiteSpace(vehiculo);
         if (pidioVehiculo)
         {
             // El código con el que SICE-TAC conoce al vehículo (el Sencillo C2 es 2 en SICE-TAC); sin mapeo, el del propio vehículo.
             var config = (await _mapeo.SicetacAsync(vehiculo, ct: ct))!;
-            fila = SeleccionarSice(await FilasSiceCacheadasAsync($"{claveBase}:{config}", baseQ.Where(r => r.Configuracion == config), ct), tipologia, carroceria);
+            fila = SeleccionarSice(DeLaConfiguracion(filas, config), tipologia, carroceria);
             if (fila is not null) criterio += $" · configuración {config}";
         }
 
@@ -705,7 +707,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var relajado = false;
         if (fila is null)
         {
-            fila = SeleccionarSice(await FilasSiceCacheadasAsync($"{claveBase}:*", baseQ, ct), tipologia, carroceria);
+            fila = SeleccionarSice(filas, tipologia, carroceria);
             relajado = pidioVehiculo && fila is not null;
         }
         return (fila, criterio, relajado);
@@ -789,10 +791,16 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         _ => null,
     };
 
+    /// <summary>Las filas de una configuración, comparada como la compara SQL Server (sin mayúsculas ni espacios al final): reemplaza al WHERE para que
+    /// la ruta se consulte una sola vez para todos sus vehículos.</summary>
+    private static List<clsRutaSicetacDw> DeLaConfiguracion(List<clsRutaSicetacDw> filas, string config) =>
+        filas.Where(r => string.Equals(r.Configuracion?.TrimEnd(), config.TrimEnd(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    // La clave lleva el período: un período nuevo no reusa filas viejas, así que dentro del mismo la caché puede durar más.
     private async Task<List<clsRutaSicetacDw>> FilasSiceCacheadasAsync(string clave, IQueryable<clsRutaSicetacDw> q, CancellationToken ct) =>
         (await _cache.GetOrCreateAsync(clave, async e =>
         {
-            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+            e.AbsoluteExpirationRelativeToNow = CacheTtl;
             return await q.ToListAsync(ct);
         }))!;
 

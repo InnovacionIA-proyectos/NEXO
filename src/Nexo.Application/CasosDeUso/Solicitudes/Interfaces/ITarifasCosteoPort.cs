@@ -6,6 +6,7 @@ namespace Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 /// <summary>Lectura del piso SICE-TAC y las tarifas históricas (locales, importadas) para el costeo por línea.</summary>
 public interface ITarifasCosteoPort
 {
+    /// <summary>Piso SICE-TAC vigente. Debe admitir llamadas concurrentes: el costeo consulta varias claves a la vez.</summary>
     Task<clsPisoSicetacDto?> PisoVigenteAsync(
         string origen, string destino, string? vehiculo, TipologiaCarga? tipologia,
         string? carroceria, CancellationToken ct);

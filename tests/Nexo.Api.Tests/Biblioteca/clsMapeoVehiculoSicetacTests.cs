@@ -81,6 +81,9 @@ public sealed class clsBaseDeSicetacDePrueba : IDisposable
                 $"VALUES ({periodo}, N'{configuracion}', {valor}, N'{ruta}', N'General', N'{unidad}', SYSDATETIME(), SYSDATETIME(), 10, N'{condicion}', N'SI')");
     }
 
+    /// <summary>Vacía la tabla: lo que se resuelva después solo puede venir de la caché.</summary>
+    public void BorrarFilas() => Ejecutar(Cadena, "DELETE FROM dbo.tblRutasSicetac");
+
     public static string ConBase(string cadena, string baseDeDatos) =>
         new SqlConnectionStringBuilder(cadena) { InitialCatalog = baseDeDatos }.ConnectionString;
 
