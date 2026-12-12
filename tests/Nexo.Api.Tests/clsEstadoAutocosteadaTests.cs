@@ -39,7 +39,7 @@ public class clsEstadoAutocosteadaTests(clsApiFixture fx) : IDisposable
         public Task<clsCandidatoTarifaDto?> EstimarAprovisionamientoAsync(string ciudadLevante, string origen, string? configuracion, CancellationToken ct = default, string? carroceria = null) =>
             Task.FromResult<clsCandidatoTarifaDto?>(null);
 
-        public Task<clsPisoSicetacVigenteDto?> PisoSicetacVigenteAsync(string origen, string destino, string? vehiculo, TipologiaCarga? tipologia, string? carroceria, CancellationToken ct = default) =>
+        public Task<clsPisoSicetacVigenteDto?> PisoSicetacVigenteAsync(string origen, string destino, string? vehiculo, TipologiaCarga? tipologia, string? carroceria, CancellationToken ct = default, string? origenDane = null, string? destinoDane = null) =>
             Task.FromResult<clsPisoSicetacVigenteDto?>(null);
 
         public Task<string?> MotivoSicetacNoUsadoAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);

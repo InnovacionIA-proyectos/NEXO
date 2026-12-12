@@ -659,17 +659,21 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
     /// <summary>Piso SICE-TAC vigente con desglose de horas para Mesa de Costeo; usa la misma fuente DWSice que el motor automático.</summary>
     public async Task<clsPisoSicetacVigenteDto?> PisoSicetacVigenteAsync(
         string origen, string destino, string? vehiculo, TipologiaCarga? tipologia,
-        string? carroceria, CancellationToken ct = default)
+        string? carroceria, CancellationToken ct = default, string? origenDane = null, string? destinoDane = null)
     {
         if (!_dwConfigurado) return null;
         using var scope = _scopes.CreateScope();
         var dw = scope.ServiceProvider.GetService<clsDwSiceDbContext>();
         if (dw is null) return null;
 
-        // Sin los municipios de la línea, el texto de la ruta se resuelve al municipio que se llama exactamente así y se compara por código DANE.
-        var catalogo = await CatalogoDeMunicipiosAsync(scope.ServiceProvider.GetRequiredService<clsNexoDbContext>(), ct);
-        var origenDane = clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, origen));
-        var destinoDane = clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, destino));
+        // Con los municipios de la línea la ruta se compara por código exacto. Sin ellos, el texto se resuelve al municipio que se llama exactamente así;
+        // si no hay uno solo se busca por texto (LIKE sobre ~2 M de filas, el camino más lento).
+        if (origenDane is null || destinoDane is null)
+        {
+            var catalogo = await CatalogoDeMunicipiosAsync(scope.ServiceProvider.GetRequiredService<clsNexoDbContext>(), ct);
+            origenDane ??= clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, origen));
+            destinoDane ??= clsMunicipioDeLinea.DaneUnico(clsMunicipioDeLinea.PorNombreExacto(catalogo, destino));
+        }
         var (fila, _, _) = await ResolverFilaSiceAsync(
             dw, Normalizar(origen), Normalizar(destino), origenDane, destinoDane, vehiculo, "CARGADO", tipologia, carroceria, ct);
         if (fila is null) return null;
@@ -717,7 +721,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
     /// Consulta de filas SICE-TAC de una ruta y condición de carga (CARGADO o VACIO) del período del mes actual: por código DANE exacto si hay municipios resueltos, si no por texto de la ruta.
     /// Null si el período más reciente cargado no es el del mes actual.
     /// </summary>
-    private async Task<(IQueryable<clsRutaSicetacDw> Consulta, string Criterio, string ClaveBase)?> PrepararConsultaSiceAsync(
+    private async Task<(Func<clsDwSiceDbContext, IQueryable<clsRutaSicetacDw>> Consulta, string Criterio, string ClaveBase)?> PrepararConsultaSiceAsync(
         clsDwSiceDbContext dw, string origen, string destino, string? origenDane, string? destinoDane,
         string condicionCarga, CancellationToken ct)
     {
@@ -725,14 +729,14 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var periodo = await PeriodoSiceAsync(dw, ct);
         if (!clsPeriodoSicetac.EsElDelMesActual(periodo, _clock.GetUtcNow())) return null;
 
-        IQueryable<clsRutaSicetacDw> baseQ;
+        Func<clsDwSiceDbContext, IQueryable<clsRutaSicetacDw>> baseQ;
         string criterio;
         string claveRuta;
         if (origenDane is not null && destinoDane is not null)
         {
             var origenSinCeros = origenDane.TrimStart('0');
             var destinoSinCeros = destinoDane.TrimStart('0');
-            baseQ = dw.RutasSicetac.AsNoTracking().Where(r =>
+            baseQ = db => db.RutasSicetac.AsNoTracking().Where(r =>
                 r.Periodo == periodo && r.CondicionCarga == condicionCarga &&
                 r.Origen == origenSinCeros && r.Destino == destinoSinCeros);
             criterio = $"periodo {periodo} · {condicionCarga} · ruta DANE {origenDane}-{destinoDane}";
@@ -740,7 +744,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         }
         else
         {
-            baseQ = dw.RutasSicetac.AsNoTracking().Where(r =>
+            baseQ = db => db.RutasSicetac.AsNoTracking().Where(r =>
                 r.Periodo == periodo &&
                 r.CondicionCarga == condicionCarga &&
                 EF.Functions.Like(r.NombreRuta, $"%{origen}%-%{destino}%"));
@@ -796,13 +800,43 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
     private static List<clsRutaSicetacDw> DeLaConfiguracion(List<clsRutaSicetacDw> filas, string config) =>
         filas.Where(r => string.Equals(r.Configuracion?.TrimEnd(), config.TrimEnd(), StringComparison.OrdinalIgnoreCase)).ToList();
 
-    // La clave lleva el período: un período nuevo no reusa filas viejas, así que dentro del mismo la caché puede durar más.
-    private async Task<List<clsRutaSicetacDw>> FilasSiceCacheadasAsync(string clave, IQueryable<clsRutaSicetacDw> q, CancellationToken ct) =>
-        (await _cache.GetOrCreateAsync(clave, async e =>
+    private static readonly object CandadoFilasSice = new();
+
+    /// <summary>
+    /// Filas de una ruta, cacheadas por período (la clave lo lleva: un período nuevo no reusa filas viejas). Se cachea la consulta EN CURSO y no solo su
+    /// resultado: GetOrCreateAsync no es atómico y varias claves de la misma ruta en paralelo consultaban DWSice todas (medido en QA: 356 consultas para
+    /// 161 rutas). Una consulta que falla se saca de la caché para que la siguiente lo reintente.
+    /// </summary>
+    private async Task<List<clsRutaSicetacDw>> FilasSiceCacheadasAsync(
+        string clave, Func<clsDwSiceDbContext, IQueryable<clsRutaSicetacDw>> consulta, CancellationToken ct)
+    {
+        Lazy<Task<List<clsRutaSicetacDw>>> entrada;
+        lock (CandadoFilasSice)
+            entrada = _cache.GetOrCreate(clave, e =>
+            {
+                e.AbsoluteExpirationRelativeToNow = CacheTtl;
+                return new Lazy<Task<List<clsRutaSicetacDw>>>(() => LeerFilasSiceAsync(consulta));
+            })!;
+        try
         {
-            e.AbsoluteExpirationRelativeToNow = CacheTtl;
-            return await q.ToListAsync(ct);
-        }))!;
+            return await entrada.Value.WaitAsync(ct);
+        }
+        catch when (entrada.Value.IsFaulted || entrada.Value.IsCanceled)
+        {
+            lock (CandadoFilasSice)
+                if (_cache.TryGetValue(clave, out Lazy<Task<List<clsRutaSicetacDw>>>? actual) && ReferenceEquals(actual, entrada))
+                    _cache.Remove(clave);
+            throw;
+        }
+    }
+
+    /// <summary>Con su propio alcance de BD y sin el token de quien la pidió: la comparten varias peticiones y que una se cancele no la corta para las demás.</summary>
+    private async Task<List<clsRutaSicetacDw>> LeerFilasSiceAsync(Func<clsDwSiceDbContext, IQueryable<clsRutaSicetacDw>> consulta)
+    {
+        using var scope = _scopes.CreateScope();
+        var dw = scope.ServiceProvider.GetRequiredService<clsDwSiceDbContext>();
+        return await consulta(dw).ToListAsync(CancellationToken.None);
+    }
 
     /// <summary>Período AAAAMM más reciente cargado en DWSice hasta el mes actual (0 si no hay); un período futuro no tapa al vigente. La clave de caché lleva el período actual para no reusar el del mes anterior.</summary>
     private async Task<int> PeriodoSiceAsync(clsDwSiceDbContext dw, CancellationToken ct)

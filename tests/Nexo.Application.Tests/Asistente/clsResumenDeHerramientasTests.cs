@@ -17,7 +17,7 @@ public class clsResumenDeHerramientasTests
     public async Task El_resumen_del_piso_nombra_la_configuracion_el_valor_y_el_periodo()
     {
         var propuestas = new Mock<IPropuestaTarifaPort>();
-        propuestas.Setup(p => p.PisoSicetacVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        propuestas.Setup(p => p.PisoSicetacVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<string?>()))
             .ReturnsAsync(new clsPisoSicetacVigenteDto(202610, 3_422_777m, 40_000m, 8m, "3S3", "Carga general", "Tractocamión", "Cargado"));
 
         var r = await new clsConsultarPisoSicetacHerramienta(propuestas.Object).EjecutarAsync(Entrada("""{"origen":"Cali","destino":"Barranquilla"}"""));

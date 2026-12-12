@@ -89,14 +89,18 @@ public sealed class clsObtenerCosteoQueryHandler(
         return new clsSolicitudCosteoDto(s.ToDto(), tiempos, lineas, avisoSicetac);
     }
 
-    /// <summary>Consultas de piso a DWSice en paralelo acotado: cada una usa su propio alcance de BD, así que no comparten contexto.</summary>
-    private const int ConcurrenciaPisos = 8;
+    /// <summary>
+    /// Consultas de piso a DWSice en paralelo acotado: cada una usa su propio alcance de BD, así que no comparten contexto. Con 8 DWSice se saturaba
+    /// (medido en QA: de ~90 ms a ~410 ms por consulta) y la apertura tardaba más que en serie.
+    /// </summary>
+    private const int ConcurrenciaPisos = 4;
 
-    private static (string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria) ClavePiso(clsLineaSolicitud l) =>
+    private static (string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria, string? OrigenDane, string? DestinoDane) ClavePiso(clsLineaSolicitud l) =>
         (l.clsRuta!.Origen, l.clsRuta.Destino, l.clsConfiguracionVehiculo?.TipoVehiculo, l.Tipologia,
-            clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria));
+            clsCarroceriaDeLinea.Efectiva(l.Carroceria, l.clsConfiguracionVehiculo?.Carroceria),
+            l.clsRuta.OrigenMunicipio?.CodigoDane, l.clsRuta.DestinoMunicipio?.CodigoDane);
 
-    private async Task<Dictionary<(string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria), clsPisoSicetacDto?>> PisosVigentesAsync(
+    private async Task<Dictionary<(string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria, string? OrigenDane, string? DestinoDane), clsPisoSicetacDto?>> PisosVigentesAsync(
         IEnumerable<clsLineaSolicitud> lineas, CancellationToken ct)
     {
         using var turno = new SemaphoreSlim(ConcurrenciaPisos);
@@ -108,10 +112,10 @@ public sealed class clsObtenerCosteoQueryHandler(
     }
 
     private async Task<clsPisoSicetacDto?> ConsultarPisoAsync(
-        (string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria) clave, SemaphoreSlim turno, CancellationToken ct)
+        (string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria, string? OrigenDane, string? DestinoDane) clave, SemaphoreSlim turno, CancellationToken ct)
     {
         await turno.WaitAsync(ct);
-        try { return await tarifas.PisoVigenteAsync(clave.Origen, clave.Destino, clave.Vehiculo, clave.Tipologia, clave.Carroceria, ct); }
+        try { return await tarifas.PisoVigenteAsync(clave.Origen, clave.Destino, clave.Vehiculo, clave.Tipologia, clave.Carroceria, clave.OrigenDane, clave.DestinoDane, ct); }
         finally { turno.Release(); }
     }
 }

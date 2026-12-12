@@ -13,9 +13,9 @@ public sealed class clsEfTarifasCosteoRepository(clsNexoDbContext db, IPropuesta
     /// si no, devuelve null y <see cref="MotivoSicetacNoUsadoAsync"/> dice por qué.</summary>
     public async Task<clsPisoSicetacDto?> PisoVigenteAsync(
         string origen, string destino, string? vehiculo, TipologiaCarga? tipologia,
-        string? carroceria, CancellationToken ct)
+        string? carroceria, string? origenDane, string? destinoDane, CancellationToken ct)
     {
-        var piso = await propuestas.PisoSicetacVigenteAsync(origen, destino, vehiculo, tipologia, carroceria, ct);
+        var piso = await propuestas.PisoSicetacVigenteAsync(origen, destino, vehiculo, tipologia, carroceria, ct, origenDane, destinoDane);
 
         return piso is null ? null : new clsPisoSicetacDto(
             Guid.Empty, piso.ValorPiso, piso.ValorHora, piso.HorasPactadas, piso.Periodo,
