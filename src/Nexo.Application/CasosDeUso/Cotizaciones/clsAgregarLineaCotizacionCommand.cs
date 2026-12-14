@@ -75,7 +75,7 @@ public sealed class clsAgregarLineaCotizacionCommandHandler(
         // coincide con el candidato Histórico de ESTA propuesta (ventana de 3 meses, igual que "Aplicar propuestas").
         if (fuente == FuenteFlete.Historica && lineaSol is not null)
         {
-            var hoy = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            var hoy = clsFechaColombia.Hoy(clock.GetUtcNow());
             var hayHistoricaSugeridaVigente = await tarifasHistoricas.HayVigenteAsync(lineaSol.RutaId ?? Guid.Empty, lineaSol.Tipologia, hoy.AddDays(-7), hoy, ct);
             var coincideConLaPropuesta = propuestaLinea?.HistoricoSap?.Valor == command.ValorFlete;
             if (!hayHistoricaSugeridaVigente && !coincideConLaPropuesta)
