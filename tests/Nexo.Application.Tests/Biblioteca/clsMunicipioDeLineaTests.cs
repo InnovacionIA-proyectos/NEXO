@@ -171,4 +171,27 @@ public class clsMunicipioDeLineaTests
         Assert.Empty(clsMunicipioDeLinea.EtapasSap([], [Bogota]));
         Assert.Empty(clsMunicipioDeLinea.EtapasSap([Bogota], []));
     }
+
+    // ---------------------------------------------------------------- nombre repetido entre municipios
+
+    [Fact]
+    public void Un_nombre_de_varios_municipios_con_codigos_distintos_es_ambiguo()
+    {
+        Assert.True(clsMunicipioDeLinea.EsAmbiguo(Ruta("Armenia")));   // Quindío y Antioquia
+    }
+
+    [Fact]
+    public void Un_municipio_solo_o_ninguno_no_es_ambiguo()
+    {
+        Assert.False(clsMunicipioDeLinea.EsAmbiguo(Ruta("Medellín")));
+        Assert.False(clsMunicipioDeLinea.EsAmbiguo(Ruta("Un lugar que no existe")));
+    }
+
+    [Fact]
+    public void Dos_filas_con_el_mismo_codigo_no_son_ambiguas_y_el_id_de_la_linea_quita_la_ambiguedad()
+    {
+        var repetido = M("CALI", null, null, "76001000");
+        Assert.False(clsMunicipioDeLinea.EsAmbiguo([Cali, repetido]));
+        Assert.False(clsMunicipioDeLinea.EsAmbiguo(Ruta("Armenia", ArmeniaQuindio.Id)));
+    }
 }

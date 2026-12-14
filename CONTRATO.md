@@ -1198,6 +1198,10 @@ en la Mesa. Lo mismo aplica al piso de la Mesa (`pisoSicetac` null + `avisoSicet
 `POST .../aplicar-propuestas` **no** aplica una línea con `motivoPendiente`: sin piso contra el cual validar,
 guardar el flete sería guardarlo sin validar.
 
+**El piso SICE-TAC no se busca por «contiene» cuando el nombre es ambiguo.** La ruta se compara por código DANE (el de los municipios de la línea). Una línea sin municipio toma el del
+municipio que se llama exactamente como su texto. Si el texto de un extremo es el nombre de **varios** municipios con códigos distintos (un nombre repetido entre departamentos o países) no se adivina:
+`sicetac` sale `null` y la línea queda sin piso. Un texto que no está en el catálogo de municipios sí se sigue buscando por el nombre de la ruta de SICE-TAC.
+
 **Tramos vacíos con 1 h + 1 h.** Todo tramo vacío se calcula como piso SICE-TAC de viaje VACÍO con
 1 h de cargue + 1 h de descargue (`clsResolucionHorasLinea.HorasTramoVacio`): el **retorno del contenedor**
 (`retornoContenedor`, destino de la línea → `ciudadDevolucionContenedor`) y el **levante en otra ciudad**
@@ -3155,7 +3159,7 @@ interface ResultadoHerramientaDto {
 
 | Herramienta | Envuelve | Roles | Entrada |
 |---|---|---|---|
-| `consultar_piso_sicetac` | piso SICE-TAC vigente (Mesa de Costeo) | todos | `origen`, `destino`; opcional `vehiculo`, `carroceria`, `tipologia` |
+| `consultar_piso_sicetac` | piso SICE-TAC vigente (Mesa de Costeo) | todos | `origen`, `destino`; opcional `origenDane`, `destinoDane` (código de `buscar_ciudades_dane`), `vehiculo`, `carroceria`, `tipologia`. Si el nombre de un extremo lo tienen varios municipios y no llega su código, no devuelve piso: `encontrado = false` y la `nota` lista los candidatos con su código para repetir la consulta |
 | `consultar_tarifa_plaza_sap` | `GET /api/biblioteca-sap-plaza` | todos | al menos uno de `q`, `lineaNegocio`, `tipoVehiculo`, `tipoCarroceria`, `claseViaje`; `top` (1–25, def. 10) |
 | `consultar_historico_sap` | `GET /api/biblioteca-sap-historico` | todos | igual que la anterior |
 | `consultar_tarifa_plaza_nexo` | `GET /api/tarifas-plaza` | AdminBiblioteca, AdminTarifas, Admin | al menos uno de `q`, `lineaNegocio`, `tipoVehiculo`; `top` |

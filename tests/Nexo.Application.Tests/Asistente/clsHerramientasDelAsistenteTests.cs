@@ -9,6 +9,7 @@ using Nexo.Application.CasosDeUso.ServiciosConexos;
 using Nexo.Application.CasosDeUso.ServiciosConexos.DTOs;
 using Nexo.Application.CasosDeUso.Solicitudes;
 using Nexo.Application.CasosDeUso.Solicitudes.DTOs;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.TarifasPlaza;
 using Nexo.Application.CasosDeUso.TarifasPlaza.DTOs;
 using Nexo.Application.Common;
@@ -16,6 +17,7 @@ using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Dtos;
 using Nexo.Application.Common.Exceptions;
 using Nexo.Application.Common.Ports;
+using Nexo.Domain.Catalogos.Entidades;
 using Nexo.Domain.Enums;
 using Nexo.Domain.Solicitudes.Entidades;
 using Moq;
@@ -42,19 +44,29 @@ public class clsHerramientasDelAsistenteTests
     private readonly Mock<IQueryHandler<clsBuscarCiudadesQuery, IReadOnlyList<clsCiudadBusquedaDto>>> _ciudades = new();
     private readonly Mock<ISolicitudesPort> _solicitudes = new();
     private readonly Mock<ICurrentUserPort> _usuario = new();
+    private readonly Mock<IMunicipiosRepository> _municipios = new();
 
     public clsHerramientasDelAsistenteTests()
     {
         _usuario.SetupGet(u => u.Id).Returns(UsuarioId);
         _usuario.SetupGet(u => u.Rol).Returns(RolUsuario.Admin);
         ConDatos();
+        // «Valle» es el nombre de dos municipios (los dos de Ecuador); los demás tienen un solo municipio con ese nombre.
+        _municipios.Setup(m => m.ListarAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+        [
+            Muni(1, "05001000", "Medellín", "Antioquia"), Muni(2, "11001000", "Bogotá", "Bogotá D.C."), Muni(3, "08001000", "Barranquilla", "Atlántico"),
+            Muni(1157, "EC010100", "Valle", "Azuay", "EC"), Muni(1722, "EC170200", "Valle", "Pichincha", "EC"),
+        ]);
     }
+
+    private static clsMunicipio Muni(int id, string dane, string nombre, string departamento, string pais = "CO") =>
+        new() { Id = id, CodigoDane = dane, Municipio = nombre, Departamento = departamento, Pais = pais };
 
     // ------------------------------------------------------------------ armado
 
     private IHerramientaAsistente[] Herramientas() =>
     [
-        new clsConsultarPisoSicetacHerramienta(_propuestas.Object),
+        new clsConsultarPisoSicetacHerramienta(_propuestas.Object, _municipios.Object),
         new clsConsultarTarifaPlazaSapHerramienta(_plazaSap.Object),
         new clsConsultarTarifaPlazaNexoHerramienta(_plazaNexo.Object),
         new clsConsultarHistoricoSapHerramienta(_historicoSap.Object),
@@ -377,6 +389,69 @@ public class clsHerramientasDelAsistenteTests
 
         Assert.False(r.Encontrado);
         Assert.Equal("El periodo cargado es 202609.", r.Nota);
+    }
+
+    [Fact]
+    public async Task Un_nombre_de_varios_municipios_sin_codigo_no_devuelve_piso_y_lista_los_candidatos()
+    {
+        var r = await Ejecutar("consultar_piso_sicetac", """{"origen":"Barranquilla","destino":"Valle","vehiculo":"2L2"}""");
+
+        Assert.False(r.Encontrado);
+        Assert.Null(r.Valor);
+        Assert.Contains("«Valle»", r.Nota);
+        Assert.Contains("varios municipios", r.Nota);
+        Assert.Contains("destinoDane", r.Nota);
+        Assert.Contains("EC010100", r.Nota);      // los dos candidatos con su código
+        Assert.Contains("EC170200", r.Nota);
+        Assert.Contains("Azuay", r.Nota);
+        // Ni siquiera se pregunta a DWSice: caería al «contiene» y devolvería el piso de otra ruta.
+        _propuestas.Verify(p => p.PisoSicetacVigenteAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(),
+            It.IsAny<string?>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Con_los_codigos_DANE_el_piso_se_busca_por_la_ruta_exacta()
+    {
+        var r = await Ejecutar("consultar_piso_sicetac",
+            """{"origen":"Medellín","destino":"Valle","origenDane":"05001000","destinoDane":"EC010100"}""");
+
+        Assert.True(r.Encontrado);
+        _propuestas.Verify(p => p.PisoSicetacVigenteAsync(
+            "Medellín", "Valle", null, null, null, It.IsAny<CancellationToken>(), "05001000", "EC010100"), Times.Once);
+    }
+
+    [Fact]
+    public async Task Con_nombres_unicos_el_piso_sigue_encontrandose_y_se_pasa_el_codigo_del_municipio()
+    {
+        var r = await Ejecutar("consultar_piso_sicetac", """{"origen":"Barranquilla","destino":"Medellín"}""");
+
+        Assert.True(r.Encontrado);
+        _propuestas.Verify(p => p.PisoSicetacVigenteAsync(
+            "Barranquilla", "Medellín", null, null, null, It.IsAny<CancellationToken>(), "08001000", "05001000"), Times.Once);
+    }
+
+    [Fact]
+    public async Task Un_nombre_que_no_esta_en_el_catalogo_se_busca_por_texto_como_antes()
+    {
+        var r = await Ejecutar("consultar_piso_sicetac", """{"origen":"Barranquilla","destino":"Puerto Inventado"}""");
+
+        Assert.True(r.Encontrado);
+        _propuestas.Verify(p => p.PisoSicetacVigenteAsync(
+            "Barranquilla", "Puerto Inventado", null, null, null, It.IsAny<CancellationToken>(), "08001000", null), Times.Once);
+    }
+
+    [Fact]
+    public async Task Un_codigo_DANE_que_no_esta_en_el_catalogo_no_devuelve_piso()
+    {
+        var r = await Ejecutar("consultar_piso_sicetac", """{"origen":"Medellín","destino":"Bogotá","destinoDane":"99999999"}""");
+
+        Assert.False(r.Encontrado);
+        Assert.Contains("99999999", r.Nota);
+        Assert.Contains("buscar_ciudades_dane", r.Nota);
+        _propuestas.Verify(p => p.PisoSicetacVigenteAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(),
+            It.IsAny<string?>(), It.IsAny<string?>()), Times.Never);
     }
 
     // ------------------------------------------------------------------ SAP (plaza e histórico)

@@ -40,6 +40,10 @@ public static class clsMunicipioDeLinea
         return codigos.Count == 1 ? codigos[0] : null;
     }
 
+    /// <summary>¿El nombre es de varios municipios con códigos DANE distintos (un nombre repetido entre departamentos)? Con uno solo, o con ninguno, no es ambiguo.</summary>
+    public static bool EsAmbiguo(IReadOnlyList<clsMunicipio> municipios) =>
+        municipios.Select(m => m.CodigoDane?.Trim()).Where(c => !string.IsNullOrEmpty(c)).Distinct().Skip(1).Any();
+
     /// <summary>
     /// Las búsquedas en SAP, en orden: primero la tarifa directa (ciudad <c>ZC_</c> con ciudad <c>ZC_</c>) y, si esa no trae nada, la de zona (con la zona <c>ZTC_</c> en
     /// alguno de los extremos). Las etapas sin códigos no se buscan: un municipio sin código SAP no trae tarifas, ni las de otro.
