@@ -113,7 +113,7 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
                     t.Vigencia = vigenciaAjustada;
 
         candidatas = candidatas.OrderByDescending(t => t.Vigencia).ToList();
-        var hoy = _clock.GetUtcNow().Date;
+        var hoy = clsFechaColombia.InicioDeHoy(_clock.GetUtcNow());
         var (tarifa, vencida) = Seleccionar(c, candidatas, hoy, lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, criterio);
         return new clsResultadoTarifarioSap(tarifa, vencida, sicetac);
     }

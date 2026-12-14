@@ -27,7 +27,7 @@ public class clsAgregarLineaCotizacionRequest
     public string Fuente { get; set; } = null!;
 }
 
-/// <summary>Editar el flete de una línea. No lleva Fuente a propósito: al guardar, la fuente pasa a Manual.</summary>
+/// <summary>Editar el flete de una línea. La fuente queda Manual, salvo que se envíe <c>fuente</c> y <c>valorFlete</c> sea exactamente el de ese candidato en la propuesta de la línea.</summary>
 public class clsEditarLineaCotizacionRequest
 {
     [Range(typeof(decimal), "0.01", "9999999999999.99", ParseLimitsInInvariantCulture = true)]
@@ -42,6 +42,14 @@ public class clsEditarLineaCotizacionRequest
     /// No salta un valor bajo un piso encontrado (siempre 400 FLETE_BAJO_PISO_SICETAC). Default false.
     /// </summary>
     public bool ConfirmarSinPiso { get; set; }
+
+    /// <summary>
+    /// De qué tarjeta de la propuesta salió el valor: sicetac, tarifario, historica o manual. El servidor la conserva solo si <c>valorFlete</c> es igual al valor de ese candidato;
+    /// si no coincide (o no se envía) la fuente queda manual, sin error. La respuesta trae la fuente que de verdad quedó.
+    /// </summary>
+    [RegularExpression("(?i)^(sicetac|historica|manual|tarifario)$",
+        ErrorMessage = "Fuente debe ser 'sicetac', 'historica', 'manual' o 'tarifario'.")]
+    public string? Fuente { get; set; }
 }
 
 /// <summary>Rechazar una línea de la cotización. El motivo es obligatorio (hasta 500).</summary>

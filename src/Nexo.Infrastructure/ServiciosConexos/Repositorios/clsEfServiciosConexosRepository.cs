@@ -230,7 +230,7 @@ public sealed class clsEfServiciosConexosRepository(clsNexoDbContext db) : IServ
                     CostoUnitario = costo!.Value,
                     PrecioVenta = precioVenta is { } nuevoPv ? Math.Round(nuevoPv, 2, MidpointRounding.AwayFromZero) : null,
                     Unidad = unidad,
-                    Vigencia = vigencia ?? DateOnly.FromDateTime(DateTime.UtcNow),
+                    Vigencia = vigencia ?? clsFechaColombia.Hoy(DateTimeOffset.UtcNow),
                     Categoria = clsServicioConexoCategoria.Normalizada(categoria),
                     Activo = activo,
                     ActualizadoPor = usuarioId,

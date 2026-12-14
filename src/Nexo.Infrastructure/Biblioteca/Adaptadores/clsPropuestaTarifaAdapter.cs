@@ -900,7 +900,7 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
 
         DateTime Efectiva(T t) => ajustesVigencia.TryGetValue(t.Id, out var v) ? v : t.Vigencia;
 
-        var hoy = _clock.GetUtcNow().Date;
+        var hoy = clsFechaColombia.InicioDeHoy(_clock.GetUtcNow());
         var criterio = $"origen zona ({string.Join(",", codigosOrigen)}) · destino zona ({string.Join(",", codigosDestino)})";
         if (criterioExtra is not null) criterio += $" · {criterioExtra}";
         if (soloVigentes)

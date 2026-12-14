@@ -66,16 +66,17 @@ public class clsSolicitudesController(
         return Created($"/api/solicitudes/{id}", new { id });
     }
 
-    /// <summary>Resuelve texto libre (origen/destino/vehículo) a RutaId/ConfigVehiculoId, creando lo que falte en el catálogo. No crea solicitud: es el paso previo para lineas:bulk, que exige esos IDs ya resueltos.</summary>
+    /// <summary>Resuelve texto libre (origen/destino/vehículo) a RutaId/ConfigVehiculoId, creando lo que falte en el catálogo. No crea solicitud: es el paso previo para lineas:bulk, que exige esos IDs ya resueltos.
+    /// Con <c>clienteId</c> (query, opcional) el vehículo y la carrocería se buscan primero en el diccionario de ese cliente, como en la captura; sin él, solo con los alias y el catálogo.</summary>
     [HttpPost("resolver-catalogos")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<clsCatalogoLineaResueltoDto>>> ResolverCatalogos(
-        [FromBody] List<clsResolverCatalogoLineaRequest> req, CancellationToken ct = default)
+        [FromBody] List<clsResolverCatalogoLineaRequest> req, [FromQuery] Guid? clienteId = null, CancellationToken ct = default)
     {
         var lineas = req.Select(lr => new clsResolverCatalogoLineaInput(lr.Origen, lr.Destino, lr.TipoVehiculo, lr.Carroceria, lr.OrigenMunicipioId, lr.DestinoMunicipioId)).ToList();
-        return Ok(await resolverCatalogos.Handle(new clsResolverCatalogosDeLineasCommand(lineas), ct));
+        return Ok(await resolverCatalogos.Handle(new clsResolverCatalogosDeLineasCommand(lineas, clienteId), ct));
     }
 
     /// <summary>

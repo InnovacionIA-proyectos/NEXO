@@ -671,7 +671,7 @@ interface BandejaItemDto {                       // fila de GET /api/solicitudes
   lineas: number; fleteTotal: Decimal | null; lineasSinFlete: number
   fechaCaptura: FechaISO
   atencion: "pendiente" | "automatico" | "administrador" | string
-  vigencia: "vigente" | "vencida" | "no_aplica"  // por Fecha Límite (deadline), no por antigüedad de la captura; sin deadline = "vigente". Solo aplica en estado Pendiente o EnCosteo; Autocosteada, Entregada y Descartada = "no_aplica"
+  vigencia: "vigente" | "vencida" | "no_aplica"  // por Fecha Límite (deadline) medida por día de Colombia (todo el día de la fecha límite sigue vigente), no por antigüedad de la captura; sin deadline = "vigente". Solo aplica en estado Pendiente o EnCosteo; Autocosteada, Entregada y Descartada = "no_aplica"
   resultado: "SinDefinir" | "Ganada" | "Perdida" | null // de la cotización; null si no hay. Con varias: la que tenga resultado distinto de SinDefinir (la más reciente), si no la más reciente
   nombreComercial: string | null                 // el comercial que pidió la solicitud (columna «Comercial» para los roles administradores)
 }
@@ -985,7 +985,7 @@ Formato de cada endpoint:
 | `estado` | *opcional* | string | `EstadoSolicitud` (`Pendiente`, `EnCosteo`, `Autocosteada`, `Entregada`, `Descartada`). Con `estado` y sin `atencion`, **no** se aplican condiciones sobre las líneas: trae exactamente las de ese estado |
 | `atencion` | *opcional* | string | `encosteo` \| `pendientes` \| `automatico` \| `administrador` \| `atendidas` \| `todas`. Sin filtros → cola de pendientes (ver abajo). **`encosteo`**: solo por estado (Pendiente o EnCosteo), sin condiciones sobre las líneas: es el filtro «En costeo» de la Bandeja |
 | `desde`, `hasta` | *opcional* | fecha ISO | rango de fecha de captura |
-| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) vs. "ahora"; una solicitud **sin deadline cuenta como vigente**. **Solo las solicitudes en costeo (Pendiente o EnCosteo) tienen vigencia**: Autocosteada, Entregada y Descartada llegan como `no_aplica` y no salen ni en `vigente` ni en `vencida` |
+| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) por **día de Colombia**: la solicitud sigue `vigente` durante todo el día de su Fecha Límite (a cualquier hora, aunque la fecha traiga hora) y pasa a `vencida` desde las 00:00 del día siguiente; una solicitud **sin deadline cuenta como vigente**. **Solo las solicitudes en costeo (Pendiente o EnCosteo) tienen vigencia**: Autocosteada, Entregada y Descartada llegan como `no_aplica` y no salen ni en `vigente` ni en `vencida` |
 | `resultado` | *opcional* | string | `esperando` \| `ganada` \| `perdida`. Valor desconocido → `400 RESULTADO_INVALIDO` |
 | `q` | *opcional* | string | máx. 150. Busca el texto (**contiene**, sin distinguir mayúsculas ni tildes) en **todas** las solicitudes —no solo en la página— por **nombre del cliente**, **NIT** o **nombre del comercial** (`nombreComercial`). El NIT se compara solo con sus dígitos: «900123456» encuentra «900.123.456-7» (solo cuando lo escrito parece un NIT). Se combina con `estado`, `atencion`, `vigencia` y demás filtros; `total` y las páginas corresponden a lo encontrado. Un Comercial solo encuentra entre las suyas. `%` y `_` se buscan como texto |
 | `orderBy` | *opcional* | string | ignorado: siempre ordena por score |
@@ -1077,6 +1077,7 @@ Resuelve texto libre a `rutaId`/`configVehiculoId`, creando lo que falte en el
 catálogo. No crea ninguna solicitud; es el paso previo a `lineas:bulk`.
 
 - **Roles**: `Comercial`, `Admin`.
+- **Query**: `clienteId` (UUID, *opcional*): el cliente de las líneas. Con él, el `tipoVehiculo` y la `carroceria` se buscan primero en el diccionario de ese cliente (ver «Alias»); sin él, o con un cliente sin diccionario, se resuelve solo con los alias generales y el catálogo. Un `clienteId` que no existe no da error: no tiene diccionario.
 - **Body**: **array** (no objeto) de al menos 1 elemento:
 
 | Campo | | Tipo | Restricción |
@@ -1096,11 +1097,12 @@ catálogo. No crea ninguna solicitud; es el paso previo a `lineas:bulk`.
   Una línea **sin** ids con ese texto sigue yendo a la ruta de siempre. Si dos rutas tienen el mismo texto normalizado (`Bogotá` y `BOGOTA`) gana la que tiene más municipios y, entre iguales, la más antigua.
   Una ruta **nueva** con id toma su nombre del municipio del catálogo, no del texto.
   La misma regla aplica a `POST /api/captura-solicitudes` (`origenMunicipioId`/`destinoMunicipioId` de cada línea). `lineas:bulk` no cambia: recibe la ruta ya resuelta.
-- **Alias**: el `tipoVehiculo` se busca primero en el diccionario de alias (§3.19): `TB`, `T.B`, `Turbo` y `2L2` resuelven
-  a la **misma** configuración (se guarda el código, `2L2`, no el texto). La `carroceria` no pasa por el diccionario. Un texto que el
-  diccionario no conoce sigue naciendo en **cuarentena** (`EsCatalogoOficial = false`) hasta que alguien lo mapee en la bandeja (§3.19).
+- **Alias**: el `tipoVehiculo` se busca en este orden, el mismo de `normalizar-valores` (§3.3): 1) el **diccionario del cliente** (§3.19.1, `valor` con contexto `tipoVehiculo`), 2) el diccionario de alias general (§3.19), 3) el catálogo oficial.
+  `TB`, `T.B`, `Turbo` y `2L2` resuelven a la **misma** configuración (se guarda el código, `2L2`, no el texto). Ante el mismo texto gana lo que definió el cliente. Un término del cliente cuyo `concepto` no es un código activo de la tabla de traducción
+  (`GET /api/catalogos/vehiculos-nexo`) no se usa: se sigue con los alias y el catálogo. La `carroceria` también se traduce primero con el diccionario del cliente (contexto `carroceria`) y después se resuelve contra el catálogo de carrocerías. Un texto que
+  ninguno conoce sigue naciendo en **cuarentena** (`EsCatalogoOficial = false`) hasta que alguien lo mapee en la bandeja (§3.19).
   **Excepción**: un `tipoVehiculo` que es un código de la tabla de traducción (`GET /api/catalogos/vehiculos-nexo`: 2L3, 3S2…) cuenta como alias de sí mismo y nace **oficial** (o se promueve una configuración en cuarentena que no fue descartada),
-  siempre que la `carroceria` esté vacía o sea una de `tbl_tipos_carroceria_catalogo`; con otra carrocería nace en cuarentena como un texto libre. Lo mismo aplica a `captura-solicitudes` y a «Cambiar vehículo».
+  siempre que la `carroceria` esté vacía o sea una de `tbl_tipos_carroceria_catalogo`; con otra carrocería nace en cuarentena como un texto libre. Lo mismo aplica a `captura-solicitudes` (con el cliente de la solicitud) y a «Cambiar vehículo» (con el cliente de la solicitud de la línea).
 
 #### `POST /api/solicitudes/recomendar-vehiculo-contenedor` — el vehículo de un contenedor según su tamaño y peso
 Solo lectura y **por lote** (una importación trae cientos de líneas de contenedor). Devuelve el vehículo que el costeo escogería (`tbl_rangos_peso_contenedor`: el de
@@ -1535,8 +1537,8 @@ Lleva los textos libres **distintos** de un Excel (tipo de vehículo, carrocerí
 revisa el resultado y la captura sigue como siempre. Se llama con los valores distintos de las columnas ya mapeadas (los de `aplicar-mapeo`), no fila por fila.
 
 Cómo se resuelve, en este orden:
-1. **Reglas exactas, sin IA.** `tipoVehiculo`: el diccionario del cliente (§3.19.1, `valor` con contexto `tipoVehiculo`) → el alias global de vehículos (§3.19) → el
-   catálogo oficial (código o descripción idénticos). `carroceria`: el diccionario del cliente → las carrocerías de las configuraciones oficiales no descartadas.
+1. **Reglas exactas, sin IA.** `tipoVehiculo`: el diccionario del cliente (§3.19.1, `valor` con contexto `tipoVehiculo`; su `concepto` debe ser un código activo de la tabla de traducción de vehículos, si no se ignora) → el alias global de vehículos (§3.19) → el
+   catálogo oficial (código o descripción idénticos). Es el mismo orden con que se guarda (`captura-solicitudes`, `resolver-catalogos`, «Cambiar vehículo»). `carroceria`: el diccionario del cliente → las carrocerías de las configuraciones oficiales no descartadas.
    `lineaNegocio`: el diccionario del cliente (`valor` con contexto `lineaNegocio`; su `concepto` debe ser una de las seis líneas, si no se ignora) → una de las seis líneas de NEXO escrita
    como tal (`Puerto a interior`, `puertoAInterior`…) → los únicos sinónimos inequívocos: `impo`/`importación` = Puerto a interior y `expo`/`exportación` = Interior a puerto.
    **«Inbound», «Outbound» y similares no tienen regla**: cada cliente los usa distinto, así que salen del diccionario del cliente o de la IA.
@@ -1749,8 +1751,8 @@ tal como llegó (limpio de espacios).
 | `origenMunicipioId` | *opcional* | int | `id` elegido en `GET /ciudades` para `origen` — sin esto la ruta se resuelve solo por texto y el costeo no puede comparar por código DANE para esa línea |
 | `destinoMunicipioId` | *opcional* | int | ídem, para `destino` |
 | `peso` | **condicional** | decimal | 0–999999.99 kg. **Requerido (> 0) si las posiciones no traen peso** |
-| `tipoVehiculo` | *opcional* | string | máx. 100 |
-| `carroceria` | *opcional* | string | máx. 100. **Se guarda en la línea aunque no venga `tipoVehiculo`**, con el código del catálogo de carrocerías si el texto es el código o el nombre de una (`Furgón` → `FURGON`) y, si no, el texto en mayúsculas y sin tildes. **En clase de viaje `contenedor` queda siempre `PORTACONTENEDORES`** (también en la configuración del vehículo si la línea trae uno), llegue lo que llegue, desde el portal, el Excel o Cotifly |
+| `tipoVehiculo` | *opcional* | string | máx. 100. Se resuelve con el diccionario **del cliente de la solicitud**, luego los alias generales y luego el catálogo oficial (ver `resolver-catalogos`, «Alias») |
+| `carroceria` | *opcional* | string | máx. 100. Antes de resolverla se traduce con el diccionario del cliente (contexto `carroceria`). **Se guarda en la línea aunque no venga `tipoVehiculo`**, con el código del catálogo de carrocerías si el texto es el código o el nombre de una (`Furgón` → `FURGON`) y, si no, el texto en mayúsculas y sin tildes. **En clase de viaje `contenedor` queda siempre `PORTACONTENEDORES`** (también en la configuración del vehículo si la línea trae uno), llegue lo que llegue, desde el portal, el Excel o Cotifly |
 | `tipologia` | *opcional* | string | `TipologiaCarga` |
 | `lineaNegocio` | *opcional* | string | máx. 100. Una de las seis: `Nacional`, `Puerto a interior`, `Interior a puerto`, `Devolución de contenedor`, `Andino`, `Licitaciones` (también como `puertoAInterior`, mayúsculas o con guiones). Vacío = sin línea de negocio. **Cualquier otro texto es `400 LINEA_NEGOCIO_INVALIDO`** (con el número de línea y el valor recibido). `normalizar-valores` traduce el texto del cliente al valor de NEXO |
 | `claseViaje` | *opcional* | string | máx. 50 |
@@ -1962,16 +1964,26 @@ el de la fila de la cotización.
 | `valorFlete` | **requerido** | decimal | 0.01–9999999999999.99 |
 | `valorRetornoContenedor` | *opcional* | decimal | monetario. Si se omite no se toca el que tenía |
 | `confirmarSinPiso` | *opcional* | boolean | Def. `false`. `true` = guardar aunque **no se haya podido verificar** el piso SICE-TAC (ver abajo). No salta un valor bajo un piso que SÍ se encontró |
+| `fuente` | *opcional* | string | `sicetac`, `tarifario`, `historica` o `manual` (sin distinguir mayúsculas): de qué tarjeta de la propuesta salió el valor. Otro texto es `400`. Sin ella, o `manual`, la fuente queda `Manual` (igual que antes). Ver «La fuente al editar» |
 
-No recibe `fuente`. Reglas:
+Reglas:
 
 - **Cualquier fuente se edita** (`manual`, `tarifario`/plaza, `sicetac`, `historica`): una tarifa se corrige en su sitio, sin tener que
   reemplazarla eligiendo otro candidato.
 - **Con regla Solo-SICE no se edita**: si la ruta (por código DANE) y el vehículo de la línea tienen regla en `tbl_reglas_solo_sicetac`,
   el flete lo fija el piso y responde **`409 FLETE_SOLO_SICETAC`** (también para un flete manual). Misma definición que usa el motor
   de propuesta; la Mesa la expone como `tieneReglaSoloSicetac` en cada línea de `GET /api/solicitudes/{id}`.
-- **Al guardar, la fuente pasa a `Manual`**: el valor ya no sale de su fuente original sino de una persona.
-- **Auditoría** (`editar_flete`): guarda `valorAnterior` y `fuenteAnterior`, `valorNuevo` y `fuenteNueva`, y `confirmadoSinPiso`.
+- **La fuente al editar**: queda `Manual`, salvo que se envíe `fuente` y `valorFlete` sea **exactamente** (sin tolerancia) el valor de ese candidato en la propuesta actual de la línea (la misma que se consulta para el piso):
+
+  | `fuente` | Se conserva si `valorFlete` es igual a |
+  |---|---|
+  | `sicetac` | el piso SICE-TAC de la propuesta (`sicetac.valor`) |
+  | `tarifario` | la plaza de la propuesta (`plaza.valor`), y solo si la propuesta no viene `vencida` |
+  | `historica` | el histórico SAP de la propuesta (`historicoSap.valor`) **o** el de una histórica sugerida de la línea (`GET /api/solicitudes/{id}`) que no esté `vencida`; el front manda las dos como `historica` |
+
+  Si el valor no coincide, o la propuesta no trae ese candidato, **no es un error**: se guarda `Manual`. El front pinta la etiqueta con la `fuente` de la línea de la **respuesta**, no con la que envió.
+  Con cualquier fuente la línea pasa a `Revisada` y se recalcula el estado de la solicitud: la tocó una persona.
+- **Auditoría** (`editar_flete`): guarda `valorAnterior` y `fuenteAnterior`, `valorNuevo` y `fuenteNueva` (la que de verdad quedó), y `confirmadoSinPiso`.
 - **Nunca bajo el piso SICE-TAC** (`400 FLETE_BAJO_PISO_SICETAC`, mismo cálculo del servidor que al agregar).
 - **Si el piso no se puede verificar, no se guarda en silencio** (`409 PISO_SICETAC_NO_VERIFICABLE`): la ruta no tiene fila en DWSice, el
   período más reciente cargado no es el del mes actual, o la consulta falló. El mensaje dice la causa cuando es el período. Quien
@@ -1981,7 +1993,7 @@ No recibe `fuente`. Reglas:
 - Solo cotización `Borrador`.
 
 - **→** `200 CotizacionDto` (misma cantidad de líneas, total recalculado)
-- **Errores**: `400 VALIDATION_ERROR` · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE` · `409 PISO_RETORNO_NO_VERIFICABLE`
+- **Errores**: `400 VALIDATION_ERROR` (incluye una `fuente` que no es ninguna de las cuatro) · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE` · `409 PISO_RETORNO_NO_VERIFICABLE`
 
 > `POST .../lineas` (agregar) no tiene esta confirmación: sin piso verificable guarda el valor sin aviso. Es un comportamiento
 > conocido, cubierto por una prueba y pendiente de decisión de negocio.
@@ -2019,7 +2031,7 @@ Solo con la cotización en Borrador. El selector de la Mesa debe ofrecer los có
 | Body (uno de los dos) | | Tipo | Restricción |
 |---|---|---|---|
 | `configVehiculoId` | *uno de los dos* | UUID | una configuración **oficial** (no en cuarentena ni descartada) |
-| `tipoVehiculo` | *uno de los dos* | string | máx. 100. Texto o código: se resuelve con el diccionario de alias (§3.19) o contra una configuración oficial ya existente |
+| `tipoVehiculo` | *uno de los dos* | string | máx. 100. Texto o código: se resuelve con el diccionario del cliente de la solicitud, el de alias (§3.19) o contra una configuración oficial ya existente |
 | `carroceria` | *opcional* | string | máx. 100; solo con `tipoVehiculo` |
 
 - **→** `200 { lineaSolicitudId, configVehiculoId, tipoVehiculo, carroceria, esCatalogoOficial, cambioVehiculo, fleteEliminado, estadoLinea, motivoPendiente, propuesta }`
@@ -2446,9 +2458,9 @@ Qué filtra cada cosa:
   por la de creación.
 - **Cumplimiento SLA** (`entregadasConDeadline`, `entregadasATiempo`, `cumplimientoSla`) →
   cotizaciones **entregadas** en el rango (`EntregadaAt`) **más** las solicitudes que están `Autocosteada` con fecha límite, filtradas por la fecha en que quedaron así (`AutocosteadaAt`):
-  una autocosteada cuenta como atendida a tiempo si `AutocosteadaAt <= Deadline`. Las que después se entregan dejan de estar `Autocosteada` y las cuenta su entrega.
+  una autocosteada cuenta como atendida a tiempo si quedó así a más tardar el día de su `Deadline` (día de Colombia). Las que después se entregan dejan de estar `Autocosteada` y las cuenta su entrega.
   Es el % de las atendidas
-  con `Deadline` informado que llegaron a tiempo (las entregadas, con `EntregadaAt <= Deadline`); la fórmula
+  con `Deadline` informado que llegaron a tiempo (las entregadas, a más tardar el día del `Deadline`, día de Colombia: una entrega hecha el mismo día de la fecha límite cuenta como a tiempo); la fórmula
   no cambió (no cuenta las vencidas sin entregar: aceptado por negocio). Por eso una solicitud
   creada antes del rango pero entregada dentro **sí** cuenta en el SLA y **no** en la tarjeta.
 - **Licitaciones** (`licitacionesTotal`, `licitacionesPerdidas`, `porcentajeLicitacionesPerdidas`)
@@ -2843,7 +2855,7 @@ interface ResolverAliasDto { texto: string; tipoElemento: string; reconocido: bo
 - `POST` body: `{ tipo: "vehiculo" | "contenedor", alias: string (máx. 100), codigo: string (máx. 20) }`. El código tiene que ser oficial: uno que el diccionario ya usa
   para ese tipo o del catálogo (`tblSAPTiposVehiculoTarifario` para vehículos; las clases de contenedor de SAP). **Errores**: `400 CODIGO_NO_RECONOCIDO` ·
   `400 ALIAS_REQUERIDO` · `400 TIPO_ALIAS_INVALIDO` · `409 ALIAS_DUPLICADO` (el texto normalizado ya existe, en cualquier tipo).
-- En la captura: el `tipoVehiculo` resuelve por alias (el código es lo que se guarda y la fila nace **oficial**); la `carroceria` no pasa por el diccionario;
+- En la captura: el `tipoVehiculo` resuelve primero por el diccionario del cliente (§3.19.1) y después por alias (el código es lo que se guarda y la fila nace **oficial**); la `carroceria` se traduce con el diccionario del cliente y no con el de alias;
   la clase de contenedor resuelve por alias y, si no, por el código real de SAP dentro del texto o como texto libre (≤ 20). Un vehículo desconocido sigue yendo a cuarentena.
 
 #### Bandeja de normalización de vehículos

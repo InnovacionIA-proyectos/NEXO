@@ -3,6 +3,7 @@ using Nexo.Application.CasosDeUso.TarifasGanadas.DTOs;
 using Nexo.Application.CasosDeUso.TarifasGanadas.Interfaces;
 using Nexo.Domain.BibliotecaTarifas.Entidades;
 using Nexo.Domain.Catalogos.Entidades;
+using Nexo.Domain.Common;
 using Nexo.Domain.Enums;
 using Nexo.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,7 @@ public sealed class clsEfTarifasHistoricasRepository(clsNexoDbContext db, TimePr
 
         // Corte de 3 meses, obligatorio solo para la sugerencia automática; mismo criterio mes-a-mes (ignora el día)
         // que BuscarAsync, con umbrales 6/12 independientes.
-        var hoy = clock.GetUtcNow();
+        var hoy = clsFechaColombia.Hoy(clock.GetUtcNow());
         var corte3 = new DateOnly(hoy.Year, hoy.Month, 1).AddMonths(-3);
 
         var q = Base()
@@ -62,7 +63,7 @@ public sealed class clsEfTarifasHistoricasRepository(clsNexoDbContext db, TimePr
         {
             // Los cortes replican la semántica de Vigencia() (diferencia de meses, ignora el día):
             // vigente <= 6 meses; por_vencer 7-12; vencida > 12.
-            var hoy = clock.GetUtcNow();
+            var hoy = clsFechaColombia.Hoy(clock.GetUtcNow());
             var mesActual = new DateOnly(hoy.Year, hoy.Month, 1);
             var corte6 = mesActual.AddMonths(-6);
             var corte12 = mesActual.AddMonths(-12);
@@ -88,7 +89,7 @@ public sealed class clsEfTarifasHistoricasRepository(clsNexoDbContext db, TimePr
 
     private async Task<IReadOnlyList<clsBibliotecaItemDto>> Materializar(IQueryable<clsTarifaHistorica> q, CancellationToken ct)
     {
-        var ahora = clock.GetUtcNow();
+        var ahora = clsFechaColombia.Hoy(clock.GetUtcNow());
         var items = await q.ToListAsync(ct);
         return items.Select(h => new clsBibliotecaItemDto(
             h.Id,
@@ -101,7 +102,7 @@ public sealed class clsEfTarifasHistoricasRepository(clsNexoDbContext db, TimePr
             h.CotizacionId != null)).ToList();
     }
 
-    private static string Vigencia(DateOnly fecha, DateTimeOffset ahora)
+    private static string Vigencia(DateOnly fecha, DateOnly ahora)
     {
         var meses = (ahora.Year - fecha.Year) * 12 + (ahora.Month - fecha.Month);
         return meses <= 6 ? "vigente" : meses <= 12 ? "por_vencer" : "vencida";

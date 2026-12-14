@@ -1,6 +1,7 @@
 using Nexo.Application.CasosDeUso.Solicitudes.DTOs;
 using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common.Ports;
+using Nexo.Domain.Common;
 using Nexo.Domain.Enums;
 using Nexo.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -54,9 +55,9 @@ public sealed class clsEfTarifasCosteoRepository(clsNexoDbContext db, IPropuesta
     }
 
     /// <summary>Vigencia de una tarifa histórica como referencia: máximo 1 semana; los últimos 2 días se marcan "por vencer".</summary>
-    private static string VigenciaHistorica(DateOnly fecha, DateTimeOffset ahora)
+    internal static string VigenciaHistorica(DateOnly fecha, DateTimeOffset ahora)
     {
-        var dias = DateOnly.FromDateTime(ahora.UtcDateTime).DayNumber - fecha.DayNumber;
+        var dias = clsFechaColombia.Hoy(ahora).DayNumber - fecha.DayNumber;
         return dias <= 5 ? "vigente" : dias <= 7 ? "por_vencer" : "vencida";
     }
 }
