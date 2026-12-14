@@ -104,18 +104,25 @@ public sealed class clsObtenerCosteoQueryHandler(
         IEnumerable<clsLineaSolicitud> lineas, CancellationToken ct)
     {
         using var turno = new SemaphoreSlim(ConcurrenciaPisos);
-        var tareas = lineas.Where(l => l.clsRuta is not null).Select(ClavePiso).Distinct().ToDictionary(
-            clave => clave,
-            clave => ConsultarPisoAsync(clave, turno, ct));
-        await Task.WhenAll(tareas.Values);
-        return tareas.ToDictionary(t => t.Key, t => t.Value.Result);
+        // Un turno por ruta y no por combinación: el adaptador consulta DWSice una vez por ruta y las demás combinaciones de esa ruta esperan esa
+        // consulta; repartidas en varios turnos, una ruta lenta los dejaba todos esperando (medido en QA: 8 s con una sola consulta en curso).
+        var porRuta = lineas.Where(l => l.clsRuta is not null).Select(ClavePiso).Distinct()
+            .GroupBy(c => (c.OrigenDane ?? c.Origen, c.DestinoDane ?? c.Destino));
+        var resultados = await Task.WhenAll(porRuta.Select(ruta => ConsultarRutaAsync(ruta.ToList(), turno, ct)));
+        return resultados.SelectMany(r => r).ToDictionary(r => r.Clave, r => r.Piso);
     }
 
-    private async Task<clsPisoSicetacDto?> ConsultarPisoAsync(
-        (string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria, string? OrigenDane, string? DestinoDane) clave, SemaphoreSlim turno, CancellationToken ct)
+    private async Task<List<((string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria, string? OrigenDane, string? DestinoDane) Clave, clsPisoSicetacDto? Piso)>> ConsultarRutaAsync(
+        List<(string Origen, string Destino, string? Vehiculo, TipologiaCarga? Tipologia, string? Carroceria, string? OrigenDane, string? DestinoDane)> claves, SemaphoreSlim turno, CancellationToken ct)
     {
         await turno.WaitAsync(ct);
-        try { return await tarifas.PisoVigenteAsync(clave.Origen, clave.Destino, clave.Vehiculo, clave.Tipologia, clave.Carroceria, clave.OrigenDane, clave.DestinoDane, ct); }
+        try
+        {
+            var pisos = new List<((string, string, string?, TipologiaCarga?, string?, string?, string?), clsPisoSicetacDto?)>(claves.Count);
+            foreach (var c in claves)
+                pisos.Add((c, await tarifas.PisoVigenteAsync(c.Origen, c.Destino, c.Vehiculo, c.Tipologia, c.Carroceria, c.OrigenDane, c.DestinoDane, ct)));
+            return pisos;
+        }
         finally { turno.Release(); }
     }
 }
