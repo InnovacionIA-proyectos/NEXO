@@ -671,7 +671,7 @@ interface BandejaItemDto {                       // fila de GET /api/solicitudes
   lineas: number; fleteTotal: Decimal | null; lineasSinFlete: number
   fechaCaptura: FechaISO
   atencion: "pendiente" | "automatico" | "administrador" | string
-  vigencia: "vigente" | "vencida" | "no_aplica"  // por Fecha Límite (deadline), no por antigüedad de la captura; sin deadline = "vigente". Solo aplica en estado Pendiente o EnCosteo; Autocosteada, Entregada y Descartada = "no_aplica"
+  vigencia: "vigente" | "vencida" | "no_aplica"  // por Fecha Límite (deadline) medida por día de Colombia (todo el día de la fecha límite sigue vigente), no por antigüedad de la captura; sin deadline = "vigente". Solo aplica en estado Pendiente o EnCosteo; Autocosteada, Entregada y Descartada = "no_aplica"
   resultado: "SinDefinir" | "Ganada" | "Perdida" | null // de la cotización; null si no hay. Con varias: la que tenga resultado distinto de SinDefinir (la más reciente), si no la más reciente
   nombreComercial: string | null                 // el comercial que pidió la solicitud (columna «Comercial» para los roles administradores)
 }
@@ -985,7 +985,7 @@ Formato de cada endpoint:
 | `estado` | *opcional* | string | `EstadoSolicitud` (`Pendiente`, `EnCosteo`, `Autocosteada`, `Entregada`, `Descartada`). Con `estado` y sin `atencion`, **no** se aplican condiciones sobre las líneas: trae exactamente las de ese estado |
 | `atencion` | *opcional* | string | `encosteo` \| `pendientes` \| `automatico` \| `administrador` \| `atendidas` \| `todas`. Sin filtros → cola de pendientes (ver abajo). **`encosteo`**: solo por estado (Pendiente o EnCosteo), sin condiciones sobre las líneas: es el filtro «En costeo» de la Bandeja |
 | `desde`, `hasta` | *opcional* | fecha ISO | rango de fecha de captura |
-| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) vs. "ahora"; una solicitud **sin deadline cuenta como vigente**. **Solo las solicitudes en costeo (Pendiente o EnCosteo) tienen vigencia**: Autocosteada, Entregada y Descartada llegan como `no_aplica` y no salen ni en `vigente` ni en `vencida` |
+| `vigencia` | *opcional* | string | `vigente` \| `vencida`. Se mide contra la **Fecha Límite** (`deadline`) por **día de Colombia**: la solicitud sigue `vigente` durante todo el día de su Fecha Límite (a cualquier hora, aunque la fecha traiga hora) y pasa a `vencida` desde las 00:00 del día siguiente; una solicitud **sin deadline cuenta como vigente**. **Solo las solicitudes en costeo (Pendiente o EnCosteo) tienen vigencia**: Autocosteada, Entregada y Descartada llegan como `no_aplica` y no salen ni en `vigente` ni en `vencida` |
 | `resultado` | *opcional* | string | `esperando` \| `ganada` \| `perdida`. Valor desconocido → `400 RESULTADO_INVALIDO` |
 | `q` | *opcional* | string | máx. 150. Busca el texto (**contiene**, sin distinguir mayúsculas ni tildes) en **todas** las solicitudes —no solo en la página— por **nombre del cliente**, **NIT** o **nombre del comercial** (`nombreComercial`). El NIT se compara solo con sus dígitos: «900123456» encuentra «900.123.456-7» (solo cuando lo escrito parece un NIT). Se combina con `estado`, `atencion`, `vigencia` y demás filtros; `total` y las páginas corresponden a lo encontrado. Un Comercial solo encuentra entre las suyas. `%` y `_` se buscan como texto |
 | `orderBy` | *opcional* | string | ignorado: siempre ordena por score |
@@ -2446,9 +2446,9 @@ Qué filtra cada cosa:
   por la de creación.
 - **Cumplimiento SLA** (`entregadasConDeadline`, `entregadasATiempo`, `cumplimientoSla`) →
   cotizaciones **entregadas** en el rango (`EntregadaAt`) **más** las solicitudes que están `Autocosteada` con fecha límite, filtradas por la fecha en que quedaron así (`AutocosteadaAt`):
-  una autocosteada cuenta como atendida a tiempo si `AutocosteadaAt <= Deadline`. Las que después se entregan dejan de estar `Autocosteada` y las cuenta su entrega.
+  una autocosteada cuenta como atendida a tiempo si quedó así a más tardar el día de su `Deadline` (día de Colombia). Las que después se entregan dejan de estar `Autocosteada` y las cuenta su entrega.
   Es el % de las atendidas
-  con `Deadline` informado que llegaron a tiempo (las entregadas, con `EntregadaAt <= Deadline`); la fórmula
+  con `Deadline` informado que llegaron a tiempo (las entregadas, a más tardar el día del `Deadline`, día de Colombia: una entrega hecha el mismo día de la fecha límite cuenta como a tiempo); la fórmula
   no cambió (no cuenta las vencidas sin entregar: aceptado por negocio). Por eso una solicitud
   creada antes del rango pero entregada dentro **sí** cuenta en el SLA y **no** en la tarjeta.
 - **Licitaciones** (`licitacionesTotal`, `licitacionesPerdidas`, `porcentajeLicitacionesPerdidas`)

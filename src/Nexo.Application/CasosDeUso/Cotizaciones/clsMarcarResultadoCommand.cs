@@ -8,6 +8,7 @@ using Nexo.Application.Common.Dtos;
 using Nexo.Application.Common.Exceptions;
 using Nexo.Application.Common.Ports;
 using Nexo.Domain.BibliotecaTarifas.Entidades;
+using Nexo.Domain.Common;
 using Nexo.Domain.Enums;
 using Nexo.Domain.Reglas;
 using Nexo.Domain.Solicitudes.Entidades;
@@ -83,7 +84,7 @@ public sealed class clsMarcarResultadoCommandHandler(
         // esta cotización.
         if (esNuevaGanada && !await tarifasHistoricas.ExistenParaCotizacionAsync(c.Id, ct))
         {
-            var hoy = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            var hoy = clsFechaColombia.Hoy(clock.GetUtcNow());
             foreach (var linea in c.Lineas.Where(l => l.clsLineaSolicitud is not null))
             {
                 tarifasHistoricas.Agregar(new clsTarifaHistorica
