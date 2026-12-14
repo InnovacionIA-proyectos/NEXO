@@ -2149,6 +2149,8 @@ mismo resultado no repite efectos; cambiar de `Ganada` a `Perdida` (o al revés)
 
 `q` se conserva como siempre (texto dentro del nombre de la ruta). El periodo, si no se envía, es el más reciente: la tabla del DW solo guarda el periodo vigente.
 
+Las búsquedas sin `q` se guardan 15 minutos en memoria (la matriz se recarga una vez al mes): una corrección en el DW puede tardar ese tiempo en verse. Las búsquedas con `q` siempre consultan el DW.
+
 - **→** `200 MatrizSicetacResultDto`
 - **Errores**: `503 DWSICE_SIN_DATOS`
 
