@@ -1964,16 +1964,26 @@ el de la fila de la cotización.
 | `valorFlete` | **requerido** | decimal | 0.01–9999999999999.99 |
 | `valorRetornoContenedor` | *opcional* | decimal | monetario. Si se omite no se toca el que tenía |
 | `confirmarSinPiso` | *opcional* | boolean | Def. `false`. `true` = guardar aunque **no se haya podido verificar** el piso SICE-TAC (ver abajo). No salta un valor bajo un piso que SÍ se encontró |
+| `fuente` | *opcional* | string | `sicetac`, `tarifario`, `historica` o `manual` (sin distinguir mayúsculas): de qué tarjeta de la propuesta salió el valor. Otro texto es `400`. Sin ella, o `manual`, la fuente queda `Manual` (igual que antes). Ver «La fuente al editar» |
 
-No recibe `fuente`. Reglas:
+Reglas:
 
 - **Cualquier fuente se edita** (`manual`, `tarifario`/plaza, `sicetac`, `historica`): una tarifa se corrige en su sitio, sin tener que
   reemplazarla eligiendo otro candidato.
 - **Con regla Solo-SICE no se edita**: si la ruta (por código DANE) y el vehículo de la línea tienen regla en `tbl_reglas_solo_sicetac`,
   el flete lo fija el piso y responde **`409 FLETE_SOLO_SICETAC`** (también para un flete manual). Misma definición que usa el motor
   de propuesta; la Mesa la expone como `tieneReglaSoloSicetac` en cada línea de `GET /api/solicitudes/{id}`.
-- **Al guardar, la fuente pasa a `Manual`**: el valor ya no sale de su fuente original sino de una persona.
-- **Auditoría** (`editar_flete`): guarda `valorAnterior` y `fuenteAnterior`, `valorNuevo` y `fuenteNueva`, y `confirmadoSinPiso`.
+- **La fuente al editar**: queda `Manual`, salvo que se envíe `fuente` y `valorFlete` sea **exactamente** (sin tolerancia) el valor de ese candidato en la propuesta actual de la línea (la misma que se consulta para el piso):
+
+  | `fuente` | Se conserva si `valorFlete` es igual a |
+  |---|---|
+  | `sicetac` | el piso SICE-TAC de la propuesta (`sicetac.valor`) |
+  | `tarifario` | la plaza de la propuesta (`plaza.valor`), y solo si la propuesta no viene `vencida` |
+  | `historica` | el histórico SAP de la propuesta (`historicoSap.valor`) **o** el de una histórica sugerida de la línea (`GET /api/solicitudes/{id}`) que no esté `vencida`; el front manda las dos como `historica` |
+
+  Si el valor no coincide, o la propuesta no trae ese candidato, **no es un error**: se guarda `Manual`. El front pinta la etiqueta con la `fuente` de la línea de la **respuesta**, no con la que envió.
+  Con cualquier fuente la línea pasa a `Revisada` y se recalcula el estado de la solicitud: la tocó una persona.
+- **Auditoría** (`editar_flete`): guarda `valorAnterior` y `fuenteAnterior`, `valorNuevo` y `fuenteNueva` (la que de verdad quedó), y `confirmadoSinPiso`.
 - **Nunca bajo el piso SICE-TAC** (`400 FLETE_BAJO_PISO_SICETAC`, mismo cálculo del servidor que al agregar).
 - **Si el piso no se puede verificar, no se guarda en silencio** (`409 PISO_SICETAC_NO_VERIFICABLE`): la ruta no tiene fila en DWSice, el
   período más reciente cargado no es el del mes actual, o la consulta falló. El mensaje dice la causa cuando es el período. Quien
@@ -1983,7 +1993,7 @@ No recibe `fuente`. Reglas:
 - Solo cotización `Borrador`.
 
 - **→** `200 CotizacionDto` (misma cantidad de líneas, total recalculado)
-- **Errores**: `400 VALIDATION_ERROR` · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE` · `409 PISO_RETORNO_NO_VERIFICABLE`
+- **Errores**: `400 VALIDATION_ERROR` (incluye una `fuente` que no es ninguna de las cuatro) · `400 FLETE_BAJO_PISO_SICETAC` · `400 RETORNO_BAJO_PISO_SICETAC` · `404 COTIZACION_NO_ENCONTRADA` · `404 LINEA_NO_ENCONTRADA` · `409 COTIZACION_NO_EDITABLE` · `409 FLETE_SOLO_SICETAC` · `409 PISO_SICETAC_NO_VERIFICABLE` · `409 PISO_RETORNO_NO_VERIFICABLE`
 
 > `POST .../lineas` (agregar) no tiene esta confirmación: sin piso verificable guarda el valor sin aviso. Es un comportamiento
 > conocido, cubierto por una prueba y pendiente de decisión de negocio.
