@@ -1,7 +1,8 @@
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
-using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
+using Nexo.Application.CasosDeUso.DiccionarioCliente.Interfaces;
+using Nexo.Application.CasosDeUso.Solicitudes;
 using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common;
 using Nexo.Application.Common.Abstractions;
@@ -31,6 +32,9 @@ public class clsCambiarVehiculoLineaCommandTests
     private readonly Mock<IAuditoriaPort> _auditoria = new();
     private readonly Mock<ICurrentUserPort> _usuario = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<ISolicitudesRepository> _solicitudes = new();
+    private readonly Mock<IDiccionarioClienteRepository> _diccionario = new();
+    private readonly Guid _cliente = Guid.NewGuid();
 
     private readonly clsConfiguracionVehiculo _anterior = new() { TipoVehiculo = "C2", Carroceria = "Estacas", EsCatalogoOficial = true };
     private readonly clsConfiguracionVehiculo _nuevo = new() { TipoVehiculo = "2S2", Carroceria = "Furgon", EsCatalogoOficial = true };
@@ -44,11 +48,27 @@ public class clsCambiarVehiculoLineaCommandTests
         _vehiculosNexo.Setup(v => v.ListarCatalogoDeCarroceriasAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
             [new clsCarroceriaDelCatalogo("FURGON", "Furgón"), new clsCarroceriaDelCatalogo("ESTACAS", "Estacas"), new clsCarroceriaDelCatalogo("PORTACONTENEDORES", "Portacontenedores")]);
         _vehiculos.Setup(v => v.ObtenerAsync(_nuevo.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_nuevo);
+        _diccionario.Setup(d => d.ListarAsync(It.IsAny<Guid?>(), true, clsTerminoCliente.TipoValor, null, true, It.IsAny<CancellationToken>())).ReturnsAsync([]);
     }
+
+    /// <summary>Un término del diccionario de <paramref name="cliente"/>; solo ese cliente (y los generales) lo ve.</summary>
+    private void ConTerminoDelCliente(Guid cliente, string texto, string contexto, string concepto) =>
+        _diccionario.Setup(d => d.ListarAsync(cliente, true, clsTerminoCliente.TipoValor, null, true, It.IsAny<CancellationToken>())).ReturnsAsync(
+        [
+            new clsTerminoCliente
+            {
+                ClienteId = cliente, Termino = texto, TerminoNormalizado = clsResolucionDeCatalogos.Normalizar(texto),
+                Tipo = clsTerminoCliente.TipoValor, Contexto = contexto, Concepto = concepto,
+            },
+        ]);
+
+    private void CodigosDeLaTabla(params string[] codigos) =>
+        _vehiculosNexo.Setup(v => v.ListarCodigosAsync(It.IsAny<CancellationToken>())).ReturnsAsync(codigos.Select(c => new clsCodigoVehiculoNexo(c, c)).ToList());
 
     private clsCambiarVehiculoLineaCommandHandler Handler() => new(
         _cotizaciones.Object, _lineas.Object, _vehiculos.Object, _alias.Object, _vehiculosNexo.Object, _propuestas.Object,
-        _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
+        _auditoria.Object, _usuario.Object, TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object,
+        _solicitudes.Object, _diccionario.Object);
 
     private (clsCotizacion C, clsLineaSolicitud L) Preparar(
         EstadoCotizacion estado = EstadoCotizacion.Borrador, EstadoLinea estadoLinea = EstadoLinea.Revisada, bool conFlete = true,
@@ -62,6 +82,7 @@ public class clsCambiarVehiculoLineaCommandTests
             c.Lineas.Add(new clsCotizacionLinea { CotizacionId = c.Id, LineaSolicitudId = l.Id, ValorFlete = 2_000_000m, Fuente = FuenteFlete.Manual });
             c.Total = 2_000_000m;
         }
+        _solicitudes.Setup(r => r.ObtenerBasicoAsync(solicitudId, It.IsAny<CancellationToken>())).ReturnsAsync(new clsSolicitud { Id = solicitudId, ClienteId = _cliente });
         _cotizaciones.Setup(r => r.ObtenerConLineasYConexosAsync(c.Id, It.IsAny<CancellationToken>())).ReturnsAsync(c);
         _lineas.Setup(x => x.ObtenerDeSolicitudAsync(l.Id, solicitudId, It.IsAny<CancellationToken>())).ReturnsAsync(l);
         _propuestas.Setup(p => p.ProponerAsync(solicitudId, It.IsAny<CancellationToken>())).ReturnsAsync(
@@ -276,6 +297,73 @@ public class clsCambiarVehiculoLineaCommandTests
         Assert.Equal(_nuevo.Id, ok.ConfigVehiculoId);
         Assert.Equal("VEHICULO_NO_RECONOCIDO", ex.Code);
         _vehiculos.Verify(v => v.Agregar(It.IsAny<clsConfiguracionVehiculo>()), Times.Never);   // nada en cuarentena
+    }
+
+    // ---------------------------------------------------------------- el diccionario del cliente de la solicitud
+
+    [Fact]
+    public async Task Por_texto_un_termino_que_solo_esta_en_el_diccionario_del_cliente_resuelve_el_vehiculo()
+    {
+        var (c, l) = Preparar();
+        CodigosDeLaTabla("2S2");
+        ConTerminoDelCliente(_cliente, "Camion grande", "tipoVehiculo", "2S2");
+
+        var r = await Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, null, "camión grande", "Furgon"));
+
+        Assert.Equal(_nuevo.Id, l.ConfigVehiculoId);
+        Assert.Equal("2S2", r.TipoVehiculo);
+        _vehiculos.Verify(v => v.Agregar(It.IsAny<clsConfiguracionVehiculo>()), Times.Never);   // nada en cuarentena
+    }
+
+    [Fact]
+    public async Task Si_el_cliente_y_los_alias_generales_dicen_cosas_distintas_gana_el_cliente()
+    {
+        var (c, l) = Preparar();
+        CodigosDeLaTabla("2S2", "C2");
+        _alias.Setup(a => a.MapaActivoAsync(clsAliasElemento.TipoVehiculo, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, string> { ["CAMION GRANDE"] = "C2" });
+        ConTerminoDelCliente(_cliente, "Camion grande", "tipoVehiculo", "2S2");
+
+        var r = await Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, null, "Camion grande", "Furgon"));
+
+        Assert.Equal("2S2", r.TipoVehiculo);
+    }
+
+    [Fact]
+    public async Task El_termino_del_diccionario_de_otro_cliente_no_se_aplica()
+    {
+        var (c, l) = Preparar();
+        CodigosDeLaTabla("2S2");
+        ConTerminoDelCliente(Guid.NewGuid(), "Camion grande", "tipoVehiculo", "2S2");
+
+        var ex = await Assert.ThrowsAsync<clsValidationFailedException>(() =>
+            Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, null, "Camion grande", "Furgon")));
+
+        Assert.Equal("VEHICULO_NO_RECONOCIDO", ex.Code);
+    }
+
+    [Fact]
+    public async Task Un_termino_del_cliente_que_apunta_a_un_vehiculo_que_no_esta_activo_no_se_usa()
+    {
+        var (c, l) = Preparar();
+        CodigosDeLaTabla("C2");
+        ConTerminoDelCliente(_cliente, "Camion grande", "tipoVehiculo", "2S2");
+
+        var ex = await Assert.ThrowsAsync<clsValidationFailedException>(() =>
+            Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, null, "Camion grande", "Furgon")));
+
+        Assert.Equal("VEHICULO_NO_RECONOCIDO", ex.Code);
+    }
+
+    [Fact]
+    public async Task La_carroceria_tambien_se_traduce_con_el_diccionario_del_cliente()
+    {
+        var (c, l) = Preparar();
+        ConTerminoDelCliente(_cliente, "Caja seca", "carroceria", "FURGON");
+
+        var r = await Handler().Handle(new clsCambiarVehiculoLineaCommand(c.Id, l.Id, null, "2s2", "caja seca"));
+
+        Assert.Equal(_nuevo.Id, r.ConfigVehiculoId);
     }
 
     // S9-HU-19.9: la carrocería de la línea sigue a la del vehículo elegido.

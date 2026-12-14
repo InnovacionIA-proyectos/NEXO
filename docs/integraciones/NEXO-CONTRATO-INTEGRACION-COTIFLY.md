@@ -151,7 +151,7 @@ POST /api/captura-solicitudes
 
 - **El orden de las líneas lo da el arreglo**: `lineas[0]` es la línea 1. Cotifly **no manda** número de línea. Las líneas del mismo grupo deben ir **contiguas** y en el orden en que se quiere verlas.
 - Hasta **10 líneas** el costeo corre dentro de la petición; con más, en segundo plano (`costeoEnProceso: true`): se sigue consultando la solicitud (§7).
-- **Un código que NEXO no conoce no se rechaza**: el vehículo/carrocería nace en **cuarentena** y un humano lo resuelve. Antes, el `tipoVehiculo` pasa por el diccionario de alias (`TB`, `T.B`, `Turbo`, `2L2` → `2L2`).
+- **Un código que NEXO no conoce no se rechaza**: el vehículo/carrocería nace en **cuarentena** y un humano lo resuelve. Antes, el `tipoVehiculo` pasa por el diccionario del cliente de la solicitud y, si no está ahí, por el de alias (`TB`, `T.B`, `Turbo`, `2L2` → `2L2`); ante el mismo texto gana el diccionario del cliente. La `carroceria` también se traduce primero con el diccionario del cliente.
 - **Un prospecto sin BP ni cliente local no se puede capturar hoy**: la captura exige `clienteId` o `clienteBp`. *Punto abierto*: confirmar con NEXO el camino para prospectos.
 
 ## 6. Importación inteligente de Excel (Cotifly reutiliza la de NEXO)

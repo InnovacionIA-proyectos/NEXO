@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Nexo.Application.CasosDeUso.Catalogos;
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
 using Nexo.Application.CasosDeUso.DiccionarioCliente.Interfaces;
 using Nexo.Application.CasosDeUso.Solicitudes;
@@ -32,11 +33,12 @@ public sealed class clsNormalizarValoresQueryHandler(
     ITiposVehiculoPort tiposVehiculo,
     IConfiguracionesVehiculoPort vehiculos,
     IMunicipiosRepository municipios,
-    ICurrentUserPort usuarioActual)
+    ICurrentUserPort usuarioActual,
+    IVehiculosNexoPort vehiculosNexo)
     : IQueryHandler<clsNormalizarValoresQuery, clsResultadoNormalizacionDto>
 {
-    public const string CampoVehiculo = "tipoVehiculo";
-    public const string CampoCarroceria = "carroceria";
+    public const string CampoVehiculo = clsTraduccionDelCliente.ContextoVehiculo;
+    public const string CampoCarroceria = clsTraduccionDelCliente.ContextoCarroceria;
     public const string CampoLineaNegocio = "lineaNegocio";
     public const string CampoCiudad = "ciudad";
     public static readonly IReadOnlyList<string> Campos = [CampoVehiculo, CampoCarroceria, CampoLineaNegocio, CampoCiudad];
@@ -70,6 +72,8 @@ public sealed class clsNormalizarValoresQueryHandler(
 
         // Los catálogos se cargan una vez por llamada y solo los que hacen falta.
         var valoresDelCliente = await clsValoresDelCliente.CargarAsync(diccionario, query.ClienteId, ct);
+        var delCliente = new clsTraduccionDelCliente(valoresDelCliente);
+        var oficialidad = campos.Contains(CampoVehiculo) ? await clsOficialidadDeVehiculos.CargarAsync(vehiculosNexo, ct) : clsOficialidadDeVehiculos.Vacia;
         var catalogoVehiculos = campos.Contains(CampoVehiculo) ? await CatalogoDeVehiculosAsync(ct) : [];
         var aliasVehiculo = campos.Contains(CampoVehiculo) ? await alias.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct) : new Dictionary<string, string>();
         var carrocerias = campos.Contains(CampoCarroceria) ? await CatalogoDeCarroceriasAsync(ct) : new Dictionary<string, string>();
@@ -87,8 +91,8 @@ public sealed class clsNormalizarValoresQueryHandler(
 
             var (resolucion, opciones, candidatosCiudad) = e.Campo switch
             {
-                CampoVehiculo => ReglasDeVehiculo(e.Normalizado, valoresDelCliente, aliasVehiculo, catalogoVehiculos),
-                CampoCarroceria => ReglasDeCarroceria(e.Normalizado, valoresDelCliente, carrocerias),
+                CampoVehiculo => ReglasDeVehiculo(e.Normalizado, delCliente, oficialidad, aliasVehiculo, catalogoVehiculos),
+                CampoCarroceria => ReglasDeCarroceria(e.Normalizado, delCliente, carrocerias),
                 CampoLineaNegocio => ReglasDeLineaNegocio(e.Normalizado, valoresDelCliente),
                 _ => ReglasDeCiudad(e.Texto, e.Normalizado, valoresDelCliente, catalogoCiudades!),
             };
@@ -209,13 +213,14 @@ public sealed class clsNormalizarValoresQueryHandler(
     }
 
     private static (Resolucion, IReadOnlyList<clsPromptNormalizacion.Opcion>?, IReadOnlyList<clsMunicipio>?) ReglasDeVehiculo(
-        string normalizado, Dictionary<(string Campo, string Termino), string> valoresDelCliente,
+        string normalizado, clsTraduccionDelCliente delCliente, clsOficialidadDeVehiculos oficialidad,
         IReadOnlyDictionary<string, string> aliasVehiculo, IReadOnlyList<clsTipoVehiculoDto> catalogo)
     {
         string? DescripcionDe(string codigo) => catalogo.FirstOrDefault(t => t.Codigo.Equals(codigo, StringComparison.OrdinalIgnoreCase))?.Descripcion;
 
-        if (valoresDelCliente.TryGetValue((CampoVehiculo, normalizado), out var delCliente))
-            return (new(Resuelto, delCliente, DescripcionDe(delCliente), null, "diccionario", 1, null), null, null);
+        // El mismo orden con que se guarda: diccionario del cliente, alias generales y catálogo oficial.
+        if (delCliente.Vehiculo(normalizado, oficialidad) is { } delDiccionario)
+            return (new(Resuelto, delDiccionario, DescripcionDe(delDiccionario), null, "diccionario", 1, null), null, null);
         if (aliasVehiculo.TryGetValue(normalizado, out var delAlias))
             return (new(Resuelto, delAlias, DescripcionDe(delAlias), null, "alias", 1, null), null, null);
 
@@ -227,10 +232,10 @@ public sealed class clsNormalizarValoresQueryHandler(
     }
 
     private static (Resolucion, IReadOnlyList<clsPromptNormalizacion.Opcion>?, IReadOnlyList<clsMunicipio>?) ReglasDeCarroceria(
-        string normalizado, Dictionary<(string Campo, string Termino), string> valoresDelCliente, Dictionary<string, string> catalogo)
+        string normalizado, clsTraduccionDelCliente delCliente, Dictionary<string, string> catalogo)
     {
-        if (valoresDelCliente.TryGetValue((CampoCarroceria, normalizado), out var delCliente))
-            return (new(Resuelto, delCliente, null, null, "diccionario", 1, null), null, null);
+        if (delCliente.Carroceria(normalizado) is { } delDiccionario)
+            return (new(Resuelto, delDiccionario, null, null, "diccionario", 1, null), null, null);
         return catalogo.TryGetValue(normalizado, out var oficial)
             ? (new(Resuelto, oficial, null, null, "catalogo", 1, null), null, null)
             : (Resolucion.Sin(), null, null);

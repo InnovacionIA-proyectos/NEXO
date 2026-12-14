@@ -1077,6 +1077,7 @@ Resuelve texto libre a `rutaId`/`configVehiculoId`, creando lo que falte en el
 catálogo. No crea ninguna solicitud; es el paso previo a `lineas:bulk`.
 
 - **Roles**: `Comercial`, `Admin`.
+- **Query**: `clienteId` (UUID, *opcional*): el cliente de las líneas. Con él, el `tipoVehiculo` y la `carroceria` se buscan primero en el diccionario de ese cliente (ver «Alias»); sin él, o con un cliente sin diccionario, se resuelve solo con los alias generales y el catálogo. Un `clienteId` que no existe no da error: no tiene diccionario.
 - **Body**: **array** (no objeto) de al menos 1 elemento:
 
 | Campo | | Tipo | Restricción |
@@ -1096,11 +1097,12 @@ catálogo. No crea ninguna solicitud; es el paso previo a `lineas:bulk`.
   Una línea **sin** ids con ese texto sigue yendo a la ruta de siempre. Si dos rutas tienen el mismo texto normalizado (`Bogotá` y `BOGOTA`) gana la que tiene más municipios y, entre iguales, la más antigua.
   Una ruta **nueva** con id toma su nombre del municipio del catálogo, no del texto.
   La misma regla aplica a `POST /api/captura-solicitudes` (`origenMunicipioId`/`destinoMunicipioId` de cada línea). `lineas:bulk` no cambia: recibe la ruta ya resuelta.
-- **Alias**: el `tipoVehiculo` se busca primero en el diccionario de alias (§3.19): `TB`, `T.B`, `Turbo` y `2L2` resuelven
-  a la **misma** configuración (se guarda el código, `2L2`, no el texto). La `carroceria` no pasa por el diccionario. Un texto que el
-  diccionario no conoce sigue naciendo en **cuarentena** (`EsCatalogoOficial = false`) hasta que alguien lo mapee en la bandeja (§3.19).
+- **Alias**: el `tipoVehiculo` se busca en este orden, el mismo de `normalizar-valores` (§3.3): 1) el **diccionario del cliente** (§3.19.1, `valor` con contexto `tipoVehiculo`), 2) el diccionario de alias general (§3.19), 3) el catálogo oficial.
+  `TB`, `T.B`, `Turbo` y `2L2` resuelven a la **misma** configuración (se guarda el código, `2L2`, no el texto). Ante el mismo texto gana lo que definió el cliente. Un término del cliente cuyo `concepto` no es un código activo de la tabla de traducción
+  (`GET /api/catalogos/vehiculos-nexo`) no se usa: se sigue con los alias y el catálogo. La `carroceria` también se traduce primero con el diccionario del cliente (contexto `carroceria`) y después se resuelve contra el catálogo de carrocerías. Un texto que
+  ninguno conoce sigue naciendo en **cuarentena** (`EsCatalogoOficial = false`) hasta que alguien lo mapee en la bandeja (§3.19).
   **Excepción**: un `tipoVehiculo` que es un código de la tabla de traducción (`GET /api/catalogos/vehiculos-nexo`: 2L3, 3S2…) cuenta como alias de sí mismo y nace **oficial** (o se promueve una configuración en cuarentena que no fue descartada),
-  siempre que la `carroceria` esté vacía o sea una de `tbl_tipos_carroceria_catalogo`; con otra carrocería nace en cuarentena como un texto libre. Lo mismo aplica a `captura-solicitudes` y a «Cambiar vehículo».
+  siempre que la `carroceria` esté vacía o sea una de `tbl_tipos_carroceria_catalogo`; con otra carrocería nace en cuarentena como un texto libre. Lo mismo aplica a `captura-solicitudes` (con el cliente de la solicitud) y a «Cambiar vehículo» (con el cliente de la solicitud de la línea).
 
 #### `POST /api/solicitudes/recomendar-vehiculo-contenedor` — el vehículo de un contenedor según su tamaño y peso
 Solo lectura y **por lote** (una importación trae cientos de líneas de contenedor). Devuelve el vehículo que el costeo escogería (`tbl_rangos_peso_contenedor`: el de
@@ -1535,8 +1537,8 @@ Lleva los textos libres **distintos** de un Excel (tipo de vehículo, carrocerí
 revisa el resultado y la captura sigue como siempre. Se llama con los valores distintos de las columnas ya mapeadas (los de `aplicar-mapeo`), no fila por fila.
 
 Cómo se resuelve, en este orden:
-1. **Reglas exactas, sin IA.** `tipoVehiculo`: el diccionario del cliente (§3.19.1, `valor` con contexto `tipoVehiculo`) → el alias global de vehículos (§3.19) → el
-   catálogo oficial (código o descripción idénticos). `carroceria`: el diccionario del cliente → las carrocerías de las configuraciones oficiales no descartadas.
+1. **Reglas exactas, sin IA.** `tipoVehiculo`: el diccionario del cliente (§3.19.1, `valor` con contexto `tipoVehiculo`; su `concepto` debe ser un código activo de la tabla de traducción de vehículos, si no se ignora) → el alias global de vehículos (§3.19) → el
+   catálogo oficial (código o descripción idénticos). Es el mismo orden con que se guarda (`captura-solicitudes`, `resolver-catalogos`, «Cambiar vehículo»). `carroceria`: el diccionario del cliente → las carrocerías de las configuraciones oficiales no descartadas.
    `lineaNegocio`: el diccionario del cliente (`valor` con contexto `lineaNegocio`; su `concepto` debe ser una de las seis líneas, si no se ignora) → una de las seis líneas de NEXO escrita
    como tal (`Puerto a interior`, `puertoAInterior`…) → los únicos sinónimos inequívocos: `impo`/`importación` = Puerto a interior y `expo`/`exportación` = Interior a puerto.
    **«Inbound», «Outbound» y similares no tienen regla**: cada cliente los usa distinto, así que salen del diccionario del cliente o de la IA.
@@ -1749,8 +1751,8 @@ tal como llegó (limpio de espacios).
 | `origenMunicipioId` | *opcional* | int | `id` elegido en `GET /ciudades` para `origen` — sin esto la ruta se resuelve solo por texto y el costeo no puede comparar por código DANE para esa línea |
 | `destinoMunicipioId` | *opcional* | int | ídem, para `destino` |
 | `peso` | **condicional** | decimal | 0–999999.99 kg. **Requerido (> 0) si las posiciones no traen peso** |
-| `tipoVehiculo` | *opcional* | string | máx. 100 |
-| `carroceria` | *opcional* | string | máx. 100. **Se guarda en la línea aunque no venga `tipoVehiculo`**, con el código del catálogo de carrocerías si el texto es el código o el nombre de una (`Furgón` → `FURGON`) y, si no, el texto en mayúsculas y sin tildes. **En clase de viaje `contenedor` queda siempre `PORTACONTENEDORES`** (también en la configuración del vehículo si la línea trae uno), llegue lo que llegue, desde el portal, el Excel o Cotifly |
+| `tipoVehiculo` | *opcional* | string | máx. 100. Se resuelve con el diccionario **del cliente de la solicitud**, luego los alias generales y luego el catálogo oficial (ver `resolver-catalogos`, «Alias») |
+| `carroceria` | *opcional* | string | máx. 100. Antes de resolverla se traduce con el diccionario del cliente (contexto `carroceria`). **Se guarda en la línea aunque no venga `tipoVehiculo`**, con el código del catálogo de carrocerías si el texto es el código o el nombre de una (`Furgón` → `FURGON`) y, si no, el texto en mayúsculas y sin tildes. **En clase de viaje `contenedor` queda siempre `PORTACONTENEDORES`** (también en la configuración del vehículo si la línea trae uno), llegue lo que llegue, desde el portal, el Excel o Cotifly |
 | `tipologia` | *opcional* | string | `TipologiaCarga` |
 | `lineaNegocio` | *opcional* | string | máx. 100. Una de las seis: `Nacional`, `Puerto a interior`, `Interior a puerto`, `Devolución de contenedor`, `Andino`, `Licitaciones` (también como `puertoAInterior`, mayúsculas o con guiones). Vacío = sin línea de negocio. **Cualquier otro texto es `400 LINEA_NEGOCIO_INVALIDO`** (con el número de línea y el valor recibido). `normalizar-valores` traduce el texto del cliente al valor de NEXO |
 | `claseViaje` | *opcional* | string | máx. 50 |
@@ -2019,7 +2021,7 @@ Solo con la cotización en Borrador. El selector de la Mesa debe ofrecer los có
 | Body (uno de los dos) | | Tipo | Restricción |
 |---|---|---|---|
 | `configVehiculoId` | *uno de los dos* | UUID | una configuración **oficial** (no en cuarentena ni descartada) |
-| `tipoVehiculo` | *uno de los dos* | string | máx. 100. Texto o código: se resuelve con el diccionario de alias (§3.19) o contra una configuración oficial ya existente |
+| `tipoVehiculo` | *uno de los dos* | string | máx. 100. Texto o código: se resuelve con el diccionario del cliente de la solicitud, el de alias (§3.19) o contra una configuración oficial ya existente |
 | `carroceria` | *opcional* | string | máx. 100; solo con `tipoVehiculo` |
 
 - **→** `200 { lineaSolicitudId, configVehiculoId, tipoVehiculo, carroceria, esCatalogoOficial, cambioVehiculo, fleteEliminado, estadoLinea, motivoPendiente, propuesta }`
@@ -2843,7 +2845,7 @@ interface ResolverAliasDto { texto: string; tipoElemento: string; reconocido: bo
 - `POST` body: `{ tipo: "vehiculo" | "contenedor", alias: string (máx. 100), codigo: string (máx. 20) }`. El código tiene que ser oficial: uno que el diccionario ya usa
   para ese tipo o del catálogo (`tblSAPTiposVehiculoTarifario` para vehículos; las clases de contenedor de SAP). **Errores**: `400 CODIGO_NO_RECONOCIDO` ·
   `400 ALIAS_REQUERIDO` · `400 TIPO_ALIAS_INVALIDO` · `409 ALIAS_DUPLICADO` (el texto normalizado ya existe, en cualquier tipo).
-- En la captura: el `tipoVehiculo` resuelve por alias (el código es lo que se guarda y la fila nace **oficial**); la `carroceria` no pasa por el diccionario;
+- En la captura: el `tipoVehiculo` resuelve primero por el diccionario del cliente (§3.19.1) y después por alias (el código es lo que se guarda y la fila nace **oficial**); la `carroceria` se traduce con el diccionario del cliente y no con el de alias;
   la clase de contenedor resuelve por alias y, si no, por el código real de SAP dentro del texto o como texto libre (≤ 20). Un vehículo desconocido sigue yendo a cuarentena.
 
 #### Bandeja de normalización de vehículos
