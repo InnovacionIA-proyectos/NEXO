@@ -1,4 +1,5 @@
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
+using Nexo.Application.CasosDeUso.DiccionarioCliente.Interfaces;
 using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Exceptions;
@@ -17,13 +18,14 @@ public sealed record clsCatalogoLineaResueltoDto(
     /// <summary>La carrocería de la línea como se guarda (el código del catálogo, ej. FURGON), tenga o no vehículo; null si no vino. Se envía en <c>lineas:bulk</c>.</summary>
     string? Carroceria = null);
 
-public sealed record clsResolverCatalogosDeLineasCommand(IReadOnlyList<clsResolverCatalogoLineaInput> Lineas)
+/// <param name="ClienteId">El cliente de las líneas: su diccionario va antes que los alias generales. Sin él, se resuelve solo con los alias y el catálogo.</param>
+public sealed record clsResolverCatalogosDeLineasCommand(IReadOnlyList<clsResolverCatalogoLineaInput> Lineas, Guid? ClienteId = null)
     : ICommand<IReadOnlyList<clsCatalogoLineaResueltoDto>>;
 
 /// <summary>Resuelve texto libre (origen/destino/vehículo) a RutaId/ConfigVehiculoId creando lo que falte, SIN crear solicitud; alimenta a lineas:bulk, que exige estos ids ya resueltos.</summary>
 public sealed class clsResolverCatalogosDeLineasCommandHandler(
     IRutasCatalogoPort rutasCatalogo, IConfiguracionesVehiculoPort vehiculosCatalogo, IAliasCatalogoPort aliasCatalogo,
-    IVehiculosNexoPort vehiculosNexo, IMunicipiosRepository municipiosCatalogo, IUnitOfWork uow)
+    IVehiculosNexoPort vehiculosNexo, IMunicipiosRepository municipiosCatalogo, IUnitOfWork uow, IDiccionarioClienteRepository diccionarioCliente)
     : ICommandHandler<clsResolverCatalogosDeLineasCommand, IReadOnlyList<clsCatalogoLineaResueltoDto>>
 {
     public async Task<IReadOnlyList<clsCatalogoLineaResueltoDto>> Handle(
@@ -37,8 +39,9 @@ public sealed class clsResolverCatalogosDeLineasCommandHandler(
 
         var vehiculos = await vehiculosCatalogo.ListarAsync(ct);
         var vehiculosPorClave = clsResolucionDeCatalogos.IndexarVehiculosPorClave(vehiculos);
-        var aliasVehiculo = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct);
         var oficialidad = await Catalogos.clsOficialidadDeVehiculos.CargarAsync(vehiculosNexo, ct);
+        var delCliente = await clsTraduccionDelCliente.CargarAsync(diccionarioCliente, command.ClienteId, ct);
+        var aliasVehiculo = delCliente.AliasDeVehiculo(await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct), oficialidad);
         var carrocerias = await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct);
 
         var municipios = await clsResolucionDeCatalogos.CargarMunicipiosAsync(
@@ -54,10 +57,11 @@ public sealed class clsResolverCatalogosDeLineasCommandHandler(
 
             var (ruta, rutaCreada) = clsResolucionDeCatalogos.ResolverRuta(
                 lr.Origen, lr.Destino, rutasPorClave, rutasCatalogo, lr.OrigenMunicipioId, lr.DestinoMunicipioId, municipios);
+            var carroceria = delCliente.CarroceriaDeLinea(lr.Carroceria);
             var (vehiculo, vehiculoCreado) = clsResolucionDeCatalogos.ResolverVehiculo(
-                lr.TipoVehiculo, lr.Carroceria, vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
+                lr.TipoVehiculo, carroceria, vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
 
-            resultado.Add(new clsCatalogoLineaResueltoDto(i, ruta.Id, vehiculo?.Id, rutaCreada, vehiculoCreado, clsCarroceriaDeLinea.Resolver(lr.Carroceria, carrocerias)));
+            resultado.Add(new clsCatalogoLineaResueltoDto(i, ruta.Id, vehiculo?.Id, rutaCreada, vehiculoCreado, clsCarroceriaDeLinea.Resolver(carroceria, carrocerias)));
         }
 
         await uow.SaveChangesAsync(ct);
