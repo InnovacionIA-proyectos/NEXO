@@ -42,10 +42,11 @@ public sealed class clsObtenerBandejaQueryHandler(
 
         var filas = await solicitudes.BandejaFilasAsync(atencion, estado, filtro.Desde, filtro.Hasta, creadoPorFiltro, resultado, clsTexto.Limpiar(filtro.Q), ct);
 
-        // La vigencia es la de la FECHA LÍMITE; sin Deadline cuenta como vigente, vencida = Deadline anterior a "ahora".
+        // La vigencia es la de la FECHA LÍMITE y se mide por día de Colombia: la solicitud sigue vigente todo el día de su fecha límite y está vencida
+        // desde el día siguiente. Sin Deadline cuenta como vigente.
         // Solo aplica mientras la solicitud tiene trabajo pendiente (Pendiente o En Costeo): una Autocosteada, Entregada o Descartada es "no_aplica"
         // y no sale ni en vigentes ni en vencidas.
-        bool Vigente(clsBandejaFilaRaw f) => f.Deadline is null || f.Deadline >= ahora;
+        bool Vigente(clsBandejaFilaRaw f) => f.Deadline is not { } limite || clsFechaColombia.SigueVigente(limite, ahora);
         bool AplicaVigencia(clsBandejaFilaRaw f) => clsMaquinaEstados.EstaEnCosteo(f.Estado);
         var vigenciaFiltro = filtro.Vigencia?.Trim().ToLowerInvariant();
         if (vigenciaFiltro == "vigente") filas = filas.Where(f => AplicaVigencia(f) && Vigente(f)).ToList();

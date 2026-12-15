@@ -1,3 +1,4 @@
+using Nexo.Application.CasosDeUso.Solicitudes.DTOs;
 using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.Cotizaciones;
 using Nexo.Application.CasosDeUso.Cotizaciones.Interfaces;
@@ -21,6 +22,7 @@ namespace Nexo.Application.Tests.Cotizaciones;
 /// nunca bajo el piso.
 /// S6-HU-26.1/#30: se puede editar un flete de CUALQUIER fuente (queda Manual); no si la ruta y el vehículo tienen regla
 /// Solo-SICE (409 FLETE_SOLO_SICETAC); y si el piso no se puede verificar no se guarda en silencio (409 PISO_SICETAC_NO_VERIFICABLE).
+/// La fuente queda Manual salvo que se pida otra y el valor sea exactamente el del candidato de la propuesta (o de una histórica sugerida vigente).
 /// </summary>
 public class clsEditarLineaCotizacionCommandTests
 {
@@ -33,9 +35,14 @@ public class clsEditarLineaCotizacionCommandTests
     private readonly Mock<IAuditoriaPort> _auditoria = new();
     private readonly Mock<ICurrentUserPort> _usuario = new();
     private readonly Mock<IUnitOfWork> _uow = new();
+    private readonly Mock<ITarifasCosteoPort> _tarifasCosteo = new();
+    private readonly Guid _rutaId = Guid.NewGuid();
+
+    public clsEditarLineaCotizacionCommandTests() => HistoricasSugeridas();   // por defecto la ruta no tiene históricas
 
     private clsEditarLineaCotizacionCommandHandler Handler() =>
-        new(_cotizaciones.Object, _lineasSolicitud.Object, _reglas.Object, _propuestas.Object, _auditoria.Object, _usuario.Object, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
+        new(_cotizaciones.Object, _lineasSolicitud.Object, _reglas.Object, _propuestas.Object, _auditoria.Object, _usuario.Object, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object,
+            _tarifasCosteo.Object, TimeProvider.System);
 
     private const string DaneOrigen = "11001000";
     private const string DaneDestino = "05001000";
@@ -46,7 +53,7 @@ public class clsEditarLineaCotizacionCommandTests
         _lineasSolicitud.Setup(l => l.ObtenerConRutaYVehiculoAsync(lineaSolicitudId, solicitudId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new clsLineaSolicitud
             {
-                Id = lineaSolicitudId, SolicitudId = solicitudId, ClaseViaje = claseViaje,
+                Id = lineaSolicitudId, SolicitudId = solicitudId, ClaseViaje = claseViaje, RutaId = _rutaId,
                 clsRuta = new clsRuta
                 {
                     Origen = "Bogotá", Destino = "Medellín",
@@ -62,7 +69,8 @@ public class clsEditarLineaCotizacionCommandTests
             .ReturnsAsync((IReadOnlySet<string>)claves.ToHashSet());
 
     private (clsCotizacion C, Guid LineaSolicitudId, clsCotizacionLinea Fila) Preparar(
-        FuenteFlete fuente = FuenteFlete.Manual, EstadoCotizacion estado = EstadoCotizacion.Borrador, decimal? piso = Piso)
+        FuenteFlete fuente = FuenteFlete.Manual, EstadoCotizacion estado = EstadoCotizacion.Borrador, decimal? piso = Piso,
+        decimal? plaza = null, decimal? historicoSap = null, bool plazaVencida = false)
     {
         var solicitudId = Guid.NewGuid();
         var lineaSolicitudId = Guid.NewGuid();
@@ -82,7 +90,9 @@ public class clsEditarLineaCotizacionCommandTests
             new clsPropuestaSolicitudDto(solicitudId, [
                 new clsPropuestaLineaDto(lineaSolicitudId, "A → B", "C2", 1000,
                     piso is null ? null : new clsCandidatoTarifaDto("sicetac", piso.Value, "", "", 1),
-                    null, null, null, null, ""),
+                    plaza is null ? null : new clsCandidatoTarifaDto("tarifario", plaza.Value, "", "", 1),
+                    historicoSap is null ? null : new clsCandidatoTarifaDto("historica", historicoSap.Value, "", "", 1),
+                    null, null, "", Vencida: plazaVencida),
             ], []));
         return (c, lineaSolicitudId, fila);
     }
@@ -296,6 +306,179 @@ public class clsEditarLineaCotizacionCommandTests
 
         Assert.Equal("FLETE_BAJO_PISO_SICETAC", ex.Code);
         Assert.Equal(3_000_000m, fila.ValorFlete);
+    }
+
+    // ---------------------------------------------------------------- la fuente que se pide al editar
+
+    private void HistoricasSugeridas(params (decimal Valor, string Vigencia)[] historicas) =>
+        _tarifasCosteo.Setup(t => t.HistoricasSugeridasAsync(
+                It.IsAny<IReadOnlyCollection<(Guid RutaId, TipologiaCarga? Tipologia)>>(), It.IsAny<DateTimeOffset>(), 5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<(Guid RutaId, TipologiaCarga? Tipologia), IReadOnlyList<clsHistoricaSugeridaDto>>
+            {
+                [(_rutaId, null)] = historicas.Select(h => new clsHistoricaSugeridaDto(Guid.NewGuid(), h.Valor, DateOnly.FromDateTime(DateTime.Today), null, h.Vigencia)).ToList(),
+            });
+
+    [Theory]
+    [InlineData("sicetac", FuenteFlete.Sicetac, 2_000_000)]    // el piso
+    [InlineData("tarifario", FuenteFlete.Tarifario, 8_300_000)] // la plaza
+    [InlineData("historica", FuenteFlete.Historica, 7_900_000)] // el histórico SAP de la propuesta
+    [InlineData("SICETAC", FuenteFlete.Sicetac, 2_000_000)]    // sin distinguir mayúsculas
+    public async Task Con_la_fuente_pedida_y_el_valor_de_ese_candidato_la_fuente_se_conserva(string pedida, FuenteFlete esperada, int valor)
+    {
+        var (c, lineaSolicitudId, fila) = Preparar(plaza: 8_300_000m, historicoSap: 7_900_000m);
+
+        var dto = await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, valor, null, Fuente: pedida));
+
+        Assert.Equal(esperada, fila.Fuente);
+        Assert.Equal(valor, fila.ValorFlete);
+        Assert.Equal(esperada, dto.Lineas.Single(l => l.LineaSolicitudId == lineaSolicitudId).Fuente);   // la respuesta trae la fuente final
+    }
+
+    [Theory]
+    [InlineData("sicetac", 2_000_001)]
+    [InlineData("tarifario", 8_350_000)]   // el caso de la Mesa: 50.000 más que la plaza
+    [InlineData("historica", 7_900_001)]
+    public async Task Con_la_fuente_pedida_y_un_valor_distinto_al_candidato_queda_Manual_sin_error(string pedida, int valor)
+    {
+        var (c, lineaSolicitudId, fila) = Preparar(FuenteFlete.Tarifario, plaza: 8_300_000m, historicoSap: 7_900_000m);
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, valor, null, Fuente: pedida));
+
+        Assert.Equal(FuenteFlete.Manual, fila.Fuente);
+        Assert.Equal(valor, fila.ValorFlete);
+    }
+
+    [Theory]
+    [InlineData("tarifario")]
+    [InlineData("historica")]
+    [InlineData("sicetac")]
+    public async Task Pedir_una_fuente_cuya_tarjeta_no_esta_en_la_propuesta_queda_Manual(string pedida)
+    {
+        var (c, lineaSolicitudId, fila) = Preparar(piso: null);   // la propuesta no trae ningún candidato
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 3_500_000m, null, ConfirmarSinPiso: true, Fuente: pedida));
+
+        Assert.Equal(FuenteFlete.Manual, fila.Fuente);
+    }
+
+    [Fact]
+    public async Task Sin_fuente_o_con_manual_queda_Manual_aunque_el_valor_sea_el_de_una_tarjeta()
+    {
+        var (c, lineaSolicitudId, fila) = Preparar(FuenteFlete.Tarifario, plaza: 8_300_000m);
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 8_300_000m, null));
+        Assert.Equal(FuenteFlete.Manual, fila.Fuente);
+
+        fila.Fuente = FuenteFlete.Tarifario;
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 8_300_000m, null, Fuente: "manual"));
+        Assert.Equal(FuenteFlete.Manual, fila.Fuente);
+    }
+
+    [Fact]
+    public async Task Una_plaza_vencida_no_se_conserva_como_tarifario()
+    {
+        var (c, lineaSolicitudId, fila) = Preparar(plaza: 8_300_000m, plazaVencida: true);
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 8_300_000m, null, Fuente: "tarifario"));
+
+        Assert.Equal(FuenteFlete.Manual, fila.Fuente);
+    }
+
+    [Fact]
+    public async Task Una_historica_sugerida_vigente_con_ese_valor_conserva_la_fuente_Historica()
+    {
+        var (c, lineaSolicitudId, fila) = Preparar();   // la propuesta no trae histórico SAP
+        HistoricasSugeridas((7_000_000m, "vencida"), (7_400_000m, "por_vencer"));
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 7_400_000m, null, Fuente: "historica"));
+
+        Assert.Equal(FuenteFlete.Historica, fila.Fuente);
+    }
+
+    [Fact]
+    public async Task Una_historica_sugerida_vencida_o_de_otro_valor_no_conserva_la_fuente()
+    {
+        var (c, lineaSolicitudId, fila) = Preparar();
+        HistoricasSugeridas((7_000_000m, "vencida"), (7_400_000m, "vigente"));
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 7_000_000m, null, Fuente: "historica"));
+        Assert.Equal(FuenteFlete.Manual, fila.Fuente);          // coincide pero está vencida
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 7_450_000m, null, Fuente: "historica"));
+        Assert.Equal(FuenteFlete.Manual, fila.Fuente);          // vigente, pero de otro valor
+    }
+
+    [Fact]
+    public async Task Las_historicas_sugeridas_solo_se_consultan_si_la_fuente_pedida_es_historica_y_no_coincidio_el_historico_de_la_propuesta()
+    {
+        var (c, lineaSolicitudId, _) = Preparar(plaza: 8_300_000m, historicoSap: 7_900_000m);
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 8_300_000m, null, Fuente: "tarifario"));
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 7_900_000m, null, Fuente: "historica"));
+
+        _tarifasCosteo.Verify(t => t.HistoricasSugeridasAsync(
+            It.IsAny<IReadOnlyCollection<(Guid RutaId, TipologiaCarga? Tipologia)>>(), It.IsAny<DateTimeOffset>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Una_fuente_que_no_existe_falla_400_y_no_toca_nada()
+    {
+        var (c, lineaSolicitudId, fila) = Preparar();
+
+        var ex = await Assert.ThrowsAsync<clsValidationFailedException>(() =>
+            Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 3_500_000m, null, Fuente: "inventada")));
+
+        Assert.Equal("FUENTE_INVALIDA", ex.Code);
+        Assert.Equal(3_000_000m, fila.ValorFlete);
+        _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Con_regla_Solo_SICE_la_fuente_pedida_no_salta_el_bloqueo()
+    {
+        var (c, lineaSolicitudId, fila) = Preparar(plaza: 8_300_000m);
+        ReglasSoloSice(clsTexto.ClaveRutaVehiculo(DaneOrigen, DaneDestino, Vehiculo));
+
+        var ex = await Assert.ThrowsAsync<clsConflictException>(() =>
+            Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 8_300_000m, null, Fuente: "tarifario")));
+
+        Assert.Equal("FLETE_SOLO_SICETAC", ex.Code);
+        Assert.Equal(3_000_000m, fila.ValorFlete);
+    }
+
+    [Fact]
+    public async Task Un_valor_bajo_el_piso_se_rechaza_aunque_se_pida_una_fuente()
+    {
+        var (c, lineaSolicitudId, fila) = Preparar(plaza: Piso - 1);
+
+        var ex = await Assert.ThrowsAsync<clsValidationFailedException>(() =>
+            Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, Piso - 1, null, Fuente: "tarifario")));
+
+        Assert.Equal("FLETE_BAJO_PISO_SICETAC", ex.Code);
+        Assert.Equal(3_000_000m, fila.ValorFlete);
+    }
+
+    [Fact]
+    public async Task Con_la_fuente_conservada_la_linea_igual_queda_Revisada_y_la_auditoria_trae_la_fuente_final()
+    {
+        var (c, lineaSolicitudId, _) = Preparar(FuenteFlete.Manual, plaza: 8_300_000m);
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 8_300_000m, null, Fuente: "tarifario"));
+
+        _lineasSolicitud.Verify(l => l.MarcarRevisadasAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(lineaSolicitudId)), It.IsAny<CancellationToken>()), Times.Once);
+        _auditoria.Verify(a => a.Registrar(It.IsAny<Guid>(), "cotizaciones", c.Id, "editar_flete",
+            It.Is<string>(d => d.Contains("\"fuenteAnterior\":\"Manual\"") && d.Contains("\"valorNuevo\":8300000") && d.Contains("\"fuenteNueva\":\"Tarifario\""))), Times.Once);
+    }
+
+    [Fact]
+    public async Task Cuando_la_fuente_pedida_no_coincide_la_auditoria_registra_Manual()
+    {
+        var (c, lineaSolicitudId, _) = Preparar(FuenteFlete.Tarifario, plaza: 8_300_000m);
+
+        await Handler().Handle(new clsEditarLineaCotizacionCommand(c.Id, lineaSolicitudId, 8_350_000m, null, Fuente: "tarifario"));
+
+        _auditoria.Verify(a => a.Registrar(It.IsAny<Guid>(), "cotizaciones", c.Id, "editar_flete",
+            It.Is<string>(d => d.Contains("\"fuenteAnterior\":\"Tarifario\"") && d.Contains("\"fuenteNueva\":\"Manual\""))), Times.Once);
     }
 
     [Fact]

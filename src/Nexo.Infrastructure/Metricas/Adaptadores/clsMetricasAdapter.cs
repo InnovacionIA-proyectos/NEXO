@@ -1,6 +1,7 @@
 using Nexo.Application.CasosDeUso.Metricas;
 using Nexo.Application.CasosDeUso.Metricas.DTOs;
 using Nexo.Application.CasosDeUso.Metricas.Interfaces;
+using Nexo.Domain.Common;
 using Nexo.Domain.Enums;
 using Nexo.Domain.Solicitudes.Entidades;
 using Nexo.Infrastructure.Common.Mensajeria.Saga;
@@ -36,7 +37,9 @@ public sealed class clsMetricasAdapter(clsNexoDbContext db) : IMetricasPort
         var entregadas = await cotizaciones
             .Select(c => new { Entregada = c.EntregadaAt!.Value, Deadline = c.clsSolicitud!.Deadline!.Value })
             .ToListAsync(ct);
-        var aTiempo = entregadas.Count(x => x.Entregada <= x.Deadline);
+        // A tiempo = entregada a más tardar el día de la fecha límite (día de Colombia), no antes de la hora exacta del límite.
+        bool ATiempo(DateTimeOffset atendida, DateTimeOffset limite) => clsFechaColombia.Hoy(atendida) <= clsFechaColombia.Hoy(limite);
+        var aTiempo = entregadas.Count(x => ATiempo(x.Entregada, x.Deadline));
 
         // Una Autocosteada con fecha límite cuenta como atendida a tiempo si quedó autocosteada antes de ese límite; las que después se entregaron
         // ya no están en este estado y las cuenta su entrega. El rango filtra por la fecha en que quedó autocosteada.
@@ -47,7 +50,7 @@ public sealed class clsMetricasAdapter(clsNexoDbContext db) : IMetricasPort
         var autocosteadasConLimite = await autocosteadas
             .Select(s => new { Atendida = s.AutocosteadaAt!.Value, Deadline = s.Deadline!.Value }).ToListAsync(ct);
         var atendidas = entregadas.Count + autocosteadasConLimite.Count;
-        aTiempo += autocosteadasConLimite.Count(x => x.Atendida <= x.Deadline);
+        aTiempo += autocosteadasConLimite.Count(x => ATiempo(x.Atendida, x.Deadline));
 
         var total = porEstado.Sum(x => x.N);
         return new clsCumplimientoDto(

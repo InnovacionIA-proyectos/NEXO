@@ -44,7 +44,8 @@ public sealed class clsTeoriaConBaseDePruebaPropiaAttribute : TheoryAttribute
 }
 
 /// <summary>Una fila del DWSice de mentira. La unidad de transporte es ESTACAS salvo que la prueba diga otra.</summary>
-public sealed record clsFilaSicetacDePrueba(string Configuracion, decimal Valor, string Ruta, string Condicion, string Unidad = "ESTACAS")
+public sealed record clsFilaSicetacDePrueba(
+    string Configuracion, decimal Valor, string Ruta, string Condicion, string Unidad = "ESTACAS", string? Origen = null, string? Destino = null)
 {
     public static implicit operator clsFilaSicetacDePrueba((string Configuracion, decimal Valor, string Ruta, string Condicion) t) =>
         new(t.Configuracion, t.Valor, t.Ruta, t.Condicion);
@@ -75,11 +76,15 @@ public sealed class clsBaseDeSicetacDePrueba : IDisposable
             """);
 
         var periodo = clsPeriodoSicetac.Actual(DateTimeOffset.UtcNow);
-        foreach (var (configuracion, valor, ruta, condicion, unidad) in filas)
+        foreach (var (configuracion, valor, ruta, condicion, unidad, origenDane, destinoDane) in filas)
             Ejecutar(Cadena, "INSERT INTO dbo.tblRutasSicetac (PERIODO, CONFIGURACION, VALOR, NOMBRERUTA, NOMBRETIPOCARGA, NOMBREUNIDADTRANSPORTE, " +
-                "FECHACREACION, FECHAMODIFICACION, HORASRECORRIDO, CONDICIONCARGA, VIAESTANDAR) " +
-                $"VALUES ({periodo}, N'{configuracion}', {valor}, N'{ruta}', N'General', N'{unidad}', SYSDATETIME(), SYSDATETIME(), 10, N'{condicion}', N'SI')");
+                "FECHACREACION, FECHAMODIFICACION, HORASRECORRIDO, CONDICIONCARGA, VIAESTANDAR, ORIGEN, DESTINO) " +
+                $"VALUES ({periodo}, N'{configuracion}', {valor}, N'{ruta}', N'General', N'{unidad}', SYSDATETIME(), SYSDATETIME(), 10, N'{condicion}', N'SI', " +
+                $"{(origenDane is null ? "NULL" : $"N'{origenDane}'")}, {(destinoDane is null ? "NULL" : $"N'{destinoDane}'")})");
     }
+
+    /// <summary>Vacía la tabla: lo que se resuelva después solo puede venir de la caché.</summary>
+    public void BorrarFilas() => Ejecutar(Cadena, "DELETE FROM dbo.tblRutasSicetac");
 
     public static string ConBase(string cadena, string baseDeDatos) =>
         new SqlConnectionStringBuilder(cadena) { InitialCatalog = baseDeDatos }.ConnectionString;

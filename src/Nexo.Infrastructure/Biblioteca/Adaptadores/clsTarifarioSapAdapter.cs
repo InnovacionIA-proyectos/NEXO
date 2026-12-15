@@ -99,9 +99,14 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
             : await BuscarConZonasAsync(lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, c.Peso, municipiosOrigen, municipiosDestino, ct);
 
         // El piso SICE-TAC se compara por código DANE: el que trae la línea o, en las líneas viejas, el del municipio que se llama exactamente como su texto.
-        var sicetac = await SicetacOficialAsync(
-            c, origen, destino, c.OrigenDane ?? clsMunicipioDeLinea.DaneUnico(municipiosOrigen), c.DestinoDane ?? clsMunicipioDeLinea.DaneUnico(municipiosDestino),
-            claseContId, vehiculoId, carroceriaCod, ct);
+        // Sin los dos códigos caería al «contiene» sobre el texto, que encaja con rutas de otros municipios: si alguno de los nombres es de varios municipios no se busca.
+        var origenDane = c.OrigenDane ?? clsMunicipioDeLinea.DaneUnico(municipiosOrigen);
+        var destinoDane = c.DestinoDane ?? clsMunicipioDeLinea.DaneUnico(municipiosDestino);
+        var nombreAmbiguo = (origenDane is null || destinoDane is null)
+            && (clsMunicipioDeLinea.EsAmbiguo(municipiosOrigen) || clsMunicipioDeLinea.EsAmbiguo(municipiosDestino));
+        var sicetac = nombreAmbiguo
+            ? null
+            : await SicetacOficialAsync(c, origen, destino, origenDane, destinoDane, claseContId, vehiculoId, carroceriaCod, ct);
 
         if (candidatas.Count == 0)
             return new clsResultadoTarifarioSap(null, Vencida: false, sicetac);
@@ -113,7 +118,7 @@ public sealed class clsTarifarioSapAdapter : ITarifarioSapPort
                     t.Vigencia = vigenciaAjustada;
 
         candidatas = candidatas.OrderByDescending(t => t.Vigencia).ToList();
-        var hoy = _clock.GetUtcNow().Date;
+        var hoy = clsFechaColombia.InicioDeHoy(_clock.GetUtcNow());
         var (tarifa, vencida) = Seleccionar(c, candidatas, hoy, lineaId, claseViajeId, claseContId, vehiculoId, carroceriaCod, criterio);
         return new clsResultadoTarifarioSap(tarifa, vencida, sicetac);
     }

@@ -40,7 +40,7 @@ public class clsNormalizarLineaNegocioTests
         _ia.Setup(i => i.Habilitada(clsFuncionIa.ImportacionExcel)).Returns(true);
         ConDiccionario();
         IaResponde(Json());
-        _manejador = new(_ia.Object, _dic.Object, alias.Object, tipos.Object, vehiculos.Object, municipios.Object, usuario.Object);
+        _manejador = new(_ia.Object, _dic.Object, alias.Object, tipos.Object, vehiculos.Object, municipios.Object, usuario.Object, Mock.Of<IVehiculosNexoPort>());
     }
 
     private void ConDiccionario(params clsTerminoCliente[] terminos) =>

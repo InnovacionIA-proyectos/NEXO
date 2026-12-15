@@ -1,9 +1,12 @@
+using Nexo.Application.CasosDeUso.Biblioteca;
 using Nexo.Application.CasosDeUso.BibliotecaSapHistorico;
 using Nexo.Application.CasosDeUso.BibliotecaSapHistorico.DTOs;
+using Nexo.Application.CasosDeUso.Solicitudes.Interfaces;
 using Nexo.Application.CasosDeUso.TarifasPlaza;
 using Nexo.Application.CasosDeUso.TarifasPlaza.DTOs;
 using Nexo.Application.Common.Abstractions;
 using Nexo.Application.Common.Ports;
+using Nexo.Domain.Catalogos.Entidades;
 using Nexo.Domain.Common;
 using Nexo.Domain.Enums;
 
@@ -24,19 +27,23 @@ public sealed record clsTarifaPlazaNexoAsistenteDto(
     string? ClaseContenedor, string? RangoPeso, string? TipoVehiculo, decimal Valor, DateOnly Vigencia, string Detalles);
 
 /// <summary>Piso SICE-TAC vigente de una ruta (el mismo que usa la Mesa de Costeo).</summary>
-public sealed class clsConsultarPisoSicetacHerramienta(IPropuestaTarifaPort propuestas) : clsHerramientaBase
+public sealed class clsConsultarPisoSicetacHerramienta(IPropuestaTarifaPort propuestas, IMunicipiosRepository municipios) : clsHerramientaBase
 {
     public override string Nombre => "consultar_piso_sicetac";
 
     public override string Descripcion =>
         "Piso SICE-TAC vigente (matriz oficial del Ministerio de Transporte) de una ruta de carga, con su desglose de horas. " +
         "Origen y destino van como nombre de ciudad; si no estás seguro de cómo se llaman, búscalos antes con buscar_ciudades_dane. " +
+        "Si el nombre lo tienen varios municipios la herramienta no responde un piso: lista los candidatos y hay que repetir la consulta con origenDane y destinoDane " +
+        "(el código DANE de buscar_ciudades_dane de la ciudad que la persona escoja). " +
         "Si no devuelve valor, no hay piso para esa ruta y no debes estimar uno.";
 
     public override string EsquemaEntradaJson => """
         {"type":"object","additionalProperties":false,"required":["origen","destino"],"properties":{
           "origen":{"type":"string","description":"Ciudad de origen del viaje."},
           "destino":{"type":"string","description":"Ciudad de destino del viaje."},
+          "origenDane":{"type":"string","description":"Código DANE del origen, tal como lo devuelve buscar_ciudades_dane. Opcional; obligatorio si el nombre del origen lo tienen varios municipios."},
+          "destinoDane":{"type":"string","description":"Código DANE del destino, tal como lo devuelve buscar_ciudades_dane. Opcional; obligatorio si el nombre del destino lo tienen varios municipios."},
           "vehiculo":{"type":"string","description":"Configuración vehicular SICE-TAC, por ejemplo C2, C3, 3S2, 3S3. Opcional."},
           "carroceria":{"type":"string","description":"Tipo de carrocería, por ejemplo FURGON. Opcional."},
           "tipologia":{"type":"string","enum":["Contenedor","CargaSuelta","GranelSolido","GranelLiquido","Alimentos","Refrigerados","CargaSeca"],"description":"Tipología de la carga. Opcional."}}}
@@ -49,8 +56,17 @@ public sealed class clsConsultarPisoSicetacHerramienta(IPropuestaTarifaPort prop
         var origen = entrada.Texto("origen", requerido: true)!;
         var destino = entrada.Texto("destino", requerido: true)!;
 
+        // Cada extremo se resuelve a un código DANE: el que mande la persona o, si no, el del municipio que se llama exactamente así. Un nombre de varios
+        // municipios no se adivina ni se busca por «contiene»: se responde con los candidatos para que se escoja uno.
+        var catalogo = await municipios.ListarAsync(ct);
+        var (origenDane, motivoOrigen) = ResolverExtremo("origen", origen, entrada.Texto("origenDane"), catalogo);
+        var (destinoDane, motivoDestino) = ResolverExtremo("destino", destino, entrada.Texto("destinoDane"), catalogo);
+        if (motivoOrigen is not null || motivoDestino is not null)
+            return clsResultadoHerramienta.SinDatos("SICE-TAC (DWSice)", string.Join(" ", new[] { motivoOrigen, motivoDestino }.Where(m => m is not null)));
+
         var piso = await propuestas.PisoSicetacVigenteAsync(
-            origen, destino, entrada.Texto("vehiculo"), entrada.Enumeracion<TipologiaCarga>("tipologia"), entrada.Texto("carroceria"), ct);
+            origen, destino, entrada.Texto("vehiculo"), entrada.Enumeracion<TipologiaCarga>("tipologia"), entrada.Texto("carroceria"), ct,
+            origenDane, destinoDane);
 
         if (piso is not null)
             return clsResultadoHerramienta.Con(piso, $"SICE-TAC (DWSice), periodo {piso.Periodo}", resumen:
@@ -58,6 +74,32 @@ public sealed class clsConsultarPisoSicetacHerramienta(IPropuestaTarifaPort prop
 
         var motivo = await propuestas.MotivoSicetacNoUsadoAsync(ct);
         return clsResultadoHerramienta.SinDatos("SICE-TAC (DWSice)", motivo ?? "No hay piso SICE-TAC vigente para esa ruta y configuración.");
+    }
+
+    private const int MaxCandidatos = 10;
+
+    /// <summary>
+    /// El código DANE de un extremo y, si no se puede resolver, el motivo para el modelo. Con código enviado, tiene que estar en el catálogo. Sin código, un solo municipio con
+    /// ese nombre da su código; ninguno deja el nombre para la búsqueda por texto; varios (nombre repetido) es el motivo con los candidatos.
+    /// </summary>
+    private static (string? Dane, string? Motivo) ResolverExtremo(string cual, string texto, string? dane, IReadOnlyList<clsMunicipio> catalogo)
+    {
+        if (!string.IsNullOrWhiteSpace(dane))
+        {
+            var codigo = dane.Trim();
+            return catalogo.Any(m => string.Equals(m.CodigoDane?.Trim(), codigo, StringComparison.Ordinal))
+                ? (codigo, null)
+                : (null, $"El código DANE del {cual} ({codigo}) no está en el catálogo de municipios: búscalo con buscar_ciudades_dane.");
+        }
+
+        var candidatos = clsMunicipioDeLinea.PorNombreExacto(catalogo, texto);
+        if (!clsMunicipioDeLinea.EsAmbiguo(candidatos)) return (clsMunicipioDeLinea.DaneUnico(candidatos), null);
+
+        var lista = string.Join("; ", candidatos.DistinctBy(m => m.CodigoDane?.Trim()).Take(MaxCandidatos)
+            .Select(m => $"{m.Municipio} ({m.Departamento}, {m.Pais}) DANE {m.CodigoDane?.Trim()}"));
+        return (null,
+            $"El nombre del {cual} «{texto}» lo tienen varios municipios y no se consultó el piso para no tomar el de otra ruta. Pídele a la persona que escoja uno " +
+            $"y repite la consulta con {(cual == "origen" ? "origenDane" : "destinoDane")}. Candidatos: {lista}.");
     }
 }
 

@@ -89,8 +89,8 @@ public static class clsDependencyInjection
                 options.UseSqlServer(dwSice, sql =>
                 {
                     sql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null);
-                    // tblRutasSicetac (~2.14M filas) no tiene índices sobre los campos de filtro y NEXO no gestiona ese esquema:
-                    // el timeout alto evita el 500 en consultas lentas; el índice es una petición al equipo de datos.
+                    // tblRutasSicetac (~1.8M filas) la mantiene el equipo de datos y NEXO no gestiona ese esquema: los índices los define el DW.
+                    // El timeout alto evita el 500 en las consultas que no pueden usar un índice (texto libre con LIKE '%...%').
                     sql.CommandTimeout(90);
                 }));
         }

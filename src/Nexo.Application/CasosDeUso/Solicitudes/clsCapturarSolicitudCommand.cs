@@ -1,4 +1,5 @@
 using Nexo.Application.CasosDeUso.Catalogos.Interfaces;
+using Nexo.Application.CasosDeUso.DiccionarioCliente.Interfaces;
 using System.Globalization;
 using System.Text;
 using Nexo.Application.CasosDeUso.Solicitudes.DTOs;
@@ -57,7 +58,8 @@ public sealed class clsCapturarSolicitudCommandHandler(
     IConfiguracionesVehiculoPort vehiculosCatalogo, IAliasCatalogoPort aliasCatalogo, IVehiculosNexoPort vehiculosNexo,
     IMunicipiosRepository municipiosCatalogo, IClientesPort clientes, IClientesDwPort clientesDw,
     IPropuestaTarifaPort propuestas, IAuditoriaPort auditoria, ICurrentUserPort usuarioActual,
-    TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow, IServiceScopeFactory scopes, IEstadoDeSolicitudPort estadoDeSolicitud)
+    TimeProvider clock, IPublicadorDeMensajes publicador, IUnitOfWork uow, IServiceScopeFactory scopes, IEstadoDeSolicitudPort estadoDeSolicitud,
+    IDiccionarioClienteRepository diccionarioCliente)
     : ICommandHandler<clsCapturarSolicitudCommand, clsCapturaResultDto>
 {
     private const int UmbralCosteoDiferido = 10;
@@ -73,9 +75,11 @@ public sealed class clsCapturarSolicitudCommandHandler(
 
         var vehiculos = await vehiculosCatalogo.ListarAsync(ct);
         var vehiculosPorClave = clsResolucionDeCatalogos.IndexarVehiculosPorClave(vehiculos);
-        var aliasVehiculo = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct);
-        var aliasContenedor = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoContenedor, ct);
         var oficialidad = await Catalogos.clsOficialidadDeVehiculos.CargarAsync(vehiculosNexo, ct);
+        // El diccionario del cliente va antes que los alias generales; ante el mismo texto gana lo que el cliente definió.
+        var delCliente = await clsTraduccionDelCliente.CargarAsync(diccionarioCliente, clienteId, ct);
+        var aliasVehiculo = delCliente.AliasDeVehiculo(await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoVehiculo, ct), oficialidad);
+        var aliasContenedor = await aliasCatalogo.MapaActivoAsync(clsAliasElemento.TipoContenedor, ct);
         var carrocerias = await vehiculosNexo.ListarCatalogoDeCarroceriasAsync(ct);
 
         var municipios = await clsResolucionDeCatalogos.CargarMunicipiosAsync(
@@ -114,9 +118,10 @@ public sealed class clsCapturarSolicitudCommandHandler(
 
             // La carrocería se guarda en la línea aunque no venga vehículo; en Contenedor es siempre PORTACONTENEDORES, también en la configuración del vehículo si la línea trae uno.
             var claseViajeLinea = ParseClaseViaje(lr.ClaseViaje);
-            var carroceriaLinea = clsCarroceriaDeLinea.ParaGuardar(claseViajeLinea, lr.Carroceria, carrocerias);
+            var carroceriaRecibida = delCliente.CarroceriaDeLinea(lr.Carroceria);
+            var carroceriaLinea = clsCarroceriaDeLinea.ParaGuardar(claseViajeLinea, carroceriaRecibida, carrocerias);
             var (vehiculo, vehiculoCreado) = clsResolucionDeCatalogos.ResolverVehiculo(
-                lr.TipoVehiculo, clsCarroceriaDeLinea.EsContenedor(claseViajeLinea) ? clsCarroceriaDeLinea.Portacontenedores : lr.Carroceria,
+                lr.TipoVehiculo, clsCarroceriaDeLinea.EsContenedor(claseViajeLinea) ? clsCarroceriaDeLinea.Portacontenedores : carroceriaRecibida,
                 vehiculosPorClave, vehiculosCatalogo, aliasVehiculo, oficialidad);
             if (vehiculoCreado) vehiculosCreados++;
 

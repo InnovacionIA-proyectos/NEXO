@@ -29,6 +29,7 @@ public class clsNormalizarValoresTests
     private readonly Mock<IConfiguracionesVehiculoPort> _vehiculos = new();
     private readonly Mock<IMunicipiosRepository> _municipios = new();
     private readonly Mock<ICurrentUserPort> _usuario = new();
+    private readonly Mock<IVehiculosNexoPort> _vehiculosNexo = new();
     private clsPeticionIa? _enviada;
 
     private static clsMunicipio Muni(int id, string dane, string nombre, string departamento, string pais = "CO") =>
@@ -37,6 +38,9 @@ public class clsNormalizarValoresTests
     public clsNormalizarValoresTests()
     {
         _usuario.SetupGet(u => u.Id).Returns(Usuario);
+        _vehiculosNexo.Setup(v => v.ListarCodigosAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+            [new clsCodigoVehiculoNexo("2L2", "TURBO"), new clsCodigoVehiculoNexo("C2", "SENCILLO"), new clsCodigoVehiculoNexo("3S3", "TRACTOCAMION 3S3")]);
+        _vehiculosNexo.Setup(v => v.ListarCarroceriasOficialesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _ia.Setup(i => i.Habilitada(clsFuncionIa.ImportacionExcel)).Returns(true);
         _dic.Setup(d => d.ListarAsync(It.IsAny<Guid?>(), true, clsTerminoCliente.TipoValor, null, true, It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _alias.Setup(a => a.MapaActivoAsync(clsAliasElemento.TipoVehiculo, It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<string, string>());
@@ -60,7 +64,7 @@ public class clsNormalizarValoresTests
         IaResponde(Json()); // por defecto el modelo no elige nada
     }
 
-    private clsNormalizarValoresQueryHandler Manejador() => new(_ia.Object, _dic.Object, _alias.Object, _tipos.Object, _vehiculos.Object, _municipios.Object, _usuario.Object);
+    private clsNormalizarValoresQueryHandler Manejador() => new(_ia.Object, _dic.Object, _alias.Object, _tipos.Object, _vehiculos.Object, _municipios.Object, _usuario.Object, _vehiculosNexo.Object);
 
     private static clsValorANormalizar V(string campo, string? valor) => new(campo, valor);
 
@@ -103,6 +107,18 @@ public class clsNormalizarValoresTests
         Assert.False(r.IaUsada);
         Assert.Equal("SIN_PENDIENTES", r.MotivoSinIa);
         NoSeLlamoALaIa();
+    }
+
+    [Fact]
+    public async Task Un_termino_del_diccionario_que_apunta_a_un_vehiculo_que_no_esta_activo_se_ignora_y_sigue_el_alias()
+    {
+        ConDiccionario(Valor("Camion Grande", "tipoVehiculo", "9Z9", Cliente));
+        _alias.Setup(a => a.MapaActivoAsync(clsAliasElemento.TipoVehiculo, It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<string, string> { ["CAMION GRANDE"] = "2L2" });
+
+        var r = await Manejador().Handle(Consulta(Cliente, V("tipoVehiculo", "camion grande")));
+
+        var v = Assert.Single(r.Valores);
+        Assert.Equal(("resuelto", "2L2", "alias"), (v.Estado, v.Codigo, v.Origen));
     }
 
     [Fact]

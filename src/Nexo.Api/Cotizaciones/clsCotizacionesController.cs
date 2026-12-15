@@ -82,7 +82,8 @@ public class clsCotizacionesController(
             id, req.LineaSolicitudId, req.ValorFlete, req.ValorRetornoContenedor, req.Fuente), ct));
 
     /// <summary>
-    /// Corrige el valor de un flete manual ya agregado (modifica la misma línea). Solo en Borrador y nunca bajo el piso SICE-TAC; la fuente no se puede cambiar.
+    /// Corrige el valor de un flete ya agregado (modifica la misma línea). Solo en Borrador y nunca bajo el piso SICE-TAC. La fuente queda Manual, salvo que se envíe <c>fuente</c>
+    /// y el valor sea exactamente el de ese candidato en la propuesta de la línea (si no coincide queda Manual, sin error); la respuesta trae la fuente final.
     /// </summary>
     [HttpPut("{id:guid}/lineas/{lineaSolicitudId:guid}")]
     [Authorize(Roles = "AdminTarifas,Admin")]
@@ -93,7 +94,7 @@ public class clsCotizacionesController(
     public async Task<ActionResult<clsCotizacionDto>> EditarLinea(
         Guid id, Guid lineaSolicitudId, [FromBody] clsEditarLineaCotizacionRequest req, CancellationToken ct = default)
         => Ok(await editarLinea.Handle(new clsEditarLineaCotizacionCommand(
-            id, lineaSolicitudId, req.ValorFlete, req.ValorRetornoContenedor, req.ConfirmarSinPiso), ct));
+            id, lineaSolicitudId, req.ValorFlete, req.ValorRetornoContenedor, req.ConfirmarSinPiso, req.Fuente), ct));
 
     /// <summary>
     /// Rechaza una línea con un motivo para poder entregar el resto. Solo AdminTarifas y Admin; la línea queda <c>rechazada</c>, sin precio y sin sumar al total.

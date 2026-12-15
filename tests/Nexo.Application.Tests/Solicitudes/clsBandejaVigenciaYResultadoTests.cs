@@ -20,7 +20,7 @@ public class clsBandejaVigenciaYResultadoTests
     private readonly Mock<ISolicitudesRepository> _repo = new();
     private readonly Mock<ICurrentUserPort> _usuario = new();
 
-    private clsObtenerBandejaQueryHandler Handler() => new(_repo.Object, TimeProvider.System, _usuario.Object);
+    private clsObtenerBandejaQueryHandler Handler(TimeProvider? reloj = null) => new(_repo.Object, reloj ?? TimeProvider.System, _usuario.Object);
 
     private static clsBandejaFilaRaw Fila(DateTimeOffset? deadline, DateTimeOffset creada, ResultadoCotizacion? resultado = null) => new(
         Guid.NewGuid(), "Cliente", TipoSolicitud.Spot, EstadoSolicitud.Pendiente, deadline, 1_000_000m, 0.5m,
@@ -100,6 +100,66 @@ public class clsBandejaVigenciaYResultadoTests
         ConFilas(Fila(ahora.AddSeconds(30), ahora));
 
         Assert.Equal("vigente", Assert.Single((await Handler().Handle(Consulta())).Items).Vigencia);
+    }
+
+    private static DateTimeOffset EnColombia(int dia, int hora, int minuto) => new(2026, 12, dia, hora, minuto, 0, TimeSpan.FromHours(-5));
+
+    // La Fecha Límite se guarda como el día a las 00:00 de Colombia: ese día cuenta completo, a cualquier hora.
+    [Theory]
+    [InlineData(11, 0, 1)]
+    [InlineData(11, 12, 0)]
+    [InlineData(11, 19, 1)]
+    [InlineData(11, 23, 59)]
+    public async Task Con_Fecha_Limite_de_hoy_es_vigente_todo_el_dia_de_Colombia(int dia, int hora, int minuto)
+    {
+        var limite = EnColombia(11, 0, 0);
+        var fila = Fila(limite, creada: limite.AddDays(-2));
+        ConFilas(fila);
+        var reloj = new clsFakeTimeProvider { Fijo = EnColombia(dia, hora, minuto).ToUniversalTime() };
+
+        Assert.Equal("vigente", Assert.Single((await Handler(reloj).Handle(Consulta())).Items).Vigencia);
+        Assert.Equal(fila.Id, Assert.Single((await Handler(reloj).Handle(Consulta(vigencia: "vigente"))).Items).Id);
+        Assert.Empty((await Handler(reloj).Handle(Consulta(vigencia: "vencida"))).Items);
+    }
+
+    [Fact]
+    public async Task Al_dia_siguiente_a_las_00_01_de_Colombia_la_Fecha_Limite_de_ayer_ya_esta_vencida()
+    {
+        var limite = EnColombia(11, 0, 0);
+        var fila = Fila(limite, creada: limite.AddDays(-2));
+        ConFilas(fila);
+        var reloj = new clsFakeTimeProvider { Fijo = EnColombia(12, 0, 1).ToUniversalTime() };
+
+        Assert.Equal("vencida", Assert.Single((await Handler(reloj).Handle(Consulta())).Items).Vigencia);
+        Assert.Equal(fila.Id, Assert.Single((await Handler(reloj).Handle(Consulta(vigencia: "vencida"))).Items).Id);
+        Assert.Empty((await Handler(reloj).Handle(Consulta(vigencia: "vigente"))).Items);
+    }
+
+    [Fact]
+    public async Task Una_Fecha_Limite_guardada_con_hora_tambien_se_mide_por_dia()
+    {
+        var limite = EnColombia(11, 8, 30);
+        ConFilas(Fila(limite, creada: limite.AddDays(-2)));
+
+        var tardeDelMismoDia = new clsFakeTimeProvider { Fijo = EnColombia(11, 22, 0).ToUniversalTime() };
+        var diaSiguiente = new clsFakeTimeProvider { Fijo = EnColombia(12, 0, 1).ToUniversalTime() };
+
+        Assert.Equal("vigente", Assert.Single((await Handler(tardeDelMismoDia).Handle(Consulta())).Items).Vigencia);
+        Assert.Equal("vencida", Assert.Single((await Handler(diaSiguiente).Handle(Consulta())).Items).Vigencia);
+    }
+
+    [Theory]
+    [InlineData(EstadoSolicitud.Autocosteada)]
+    [InlineData(EstadoSolicitud.Entregada)]
+    [InlineData(EstadoSolicitud.Descartada)]
+    public async Task Sin_trabajo_pendiente_la_vigencia_sigue_siendo_no_aplica(EstadoSolicitud estado)
+    {
+        var limite = EnColombia(11, 0, 0);
+        ConFilas(Fila(limite, creada: limite.AddDays(-2)) with { Estado = estado });
+        var reloj = new clsFakeTimeProvider { Fijo = EnColombia(12, 12, 0).ToUniversalTime() };
+
+        Assert.Equal("no_aplica", Assert.Single((await Handler(reloj).Handle(Consulta())).Items).Vigencia);
+        Assert.Empty((await Handler(reloj).Handle(Consulta(vigencia: "vencida"))).Items);
     }
 
     [Fact]

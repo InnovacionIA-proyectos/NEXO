@@ -116,7 +116,8 @@ public class clsPisoDeRetornoTests
         Mock.Of<ICurrentUserPort>(), TimeProvider.System, Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
 
     private clsEditarLineaCotizacionCommandHandler Editar() => new(
-        _cotizaciones.Object, _lineas.Object, _reglas.Object, _propuestas.Object, Mock.Of<IAuditoriaPort>(), Mock.Of<ICurrentUserPort>(), Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object);
+        _cotizaciones.Object, _lineas.Object, _reglas.Object, _propuestas.Object, Mock.Of<IAuditoriaPort>(), Mock.Of<ICurrentUserPort>(), Mock.Of<IEstadoDeSolicitudPort>(), _uow.Object,
+        Mock.Of<ITarifasCosteoPort>(), TimeProvider.System);
 
     [Theory]
     [InlineData(800_000, false)]
