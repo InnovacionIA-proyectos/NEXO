@@ -729,6 +729,10 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         var periodo = await PeriodoSiceAsync(dw, ct);
         if (!clsPeriodoSicetac.EsElDelMesActual(periodo, _clock.GetUtcNow())) return null;
 
+        // Sin los dos códigos la ruta se busca por texto, y el «contiene» encaja con rutas de otros municipios: si alguno de los dos nombres es de varios
+        // municipios no se adivina y no hay piso. Un nombre que no está en el catálogo sí se busca por texto.
+        if ((origenDane is null || destinoDane is null) && await AlgunNombreAmbiguoAsync([origen, destino], ct)) return null;
+
         Func<clsDwSiceDbContext, IQueryable<clsRutaSicetacDw>> baseQ;
         string criterio;
         string claveRuta;
@@ -864,6 +868,14 @@ public sealed class clsPropuestaTarifaAdapter : IPropuestaTarifaPort, IPropuesta
         if (valor is not { } cv || !clsTarifarioSapAdapter.CodigoClaseViaje.TryGetValue(cv, out var id)) return null;
         var catalogo = await port.ListarAsync(ct);
         return catalogo.FirstOrDefault(x => x.Id == id)?.Descripcion;
+    }
+
+    /// <summary>¿Alguno de los textos es el nombre de varios municipios con códigos distintos? Solo se pregunta cuando la ruta va a buscarse por texto.</summary>
+    private async Task<bool> AlgunNombreAmbiguoAsync(IEnumerable<string> textos, CancellationToken ct)
+    {
+        using var scope = _scopes.CreateScope();
+        var catalogo = await CatalogoDeMunicipiosAsync(scope.ServiceProvider.GetRequiredService<clsNexoDbContext>(), ct);
+        return textos.Any(t => clsMunicipioDeLinea.EsAmbiguo(clsMunicipioDeLinea.PorNombreExacto(catalogo, t)));
     }
 
     /// <summary>El catálogo de municipios, cacheado; el contexto es el de quien llama (los trabajadores en paralelo traen cada uno el suyo).</summary>
