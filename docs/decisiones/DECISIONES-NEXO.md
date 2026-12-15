@@ -305,7 +305,7 @@ compartidas y reales.
 
 | Estado | Fecha | Dónde vive |
 |---|---|---|
-| Vigente · índice pendiente del equipo del DW | 2026-09-18 | `clsDwSiceDbContext`, `clsBibliotecaSicetacAdapter` |
+| Vigente · el DW creó un índice distinto del pedido | 2026-09-18 | `clsDwSiceDbContext`, `clsBibliotecaSicetacAdapter` |
 
 **Contexto.** Sin filtros, `GET /api/biblioteca-sicetac` tardaba 33 segundos en traer 3 filas. Con filtros de origen,
 destino o periodo terminaba en error por tiempo de espera. La tabla `DWSice.dbo.tblRutasSicetac` tiene unos 2,14 millones
@@ -342,10 +342,21 @@ CREATE NONCLUSTERED INDEX IX_tblRutasSicetac_Periodo
     ON dbo.tblRutasSicetac (Periodo);
 ```
 
+**Estado posterior.**
+
+- El DW no creó esos índices. Creó `IDX_tblRutasSicetac_Buscar`, cuya llave quedó
+  `(PERIODO, CONFIGURACION, NOMBRERUTA, NOMBREUNIDADTRANSPORTE, ORIGEN, DESTINO, CONDICIONCARGA)`. La tabla tiene unas 1,76 millones
+  de filas y 440 MB de datos.
+- Con esa llave, el filtro por periodo y el `MAX(PERIODO)` usan el índice. Las búsquedas por ruta (ORIGEN y DESTINO) quedan después
+  de CONFIGURACION y NOMBRERUTA, que esas consultas no filtran, y el `ORDER BY NOMBRERUTA, CONFIGURACION, ...` no coincide con el orden
+  del índice.
+- Desde NEXO, la lista de periodos se arma con un `MAX` por periodo (una búsqueda por el índice cada uno) en lugar de un `DISTINCT`
+  sobre toda la tabla. La búsqueda sin texto libre se guarda 15 minutos en memoria. El total se cuenta aparte solo cuando la página
+  se llena.
+
 **Pendiente.**
 
-- Medir los tiempos de respuesta antes y después de que el DW aplique el índice, con y sin filtros.
-- Confirmar la versión de SQL Server del DW. La paginación usa `OFFSET/FETCH`, que no existe antes de SQL Server 2012.
+- Medir los tiempos de respuesta de `GET /api/biblioteca-sicetac` y de las consultas de piso por ruta con el índice actual.
 
 ## Plan de cargue y Cubicador
 
