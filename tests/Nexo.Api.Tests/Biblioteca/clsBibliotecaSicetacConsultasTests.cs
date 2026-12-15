@@ -20,12 +20,26 @@ public class clsBibliotecaSicetacConsultasTests
         scope.ServiceProvider.GetRequiredService<IBibliotecaSicetacPort>()
             .BuscarAsync(null, null, null, null, null, null, null, top, page, origen, destino);
 
-    /// <summary>Una ruta cualquiera del periodo más reciente: sus códigos de origen y destino tal como los guarda la matriz.</summary>
-    private static (string Origen, string Destino, int Filas) UnaRuta(clsDwSiceDbContext dw, int periodo)
+    private const int MinimoDeFilas = 11, MaximoDeFilas = 199;
+    private static (string Origen, string Destino, int Filas)? _ruta;
+
+    /// <summary>
+    /// Una ruta del periodo más reciente que ocupa más de una página de 10 y cabe en una de 200, con sus códigos de origen y destino tal como los guarda la
+    /// matriz. Se elige por tamaño y no por Id: las rutas crecen con cada carga y la primera por Id podía dejar de caber en la página.
+    /// </summary>
+    private static (string Origen, string Destino, int Filas) UnaRuta(clsDwSiceDbContext dw)
     {
-        var fila = dw.RutasSicetac.Where(r => r.Periodo == periodo && r.Origen != null && r.Destino != null).OrderBy(r => r.Id).First();
-        var filas = dw.RutasSicetac.Count(r => r.Periodo == periodo && r.Origen == fila.Origen && r.Destino == fila.Destino);
-        return (fila.Origen!, fila.Destino!, filas);
+        if (_ruta is { } elegida) return elegida;
+        var periodo = dw.RutasSicetac.Where(r => r.Periodo > 0).Max(r => r.Periodo);
+        var candidata = dw.RutasSicetac
+            .Where(r => r.Periodo == periodo && r.Origen != null && r.Destino != null)
+            .GroupBy(r => new { r.Origen, r.Destino })
+            .Select(g => new { g.Key.Origen, g.Key.Destino, Filas = g.Count() })
+            .Where(g => g.Filas >= MinimoDeFilas && g.Filas <= MaximoDeFilas)
+            .OrderBy(g => g.Origen).ThenBy(g => g.Destino)
+            .First();
+        _ruta = (candidata.Origen!, candidata.Destino!, candidata.Filas);
+        return _ruta.Value;
     }
 
     [Fact]
@@ -46,9 +60,7 @@ public class clsBibliotecaSicetacConsultasTests
     {
         using var scope = _fx.Factory.Services.CreateScope();
         var dw = scope.ServiceProvider.GetRequiredService<clsDwSiceDbContext>();
-        var periodo = dw.RutasSicetac.Where(r => r.Periodo > 0).Max(r => r.Periodo);
-        var ruta = UnaRuta(dw, periodo);
-        Assert.True(ruta.Filas < 200, "La ruta de prueba no cabe en una página de 200: elegir otra.");
+        var ruta = UnaRuta(dw);
 
         var resultado = await Buscar(scope, ruta.Origen, ruta.Destino, top: 200);
 
@@ -62,17 +74,19 @@ public class clsBibliotecaSicetacConsultasTests
     {
         using var scope = _fx.Factory.Services.CreateScope();
         var dw = scope.ServiceProvider.GetRequiredService<clsDwSiceDbContext>();
-        var periodo = dw.RutasSicetac.Where(r => r.Periodo > 0).Max(r => r.Periodo);
-        var ruta = UnaRuta(dw, periodo);
-        Assert.True(ruta.Filas > 10, "La ruta de prueba tiene 10 filas o menos: elegir otra.");
+        var ruta = UnaRuta(dw);
 
         var primera = await Buscar(scope, ruta.Origen, ruta.Destino, top: 10);
         var segunda = await Buscar(scope, ruta.Origen, ruta.Destino, top: 10, page: 2);
+        var completa = await Buscar(scope, ruta.Origen, ruta.Destino, top: 200);
 
         Assert.Equal(ruta.Filas, primera.Total);
         Assert.Equal(10, primera.Items.Count);
         Assert.Equal(ruta.Filas, segunda.Total);
-        Assert.Empty(primera.Items.Select(i => i.Id).Intersect(segunda.Items.Select(i => i.Id)));
+        // Cada página es una consulta aparte: juntas deben dar exactamente las primeras 20 filas de la lista completa, sin repetir ni saltar ninguna.
+        Assert.Equal(
+            completa.Items.Take(20).Select(i => i.Id),
+            primera.Items.Concat(segunda.Items).Select(i => i.Id));
     }
 
     [Fact]
@@ -80,8 +94,7 @@ public class clsBibliotecaSicetacConsultasTests
     {
         using var scope = _fx.Factory.Services.CreateScope();
         var dw = scope.ServiceProvider.GetRequiredService<clsDwSiceDbContext>();
-        var periodo = dw.RutasSicetac.Where(r => r.Periodo > 0).Max(r => r.Periodo);
-        var ruta = UnaRuta(dw, periodo);
+        var ruta = UnaRuta(dw);
 
         var a = await Buscar(scope, ruta.Origen, ruta.Destino, top: 50);
         var b = await Buscar(scope, ruta.Origen, ruta.Destino, top: 50);

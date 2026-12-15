@@ -82,7 +82,9 @@ public sealed class clsBibliotecaSicetacAdapter(clsDwSiceDbContext dw, IMemoryCa
         // DWSice corre en compatibility level 100 (SQL 2008): no soporta el OFFSET/FETCH que genera Skip().Take().
         // Se usa Take(page*top) (TOP) y el Skip se aplica en memoria; MaxTop acota el costo.
         var candidatos = await query
-            .OrderBy(r => r.NombreRuta).ThenBy(r => r.Configuracion).ThenBy(r => r.NombreUnidadTransporte)
+            // El Id desempata: varias filas de una ruta comparten ruta, configuración y unidad (cambian en tipo de carga o condición), y sin un orden total
+            // cada página, que es una consulta aparte, podía devolver esos empates en otro orden y repetir o saltarse filas.
+            .OrderBy(r => r.NombreRuta).ThenBy(r => r.Configuracion).ThenBy(r => r.NombreUnidadTransporte).ThenBy(r => r.Id)
             .Take(page * top)
             .Select(r => new clsRutaSicetacItemDto(
                 r.Id, r.Periodo, r.NombreRuta, r.Origen, r.Destino,
