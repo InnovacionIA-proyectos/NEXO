@@ -35,8 +35,8 @@ public class clsObtenerCosteoLicitacionGrandeTests
         var reglas = new Mock<IClavesSoloSicetacPort>();
         reglas.Setup(r => r.ClavesRutaVehiculoAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<string>());
 
-        _tarifas.Setup(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Returns<string, string, string?, TipologiaCarga?, string?, CancellationToken>((o, d, v, _, _, _) => Task.FromResult<clsPisoSicetacDto?>(Piso(o, d, v)));
+        _tarifas.Setup(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns<string, string, string?, TipologiaCarga?, string?, string?, string?, CancellationToken>((o, d, v, _, _, _, _, _) => Task.FromResult<clsPisoSicetacDto?>(Piso(o, d, v)));
         _tarifas.Setup(t => t.HistoricasSugeridasAsync(It.IsAny<IReadOnlyCollection<(Guid, TipologiaCarga?)>>(), It.IsAny<DateTimeOffset>(), 5, It.IsAny<CancellationToken>()))
             .Returns<IReadOnlyCollection<(Guid RutaId, TipologiaCarga? Tipologia)>, DateTimeOffset, int, CancellationToken>((claves, _, _, _) =>
                 Task.FromResult<IReadOnlyDictionary<(Guid, TipologiaCarga?), IReadOnlyList<clsHistoricaSugeridaDto>>>(
@@ -73,7 +73,7 @@ public class clsObtenerCosteoLicitacionGrandeTests
         Assert.Equal(400, dto.Lineas.Count);
         // El piso depende de ruta, vehículo (el mismo en todas) y tipología.
         var combinaciones = solicitud.Lineas.Select(l => (l.RutaId, l.Tipologia)).Distinct().Count();
-        _tarifas.Verify(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+        _tarifas.Verify(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Exactly(combinaciones));
         _tarifas.Verify(t => t.HistoricasSugeridasAsync(It.IsAny<IReadOnlyCollection<(Guid, TipologiaCarga?)>>(), It.IsAny<DateTimeOffset>(), 5, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -106,7 +106,7 @@ public class clsObtenerCosteoLicitacionGrandeTests
         var linea = Assert.Single(dto.Lineas);
         Assert.Null(linea.PisoSicetac);
         Assert.Empty(linea.Historicas);
-        _tarifas.Verify(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _tarifas.Verify(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         _tarifas.Verify(t => t.HistoricasSugeridasAsync(It.IsAny<IReadOnlyCollection<(Guid, TipologiaCarga?)>>(), It.IsAny<DateTimeOffset>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

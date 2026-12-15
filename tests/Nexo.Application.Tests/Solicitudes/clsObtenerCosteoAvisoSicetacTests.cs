@@ -77,7 +77,7 @@ public class clsObtenerCosteoAvisoSicetacTests
     public async Task Sin_piso_por_periodo_desactualizado_el_costeo_trae_el_aviso()
     {
         var tarifas = new Mock<ITarifasCosteoPort>();
-        tarifas.Setup(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        tarifas.Setup(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((clsPisoSicetacDto?)null);
         tarifas.Setup(t => t.MotivoSicetacNoUsadoAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Motivo);
 
@@ -91,7 +91,7 @@ public class clsObtenerCosteoAvisoSicetacTests
     public async Task Con_piso_no_hay_aviso_y_ni_se_pregunta_por_el_motivo()
     {
         var tarifas = new Mock<ITarifasCosteoPort>();
-        tarifas.Setup(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        tarifas.Setup(t => t.PisoVigenteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new clsPisoSicetacDto(Guid.Empty, 5_000_000m, 90_000m, 8m, 202610, "vigente", "3S3", "General", "FURGON", "CARGADO"));
 
         var dto = await Handler(tarifas).Handle(new clsObtenerCosteoQuery(SolicitudId));

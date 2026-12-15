@@ -93,7 +93,7 @@ public class clsHerramientasDelAsistenteTests
     private void ConDatos()
     {
         _propuestas.Setup(p => p.PisoSicetacVigenteAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<string?>()))
             .ReturnsAsync(new clsPisoSicetacVigenteDto(202610, 2_900_000m, 12_000m, 8m, "3S3", "General", "Tractocamión", "CARGADO"));
         _propuestas.Setup(p => p.EstimarAprovisionamientoAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -121,7 +121,7 @@ public class clsHerramientasDelAsistenteTests
     private void SinDatos()
     {
         _propuestas.Setup(p => p.PisoSicetacVigenteAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<string?>()))
             .ReturnsAsync((clsPisoSicetacVigenteDto?)null);
         _propuestas.Setup(p => p.EstimarAprovisionamientoAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -287,7 +287,7 @@ public class clsHerramientasDelAsistenteTests
     {
         var caida = new clsServiceUnavailableException("DW_NO_CONFIGURADO", "sin conexión");
         _propuestas.Setup(p => p.PisoSicetacVigenteAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<TipologiaCarga?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<string?>()))
             .ThrowsAsync(caida);
         _propuestas.Setup(p => p.EstimarAprovisionamientoAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -364,7 +364,7 @@ public class clsHerramientasDelAsistenteTests
         Assert.Equal("SICE-TAC (DWSice), periodo 202610", r.Fuente);
         Assert.Equal(2_900_000m, ((clsPisoSicetacVigenteDto)r.Valor!).ValorPiso);
         _propuestas.Verify(p => p.PisoSicetacVigenteAsync(
-            "Medellín", "Bogotá", "3S3", TipologiaCarga.Contenedor, "FURGON", It.IsAny<CancellationToken>()), Times.Once);
+            "Medellín", "Bogotá", "3S3", TipologiaCarga.Contenedor, "FURGON", It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<string?>()), Times.Once);
     }
 
     [Fact]
