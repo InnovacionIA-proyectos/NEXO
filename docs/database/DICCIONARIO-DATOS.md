@@ -572,8 +572,8 @@ Qué guarda cada una de las 47 tablas de la base de NEXO, qué significa cada co
 **FK entrantes:** `tbl_cotizacion_conexos.ServicioConexoId` (NO ACTION); `tbl_servicios_conexos_zonas.ServicioConexoId` (ON DELETE CASCADE).
 
 **De dónde salen los datos:**
-- Carga inicial: `database/seeder/servicios_conexos.csv` (1.336 filas).
-- `OrigenMunicipioId` (S9-HU-15.12): ligado en las 8 tarifas de almacenamiento por ciudad y en las 21 de ITR, por la ciudad del puerto. El acompañamiento se liga en la parte 2 de la issue; el precinto no lleva municipio. Las bases existentes se actualizaron con `database/scripts/S9-HU-15.12_municipio_servicios_conexos.sql`.
+- Carga inicial: `database/seeder/servicios_conexos.csv` (1.345 filas).
+- `OrigenMunicipioId` (S9-HU-15.12): ligado en las 8 tarifas de almacenamiento por ciudad y en las 21 de ITR, por la ciudad del puerto. El acompañamiento se ligó el 23-dic-2026: las 1.310 tarifas tienen municipio o zona en las dos puntas; el precinto no lleva municipio. Las bases existentes se actualizaron con `database/scripts/S9-HU-15.12_municipio_servicios_conexos.sql`.
 - Servicios de región: «Eje Cafetero» y las rutas de acompañamiento que salen de «Cali - Yumbo» y «Cali - Yumbo - Palmira» no llevan municipio de origen; sus zonas SAP están en `tbl_servicios_conexos_zonas`. Cada uno es una sola fila con un solo precio.
 - CRUD e importación desde Excel en `/api/servicios-conexos`; cada cambio queda en `tbl_audit_log`.
 
