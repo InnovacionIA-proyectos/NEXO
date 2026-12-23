@@ -117,7 +117,7 @@ d21e649f-179c-417c-8eec-f78cc3f6f416,AVT_AUTO,Acompañante vehicular total en au
 4ec90367-938b-416a-9d6b-894cfcfc7b4d,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,BARRANQUILLA,1006,126,NO APLICA,NO APLICA,NO APLICA,Por unidad,2050000.00,,2026-12-31,1
 0a2c5693-5bfb-4e33-9196-00244b6e3e66,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,"BOGOTA, D.C.",1006,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1080000.00,,2026-12-31,1
 f364a19c-814a-498f-a958-57cebf0c130a,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,BUCARAMANGA,1006,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1920000.00,,2026-12-31,1
-00dff86f-20c9-4b79-b2b4-1ac30eb3317e,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,GRANADA,1006,495,NO APLICA,NO APLICA,NO APLICA,Por unidad,1970000.00,,2026-12-31,1
+00dff86f-20c9-4b79-b2b4-1ac30eb3317e,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,GRANADA,1006,698,NO APLICA,NO APLICA,NO APLICA,Por unidad,1970000.00,,2026-12-31,1
 d398e907-2ffc-45de-b80f-52aafd54ef8e,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,CARTAGENA DE INDIAS,1006,150,NO APLICA,NO APLICA,NO APLICA,Por unidad,2050000.00,,2026-12-31,1
 e29be603-20bc-4035-a5f7-bfab5411afa2,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,IBAGUE,1006,959,NO APLICA,NO APLICA,NO APLICA,Por unidad,950000.00,,2026-12-31,1
 2d216376-e67e-41aa-a6ff-511535df0bd9,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALI,MONTERIA,1006,429,NO APLICA,NO APLICA,NO APLICA,Por unidad,1930000.00,,2026-12-31,1
@@ -481,7 +481,7 @@ b3e62a89-9699-4112-b8ac-976615de9fb4,AVT_MOTO,Acompañante vehicular total en mo
 c575f5d3-b087-4ca4-bd59-6ccff1bece06,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,BARRANQUILLA,1006,126,NO APLICA,NO APLICA,NO APLICA,Por unidad,1950000.00,,2026-12-31,1
 e87aa8b2-5831-43d5-b36d-4481b662b895,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,"BOGOTA, D.C.",1006,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,980000.00,,2026-12-31,1
 bbd146db-d2f0-497c-bf5a-d3b88f6dbfa4,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,BUCARAMANGA,1006,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1820000.00,,2026-12-31,1
-ca447c17-cb7f-4fcf-a212-7d728924284d,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,GRANADA,1006,495,NO APLICA,NO APLICA,NO APLICA,Por unidad,1870000.00,,2026-12-31,1
+ca447c17-cb7f-4fcf-a212-7d728924284d,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,GRANADA,1006,698,NO APLICA,NO APLICA,NO APLICA,Por unidad,1870000.00,,2026-12-31,1
 f885f78a-9c20-4da3-a31a-174c64484447,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,CARTAGENA DE INDIAS,1006,150,NO APLICA,NO APLICA,NO APLICA,Por unidad,1950000.00,,2026-12-31,1
 58a68b9b-3cd6-493b-af79-0dc8a1536463,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,IBAGUE,1006,959,NO APLICA,NO APLICA,NO APLICA,Por unidad,850000.00,,2026-12-31,1
 90b461e1-ed87-4986-bced-ac710e608b9b,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALI,MONTERIA,1006,429,NO APLICA,NO APLICA,NO APLICA,Por unidad,1830000.00,,2026-12-31,1
@@ -845,7 +845,7 @@ fa22691a-bee6-4285-afd8-11490b34de5f,AVT_MOTO_ARMADA,Acompañante vehicular tota
 022034e3-eed2-4d70-8e71-175a5b8b9b19,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,BARRANQUILLA,1006,126,NO APLICA,NO APLICA,NO APLICA,Por unidad,2106000.00,,2026-12-31,1
 f6f6c27e-fea0-4e0d-869f-ee20d0739195,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,"BOGOTA, D.C.",1006,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1058400.00,,2026-12-31,1
 9536a9e4-b7f3-44aa-a127-f7915a515caa,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,BUCARAMANGA,1006,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1965600.00,,2026-12-31,1
-260ca827-ebb2-4e40-997f-dbc383460270,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,GRANADA,1006,495,NO APLICA,NO APLICA,NO APLICA,Por unidad,2019600.00,,2026-12-31,1
+260ca827-ebb2-4e40-997f-dbc383460270,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,GRANADA,1006,698,NO APLICA,NO APLICA,NO APLICA,Por unidad,2019600.00,,2026-12-31,1
 5b797f49-685a-4465-aa91-b1468f712418,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,CARTAGENA DE INDIAS,1006,150,NO APLICA,NO APLICA,NO APLICA,Por unidad,2106000.00,,2026-12-31,1
 4910c378-bdf0-4279-8369-a47b6fa2da78,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,IBAGUE,1006,959,NO APLICA,NO APLICA,NO APLICA,Por unidad,918000.00,,2026-12-31,1
 c967f82d-4f11-4d32-a539-73a487f36a17,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALI,MONTERIA,1006,429,NO APLICA,NO APLICA,NO APLICA,Por unidad,1976400.00,,2026-12-31,1
