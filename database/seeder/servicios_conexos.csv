@@ -134,7 +134,7 @@ df8727ce-869c-4530-a02b-4474daa7d31a,AVT_AUTO,Acompañante vehicular total en au
 d0a76e9c-fa69-4936-9aef-66971bd977ea,AVT_AUTO,Acompañante vehicular total en auto,adicional,Cali - Yumbo,VALLEDUPAR,,404,NO APLICA,NO APLICA,NO APLICA,Por unidad,2030000.00,,2026-12-31,1
 a87ba3ee-f9a8-4c42-9fdc-b14f1f9c3c2b,AVT_AUTO,Acompañante vehicular total en auto,adicional,CALOTO,TOCANCIPA,370,559,NO APLICA,NO APLICA,NO APLICA,Por unidad,1560000.00,,2026-12-31,1
 5122e791-169c-44f1-b20e-213802e17358,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,"BOGOTA, D.C.",150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1800000.00,,2026-12-31,1
-01395e8e-fb68-4643-927f-9346867f488c,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Bogota X Manizalez,150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1950000.00,,2026-12-31,1
+01395e8e-fb68-4643-927f-9346867f488c,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,"BOGOTA, D.C. (por Manizales)",150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1950000.00,,2026-12-31,1
 83c509f5-499f-4573-86ee-d640369e5a73,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,FUNZA,150,487,NO APLICA,NO APLICA,NO APLICA,Por unidad,1820000.00,,2026-12-31,1
 2bcb3e27-14c3-4e4c-bda9-ff15d12a2782,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,MOSQUERA,150,516,NO APLICA,NO APLICA,NO APLICA,Por unidad,1820000.00,,2026-12-31,1
 e45aa58a-5c87-4357-8023-667374124b92,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,BOSCONIA,150,409,NO APLICA,NO APLICA,NO APLICA,Por unidad,950000.00,,2026-12-31,1
@@ -151,18 +151,18 @@ abe562e6-0c82-4238-b062-1e6b48d41b69,AVT_AUTO,Acompañante vehicular total en au
 7504c4d7-bb09-40d5-b832-267e2b6e1134,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,SABANETA,150,87,NO APLICA,NO APLICA,NO APLICA,Por unidad,1260000.00,,2026-12-31,1
 03d6c045-378d-40ea-9ed1-eb3f388a2c7e,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Oriente Antioqueño,150,,NO APLICA,NO APLICA,NO APLICA,Por unidad,1210000.00,,2026-12-31,1
 25190015-284b-42c9-b3ce-42f7edee3c89,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,PEREIRA,150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1760000.00,,2026-12-31,1
-f5020d93-0bc8-4c12-af84-54dfa3f5825b,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Pereira - Bta,150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1980000.00,,2026-12-31,1
+f5020d93-0bc8-4c12-af84-54dfa3f5825b,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,PEREIRA (por Bogotá),150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1980000.00,,2026-12-31,1
 5315be47-6a48-4852-ae3b-c1903dc9e523,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Rioclaro,150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1290000.00,,2026-12-31,1
-92fcc6ec-7ba8-422c-be0b-d106491d209c,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Rioclaro(Troncal),150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1490000.00,,2026-12-31,1
+92fcc6ec-7ba8-422c-be0b-d106491d209c,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Rioclaro (por la Troncal),150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1490000.00,,2026-12-31,1
 3bbd1168-e63a-4e1e-9cd7-de014fd61803,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,EL BAGRE,150,45,NO APLICA,NO APLICA,NO APLICA,Por unidad,1150000.00,,2026-12-31,1
-4abad0dc-a3d9-40d2-aeda-c45a5dd42743,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Duitama (X Bogota ),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2300000.00,,2026-12-31,1
-58f9543d-6eed-479f-b5ae-900a64c62310,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Duitama (X Bucaramanga),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2050000.00,,2026-12-31,1
+4abad0dc-a3d9-40d2-aeda-c45a5dd42743,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,DUITAMA (por Bogotá),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2300000.00,,2026-12-31,1
+58f9543d-6eed-479f-b5ae-900a64c62310,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,DUITAMA (por Bucaramanga),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2050000.00,,2026-12-31,1
 745b55f6-92e4-4724-a306-ce525b0bfd4f,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,FLORENCIA,150,346,NO APLICA,NO APLICA,NO APLICA,Por unidad,2450000.00,,2026-12-31,1
 c32f62d3-c34b-474a-8a69-66e0d2ac8fef,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,GIRON,150,881,NO APLICA,NO APLICA,NO APLICA,Por unidad,1780000.00,,2026-12-31,1
 b89a5000-a585-4b25-9415-2b0087645787,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,MOCOA,150,1074,NO APLICA,NO APLICA,NO APLICA,Por unidad,3160000.00,,2026-12-31,1
 b1e93a0b-6c71-4033-a9c9-2ef2ebc72bb9,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,QUIBDO,150,575,NO APLICA,NO APLICA,NO APLICA,Por unidad,3030000.00,,2026-12-31,1
 f4a85ba2-a014-458f-8461-bfd311a53f48,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,RIOHACHA,150,642,NO APLICA,NO APLICA,NO APLICA,Por unidad,1580000.00,,2026-12-31,1
-e3b42b7f-ff53-48f5-8558-3f3074231f3d,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,Yopal (X Bogota),150,1055,NO APLICA,NO APLICA,NO APLICA,Por unidad,2700000.00,,2026-12-31,1
+e3b42b7f-ff53-48f5-8558-3f3074231f3d,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,YOPAL (por Bogotá),150,1055,NO APLICA,NO APLICA,NO APLICA,Por unidad,2700000.00,,2026-12-31,1
 9a4360dc-8339-4597-83e0-086588f00f40,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,ITAGUI,150,59,NO APLICA,NO APLICA,NO APLICA,Por unidad,1400000.00,,2026-12-31,1
 9cb16c01-a6dc-40c8-851b-85e5fdb56831,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,ZIPAQUIRA,150,574,NO APLICA,NO APLICA,NO APLICA,Por unidad,2050000.00,,2026-12-31,1
 899d582d-6286-4c7b-afa9-b53a07589036,AVT_AUTO,Acompañante vehicular total en auto,adicional,CARTAGENA DE INDIAS,MARINILLA,150,69,NO APLICA,NO APLICA,NO APLICA,Por unidad,1250000.00,,2026-12-31,1
@@ -182,7 +182,7 @@ aa8f62e2-23e9-4606-aba6-e43365136a84,AVT_AUTO,Acompañante vehicular total en au
 ef13bb44-852f-4e0b-bb0d-4de4892228fc,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,"BOGOTA, D.C.",780,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1320000.00,,2026-12-31,1
 7cd770eb-c6a2-4cb2-a4e3-4c503bacab61,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,CALI,780,1006,NO APLICA,NO APLICA,NO APLICA,Por unidad,1920000.00,,2026-12-31,1
 fd8b0095-6aae-4828-b209-98fa4b2cb65d,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,MEDELLIN,780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1390000.00,,2026-12-31,1
-a394c524-c193-4899-9f1a-db7ae713a60d,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,Medellin X Bta-Mzal,780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1850000.00,,2026-12-31,1
+a394c524-c193-4899-9f1a-db7ae713a60d,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,MEDELLIN (por Bogotá y Manizales),780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1850000.00,,2026-12-31,1
 b9fa3c18-9a26-4739-a967-1115faa8c53b,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,IPIALES,780,743,NO APLICA,NO APLICA,NO APLICA,Por unidad,2990000.00,,2026-12-31,1
 205ad4d4-72d4-45de-b31c-3aa1c2dc204e,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,PEREIRA,780,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1630000.00,,2026-12-31,1
 47f7b485-47aa-4292-87cd-2fc4ff3b1390,AVT_AUTO,Acompañante vehicular total en auto,adicional,CUCUTA,VALLEDUPAR,780,404,NO APLICA,NO APLICA,NO APLICA,Por unidad,990000.00,,2026-12-31,1
@@ -266,7 +266,7 @@ dafce6d9-51ed-4d66-a530-64bbb32db63e,AVT_AUTO,Acompañante vehicular total en au
 1e4a4eba-47e3-4721-b59d-65ca4471f90f,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,BARRANQUILLA,1,126,NO APLICA,NO APLICA,NO APLICA,Por unidad,1350000.00,,2026-12-31,1
 4594ad2e-cc5e-4931-be10-568238f33df0,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Bmangaxmzalesy Bta,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1550000.00,,2026-12-31,1
 4ab41c0a-bcb6-4563-8d76-6cf013c51406,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,"BOGOTA, D.C.",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1020000.00,,2026-12-31,1
-7b565de5-7b79-40ab-93b8-14d942054f6d,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Bogota(Linea),1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1700000.00,,2026-12-31,1
+7b565de5-7b79-40ab-93b8-14d942054f6d,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,"BOGOTA, D.C. (por La Línea)",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1700000.00,,2026-12-31,1
 4a944347-ea4a-4043-925a-77bb79520d40,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,BOSCONIA,1,409,NO APLICA,NO APLICA,NO APLICA,Por unidad,1050000.00,,2026-12-31,1
 70ee23e0-90b0-4ae8-a641-6c7657d734b0,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,BUCARAMANGA,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1050000.00,,2026-12-31,1
 87223edd-feb4-4e38-a0f3-4808f3cc98ae,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Bucaramanga X Mzles Bta,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1650000.00,,2026-12-31,1
@@ -278,9 +278,9 @@ de46f74d-d1cc-4b4c-a029-af19f2542310,AVT_AUTO,Acompañante vehicular total en au
 62c3de3a-427b-4512-ae08-2b5b61554746,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,CARTAGO,1,1018,NO APLICA,NO APLICA,NO APLICA,Por unidad,650000.00,,2026-12-31,1
 a13f6d05-f7a9-4aba-b1c0-deba1e3c8a4b,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,CAUCASIA,1,35,NO APLICA,NO APLICA,NO APLICA,Por unidad,700000.00,,2026-12-31,1
 448fbc3b-465a-406c-b7a9-fc2d7305532c,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,CUCUTA,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1350000.00,,2026-12-31,1
-46a16ea8-9e3a-48da-abd6-954f502c473b,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Cucuta x Manizalez,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1750000.00,,2026-12-31,1
-7f8aa083-a51b-47f0-97b7-b30533cd0b58,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Cucuta x La Linea Bogotá - Tunja,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,2060000.00,,2026-12-31,1
-c7ff1442-dc29-4afd-a316-88f34e50de63,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Cucuta x Bogotá - Tunja,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1900000.00,,2026-12-31,1
+46a16ea8-9e3a-48da-abd6-954f502c473b,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,CUCUTA (por Manizales),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1750000.00,,2026-12-31,1
+7f8aa083-a51b-47f0-97b7-b30533cd0b58,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,CUCUTA (por La Línea y Bogotá - Tunja),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,2060000.00,,2026-12-31,1
+c7ff1442-dc29-4afd-a316-88f34e50de63,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,CUCUTA (por Bogotá - Tunja),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1900000.00,,2026-12-31,1
 d904dc5c-7307-4c83-8302-2c71fba07047,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,PLANETA RICA,1,444,NO APLICA,NO APLICA,NO APLICA,Por unidad,650000.00,,2026-12-31,1
 8fce03aa-3ed4-4ce8-aa41-4547315a22ec,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Puerto Belgica,1,25,NO APLICA,NO APLICA,NO APLICA,Por unidad,520000.00,,2026-12-31,1
 99875a1b-ed0f-4c2f-9a62-d6f810a9e8e0,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,HONDA,1,980,NO APLICA,NO APLICA,NO APLICA,Por unidad,750000.00,,2026-12-31,1
@@ -296,7 +296,7 @@ ab364022-888c-4672-985f-39fe7502b8e0,AVT_AUTO,Acompañante vehicular total en au
 671cc45d-5d50-463b-92b8-892ec71bf73b,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,MAGANGUE,1,166,NO APLICA,NO APLICA,NO APLICA,Por unidad,760000.00,,2026-12-31,1
 b43fae9f-722e-4076-9118-399e743a3a16,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,MONTERIA,1,429,NO APLICA,NO APLICA,NO APLICA,Por unidad,790000.00,,2026-12-31,1
 1b856e7a-385e-4663-a4b9-50ccea826630,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,NEIVA,1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1450000.00,,2026-12-31,1
-d7b9e2be-682f-4dc4-98c7-d5d533afe2d6,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Neiva Als La Linea,1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1550000.00,,2026-12-31,1
+d7b9e2be-682f-4dc4-98c7-d5d533afe2d6,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,NEIVA (por La Línea),1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1550000.00,,2026-12-31,1
 e850dc8f-abdf-4f79-ac1f-998f63d91d14,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,PAILITAS,1,420,NO APLICA,NO APLICA,NO APLICA,Por unidad,980000.00,,2026-12-31,1
 acad2a8f-99c3-417a-a839-986bfd66460e,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,PARAGUACHON,1,3803,NO APLICA,NO APLICA,NO APLICA,Por unidad,1650000.00,,2026-12-31,1
 a0066768-b84b-49c7-9cbd-0515c5d46080,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,PASTO,1,716,NO APLICA,NO APLICA,NO APLICA,Por unidad,1690000.00,,2026-12-31,1
@@ -306,7 +306,7 @@ b525b66c-ce6c-4f3c-8808-a4902589cfde,AVT_AUTO,Acompañante vehicular total en au
 6e086123-2153-4837-8de3-5d4d2ffdf677,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,PUERTO BERRIO,1,80,NO APLICA,NO APLICA,NO APLICA,Por unidad,650000.00,,2026-12-31,1
 d6616add-231c-40f0-9fea-27ec753a4b98,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,SANTA MARTA,1,657,NO APLICA,NO APLICA,NO APLICA,Por unidad,1450000.00,,2026-12-31,1
 e12e011b-4e2e-4f05-b3db-d3443b65975a,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,SINCELEJO,1,933,NO APLICA,NO APLICA,NO APLICA,Por unidad,720000.00,,2026-12-31,1
-c7cf94f6-01a6-46d3-85f5-aa988e956eb9,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,Bogota X Mzales,1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1080000.00,,2026-12-31,1
+c7cf94f6-01a6-46d3-85f5-aa988e956eb9,AVT_AUTO,Acompañante vehicular total en auto,adicional,MEDELLIN,"BOGOTA, D.C. (por Manizales)",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1080000.00,,2026-12-31,1
 b89b5f0b-a072-419e-94bf-1cf49bc8273b,AVT_AUTO,Acompañante vehicular total en auto,adicional,NEIVA,CARTAGENA DE INDIAS,605,150,NO APLICA,NO APLICA,NO APLICA,Por unidad,1970000.00,,2026-12-31,1
 507581ef-0436-4dc7-897d-3b970fdda996,AVT_AUTO,Acompañante vehicular total en auto,adicional,PARAGUACHON,"BOGOTA, D.C.",3803,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,2210000.00,,2026-12-31,1
 a57c6f87-0b4c-4a02-889b-a91d6dea7eb5,AVT_AUTO,Acompañante vehicular total en auto,adicional,PARAGUACHON,IPIALES,3803,743,NO APLICA,NO APLICA,NO APLICA,Por unidad,3750000.00,,2026-12-31,1
@@ -498,7 +498,7 @@ ae9623b6-7d8d-41ee-a907-fcbd54ca3f9f,AVT_MOTO,Acompañante vehicular total en mo
 8a0feca3-6e45-4399-bf09-27356be07865,AVT_MOTO,Acompañante vehicular total en moto,adicional,Cali - Yumbo,VALLEDUPAR,,404,NO APLICA,NO APLICA,NO APLICA,Por unidad,1930000.00,,2026-12-31,1
 ac17e637-7dae-4061-b803-d5facd6246da,AVT_MOTO,Acompañante vehicular total en moto,adicional,CALOTO,TOCANCIPA,370,559,NO APLICA,NO APLICA,NO APLICA,Por unidad,1460000.00,,2026-12-31,1
 5a8e3bfe-1aaf-4fca-b7c5-cca082e78920,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,"BOGOTA, D.C.",150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1700000.00,,2026-12-31,1
-12c7850a-5c22-425b-b236-235c90e27025,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Bogota X Manizalez,150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1850000.00,,2026-12-31,1
+12c7850a-5c22-425b-b236-235c90e27025,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,"BOGOTA, D.C. (por Manizales)",150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1850000.00,,2026-12-31,1
 7b9706de-352f-4717-af15-be173c13e316,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,FUNZA,150,487,NO APLICA,NO APLICA,NO APLICA,Por unidad,1720000.00,,2026-12-31,1
 508fdb95-00b8-4072-8aef-95f9471fc4f2,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,MOSQUERA,150,516,NO APLICA,NO APLICA,NO APLICA,Por unidad,1720000.00,,2026-12-31,1
 e21c90e8-a121-4346-bf2b-72ef042aa5ca,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,BOSCONIA,150,409,NO APLICA,NO APLICA,NO APLICA,Por unidad,850000.00,,2026-12-31,1
@@ -515,18 +515,18 @@ ce1356bc-4ffe-454b-af81-419e2d43d67c,AVT_MOTO,Acompañante vehicular total en mo
 cf3b397f-aa05-4748-bcb3-8f4aebf6128c,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,SABANETA,150,87,NO APLICA,NO APLICA,NO APLICA,Por unidad,1160000.00,,2026-12-31,1
 84a56521-1960-4ab0-abfc-ae2764fe1c73,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Oriente Antioqueño,150,,NO APLICA,NO APLICA,NO APLICA,Por unidad,1110000.00,,2026-12-31,1
 682478c5-67c8-4e77-aee3-eb802efedb6c,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,PEREIRA,150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1660000.00,,2026-12-31,1
-0fa6fadc-b149-4198-8947-1f87d2c12302,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Pereira - Bta,150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1880000.00,,2026-12-31,1
+0fa6fadc-b149-4198-8947-1f87d2c12302,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,PEREIRA (por Bogotá),150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1880000.00,,2026-12-31,1
 0db69bd1-4c34-4c6f-9a82-46b274a21479,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Rioclaro,150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1190000.00,,2026-12-31,1
-ffa18d2d-4f75-48cb-bfc1-93c450cd83ce,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Rioclaro(Troncal),150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1390000.00,,2026-12-31,1
+ffa18d2d-4f75-48cb-bfc1-93c450cd83ce,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Rioclaro (por la Troncal),150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1390000.00,,2026-12-31,1
 765544cd-95e7-4b17-a414-a70b21a7eab7,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,EL BAGRE,150,45,NO APLICA,NO APLICA,NO APLICA,Por unidad,1050000.00,,2026-12-31,1
-2c563062-3029-4ff4-a52b-4a7dcdabd04f,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Duitama (X Bogota ),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2200000.00,,2026-12-31,1
-d6bb0e76-5104-4b2e-83c9-01d560169eb1,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Duitama (X Bucaramanga),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,1950000.00,,2026-12-31,1
+2c563062-3029-4ff4-a52b-4a7dcdabd04f,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,DUITAMA (por Bogotá),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2200000.00,,2026-12-31,1
+d6bb0e76-5104-4b2e-83c9-01d560169eb1,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,DUITAMA (por Bucaramanga),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,1950000.00,,2026-12-31,1
 af444e67-d166-4681-b3b4-162dc28965cc,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,FLORENCIA,150,346,NO APLICA,NO APLICA,NO APLICA,Por unidad,2350000.00,,2026-12-31,1
 32802716-2fa4-428d-b521-5e7c25b8fe6c,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,GIRON,150,881,NO APLICA,NO APLICA,NO APLICA,Por unidad,1680000.00,,2026-12-31,1
 2a1214d2-f87d-4547-87da-d8268156dcff,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,MOCOA,150,1074,NO APLICA,NO APLICA,NO APLICA,Por unidad,3060000.00,,2026-12-31,1
 0d365066-645e-41a2-9e91-76281ecf25cb,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,QUIBDO,150,575,NO APLICA,NO APLICA,NO APLICA,Por unidad,2930000.00,,2026-12-31,1
 085e07ed-1183-4199-bdf9-644f07628fec,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,RIOHACHA,150,642,NO APLICA,NO APLICA,NO APLICA,Por unidad,1480000.00,,2026-12-31,1
-de0c04da-678a-4019-a99e-badd8ffdbf8d,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,Yopal (X Bogota),150,1055,NO APLICA,NO APLICA,NO APLICA,Por unidad,2600000.00,,2026-12-31,1
+de0c04da-678a-4019-a99e-badd8ffdbf8d,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,YOPAL (por Bogotá),150,1055,NO APLICA,NO APLICA,NO APLICA,Por unidad,2600000.00,,2026-12-31,1
 bb2e9e4c-f390-4978-a691-7c7a1aa00722,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,ITAGUI,150,59,NO APLICA,NO APLICA,NO APLICA,Por unidad,1300000.00,,2026-12-31,1
 2fffb4e5-2b6e-48a8-946f-5f80cc7de6a4,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,ZIPAQUIRA,150,574,NO APLICA,NO APLICA,NO APLICA,Por unidad,1950000.00,,2026-12-31,1
 02318fd4-e875-4612-a5db-3c87780875f9,AVT_MOTO,Acompañante vehicular total en moto,adicional,CARTAGENA DE INDIAS,MARINILLA,150,69,NO APLICA,NO APLICA,NO APLICA,Por unidad,1150000.00,,2026-12-31,1
@@ -546,7 +546,7 @@ f358b39b-9c58-4fbb-860d-d1dd0061868a,AVT_MOTO,Acompañante vehicular total en mo
 1765b751-bd85-4e15-9ba8-dd10e73103c9,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,"BOGOTA, D.C.",780,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1220000.00,,2026-12-31,1
 1aa1a695-33da-4b40-b570-0332efa57979,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,CALI,780,1006,NO APLICA,NO APLICA,NO APLICA,Por unidad,1820000.00,,2026-12-31,1
 706e862d-6e09-4c34-a9e0-c1227ca9f7e8,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,MEDELLIN,780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1290000.00,,2026-12-31,1
-a0a12a27-875b-4575-bd0b-caccb9c71905,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,Medellin X Bta-Mzal,780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1750000.00,,2026-12-31,1
+a0a12a27-875b-4575-bd0b-caccb9c71905,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,MEDELLIN (por Bogotá y Manizales),780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1750000.00,,2026-12-31,1
 ab8bb122-e1cb-4a51-a8df-4c138f5cbe1b,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,IPIALES,780,743,NO APLICA,NO APLICA,NO APLICA,Por unidad,2890000.00,,2026-12-31,1
 a881320a-fa8c-42a7-a4bf-0cf30e4a28be,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,PEREIRA,780,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1530000.00,,2026-12-31,1
 8c3a9002-ff4c-4a5a-bc28-96a45da208e2,AVT_MOTO,Acompañante vehicular total en moto,adicional,CUCUTA,VALLEDUPAR,780,404,NO APLICA,NO APLICA,NO APLICA,Por unidad,890000.00,,2026-12-31,1
@@ -630,7 +630,7 @@ a364b8d4-3005-4267-a6a4-24b14aaa1c53,AVT_MOTO,Acompañante vehicular total en mo
 2a4e3548-9b59-402a-87f3-46172c1cfa3d,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,BARRANQUILLA,1,126,NO APLICA,NO APLICA,NO APLICA,Por unidad,1250000.00,,2026-12-31,1
 1d1a38d8-cef1-40e4-941b-ef70f6a18957,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Bmangaxmzalesy Bta,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1450000.00,,2026-12-31,1
 ad496fbf-7cfb-4518-8c75-c86d4352e986,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,"BOGOTA, D.C.",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,920000.00,,2026-12-31,1
-61d9bdd8-7ed0-45ec-9ea5-e86f2aba5084,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Bogota(Linea),1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1600000.00,,2026-12-31,1
+61d9bdd8-7ed0-45ec-9ea5-e86f2aba5084,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,"BOGOTA, D.C. (por La Línea)",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1600000.00,,2026-12-31,1
 45156a8b-89f6-497a-9229-b63a07f07320,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,BOSCONIA,1,409,NO APLICA,NO APLICA,NO APLICA,Por unidad,950000.00,,2026-12-31,1
 9910fec4-7e96-40e9-b0a0-0f47b4a7c194,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,BUCARAMANGA,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,950000.00,,2026-12-31,1
 6f728611-bb04-4e4e-954c-46806e0925b5,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Bucaramanga X Mzles Bta,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1550000.00,,2026-12-31,1
@@ -642,9 +642,9 @@ d6584783-384b-44c1-b8f5-a275cc740228,AVT_MOTO,Acompañante vehicular total en mo
 3bdff296-e7ac-460f-9293-17e7cf292e4f,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,CARTAGO,1,1018,NO APLICA,NO APLICA,NO APLICA,Por unidad,550000.00,,2026-12-31,1
 988c7eaf-4768-4b27-85ca-c8f1f0526d98,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,CAUCASIA,1,35,NO APLICA,NO APLICA,NO APLICA,Por unidad,600000.00,,2026-12-31,1
 e629f45a-0cac-4e65-922a-c2a8367d9a7d,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,CUCUTA,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1250000.00,,2026-12-31,1
-5619f64a-0e2d-434d-ba82-4eed29b34129,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Cucuta x Manizalez,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1650000.00,,2026-12-31,1
-92fa8ded-912e-4351-91ed-80ca67363500,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Cucuta x La Linea Bogotá - Tunja,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1960000.00,,2026-12-31,1
-0c49bac5-e83f-4856-b6e7-b505622d35ca,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Cucuta x Bogotá - Tunja,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1800000.00,,2026-12-31,1
+5619f64a-0e2d-434d-ba82-4eed29b34129,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,CUCUTA (por Manizales),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1650000.00,,2026-12-31,1
+92fa8ded-912e-4351-91ed-80ca67363500,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,CUCUTA (por La Línea y Bogotá - Tunja),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1960000.00,,2026-12-31,1
+0c49bac5-e83f-4856-b6e7-b505622d35ca,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,CUCUTA (por Bogotá - Tunja),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1800000.00,,2026-12-31,1
 b9880209-de92-4587-a263-6d9f273942ea,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,PLANETA RICA,1,444,NO APLICA,NO APLICA,NO APLICA,Por unidad,550000.00,,2026-12-31,1
 b89a8177-d563-4203-9d28-cb3e43a24a45,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Puerto Belgica,1,25,NO APLICA,NO APLICA,NO APLICA,Por unidad,420000.00,,2026-12-31,1
 75028474-74c5-4996-a9e6-620855428590,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,HONDA,1,980,NO APLICA,NO APLICA,NO APLICA,Por unidad,650000.00,,2026-12-31,1
@@ -660,7 +660,7 @@ a0df7a29-fd46-49db-8909-27b48de6d39e,AVT_MOTO,Acompañante vehicular total en mo
 1c69b00b-1c26-46be-9212-c205893b20dc,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,MAGANGUE,1,166,NO APLICA,NO APLICA,NO APLICA,Por unidad,660000.00,,2026-12-31,1
 2d91c082-e6f7-477a-9e48-b038c7558f5b,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,MONTERIA,1,429,NO APLICA,NO APLICA,NO APLICA,Por unidad,690000.00,,2026-12-31,1
 cf8a3a9f-44e4-4feb-a4b0-18f9f300b366,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,NEIVA,1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1350000.00,,2026-12-31,1
-8f777997-813e-46eb-98a0-38820f56edbd,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Neiva Als La Linea,1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1450000.00,,2026-12-31,1
+8f777997-813e-46eb-98a0-38820f56edbd,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,NEIVA (por La Línea),1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1450000.00,,2026-12-31,1
 e0ef3ba3-d6b8-4cb2-a7d4-752c131ab7cf,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,PAILITAS,1,420,NO APLICA,NO APLICA,NO APLICA,Por unidad,880000.00,,2026-12-31,1
 b66cfde0-98e3-462b-a58c-f95096fdad41,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,PARAGUACHON,1,3803,NO APLICA,NO APLICA,NO APLICA,Por unidad,1550000.00,,2026-12-31,1
 be7a8e89-0b81-4a0a-97e3-97b3a3c4f7be,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,PASTO,1,716,NO APLICA,NO APLICA,NO APLICA,Por unidad,1590000.00,,2026-12-31,1
@@ -670,7 +670,7 @@ be7a8e89-0b81-4a0a-97e3-97b3a3c4f7be,AVT_MOTO,Acompañante vehicular total en mo
 216b19ab-14ba-43ef-9113-01398e5f038a,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,PUERTO BERRIO,1,80,NO APLICA,NO APLICA,NO APLICA,Por unidad,550000.00,,2026-12-31,1
 d47a7646-045f-4a6d-9fb3-6ea73e48467b,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,SANTA MARTA,1,657,NO APLICA,NO APLICA,NO APLICA,Por unidad,1350000.00,,2026-12-31,1
 09074426-cae1-4712-beb1-57bd77599f13,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,SINCELEJO,1,933,NO APLICA,NO APLICA,NO APLICA,Por unidad,620000.00,,2026-12-31,1
-90de9dd7-5bf7-4d88-bd05-95569233e45a,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,Bogota X Mzales,1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,980000.00,,2026-12-31,1
+90de9dd7-5bf7-4d88-bd05-95569233e45a,AVT_MOTO,Acompañante vehicular total en moto,adicional,MEDELLIN,"BOGOTA, D.C. (por Manizales)",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,980000.00,,2026-12-31,1
 2e9c7e0d-692c-46ee-a0d4-81862e824c62,AVT_MOTO,Acompañante vehicular total en moto,adicional,NEIVA,CARTAGENA DE INDIAS,605,150,NO APLICA,NO APLICA,NO APLICA,Por unidad,1870000.00,,2026-12-31,1
 52ce62bc-1ea9-459e-91da-2de20f2625fe,AVT_MOTO,Acompañante vehicular total en moto,adicional,PARAGUACHON,"BOGOTA, D.C.",3803,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,2110000.00,,2026-12-31,1
 8688190a-24ce-4b4a-b587-695e77085ba6,AVT_MOTO,Acompañante vehicular total en moto,adicional,PARAGUACHON,IPIALES,3803,743,NO APLICA,NO APLICA,NO APLICA,Por unidad,3650000.00,,2026-12-31,1
@@ -862,7 +862,7 @@ d90d328a-9f21-4d34-9c45-e40a5ad6840b,AVT_MOTO_ARMADA,Acompañante vehicular tota
 206a7f4d-3c09-48bb-a858-d27a6de7f270,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,Cali - Yumbo,VALLEDUPAR,,404,NO APLICA,NO APLICA,NO APLICA,Por unidad,2084400.00,,2026-12-31,1
 6ea9c8ed-ee0c-4ee0-9f45-5ca5b3d6821b,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CALOTO,TOCANCIPA,370,559,NO APLICA,NO APLICA,NO APLICA,Por unidad,1576800.00,,2026-12-31,1
 17824b2c-02b4-40b0-8c2e-58aff19c8b59,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,"BOGOTA, D.C.",150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1750000.00,,2026-12-31,1
-e66e0fb7-b05e-4bda-b596-cbd6f482d7de,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Bogota X Manizalez,150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1998000.00,,2026-12-31,1
+e66e0fb7-b05e-4bda-b596-cbd6f482d7de,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,"BOGOTA, D.C. (por Manizales)",150,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1998000.00,,2026-12-31,1
 bebcf63a-ecd7-4dd8-b9bf-3d5d4833ea23,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,FUNZA,150,487,NO APLICA,NO APLICA,NO APLICA,Por unidad,1770000.00,,2026-12-31,1
 3d4d61de-2c0f-4e92-829a-ed9bee32ce9c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,MOSQUERA,150,516,NO APLICA,NO APLICA,NO APLICA,Por unidad,1770000.00,,2026-12-31,1
 0fd47638-dbea-40bf-ae59-34403a678e34,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,BOSCONIA,150,409,NO APLICA,NO APLICA,NO APLICA,Por unidad,918000.00,,2026-12-31,1
@@ -879,18 +879,18 @@ c8ccae19-576a-4c2d-aeb7-a891a6737ba7,AVT_MOTO_ARMADA,Acompañante vehicular tota
 85c7b7c8-ddf1-440b-a9e5-2317dad291fc,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,SABANETA,150,87,NO APLICA,NO APLICA,NO APLICA,Por unidad,1252800.00,,2026-12-31,1
 47191db9-bceb-418b-b153-9fcfc0b3fddb,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Oriente Antioqueño,150,,NO APLICA,NO APLICA,NO APLICA,Por unidad,1198800.00,,2026-12-31,1
 6a6e1360-d5fe-47d3-b37e-f58a21c585af,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,PEREIRA,150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1792800.00,,2026-12-31,1
-25db4215-b76c-467e-9644-573e036539f6,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Pereira - Bta,150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,2030400.00,,2026-12-31,1
+25db4215-b76c-467e-9644-573e036539f6,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,PEREIRA (por Bogotá),150,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,2030400.00,,2026-12-31,1
 77a9a593-382c-4983-9d5d-44f8967da3c4,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Rioclaro,150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1285200.00,,2026-12-31,1
-8b4d7cee-3c65-490c-921d-7a5b561e6588,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Rioclaro(Troncal),150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1501200.00,,2026-12-31,1
+8b4d7cee-3c65-490c-921d-7a5b561e6588,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Rioclaro (por la Troncal),150,3800,NO APLICA,NO APLICA,NO APLICA,Por unidad,1501200.00,,2026-12-31,1
 03b07676-471c-40d9-b3bf-0afcd254aff6,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,EL BAGRE,150,45,NO APLICA,NO APLICA,NO APLICA,Por unidad,1134000.00,,2026-12-31,1
-8343ea61-5991-4958-b7fc-76fc7b655529,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Duitama (X Bogota ),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2376000.00,,2026-12-31,1
-b950963e-a362-4af8-8e0e-57803a337d07,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Duitama (X Bucaramanga),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2106000.00,,2026-12-31,1
+8343ea61-5991-4958-b7fc-76fc7b655529,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,DUITAMA (por Bogotá),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2376000.00,,2026-12-31,1
+b950963e-a362-4af8-8e0e-57803a337d07,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,DUITAMA (por Bucaramanga),150,227,NO APLICA,NO APLICA,NO APLICA,Por unidad,2106000.00,,2026-12-31,1
 38bdb1bb-e906-45ed-99c8-b34a1ed5d29c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,FLORENCIA,150,346,NO APLICA,NO APLICA,NO APLICA,Por unidad,2538000.00,,2026-12-31,1
 3209ac62-757a-49ea-8281-99af9e75f2a3,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,GIRON,150,881,NO APLICA,NO APLICA,NO APLICA,Por unidad,1814400.00,,2026-12-31,1
 42e2693d-6d2e-4d7e-a3aa-7347f1405d0e,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,MOCOA,150,1074,NO APLICA,NO APLICA,NO APLICA,Por unidad,3304800.00,,2026-12-31,1
 7e5a09ed-503c-4a00-a0e3-82417e1ec9c1,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,QUIBDO,150,575,NO APLICA,NO APLICA,NO APLICA,Por unidad,3164400.00,,2026-12-31,1
 677214bc-e69d-4df2-8d41-930c2daf921b,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,RIOHACHA,150,642,NO APLICA,NO APLICA,NO APLICA,Por unidad,1598400.00,,2026-12-31,1
-fe462238-1007-438a-b0a1-b94d9b1d68f6,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,Yopal (X Bogota),150,1055,NO APLICA,NO APLICA,NO APLICA,Por unidad,2808000.00,,2026-12-31,1
+fe462238-1007-438a-b0a1-b94d9b1d68f6,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,YOPAL (por Bogotá),150,1055,NO APLICA,NO APLICA,NO APLICA,Por unidad,2808000.00,,2026-12-31,1
 e0e1a65d-263b-48b0-b981-06a57aa567c2,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,ITAGUI,150,59,NO APLICA,NO APLICA,NO APLICA,Por unidad,1404000.00,,2026-12-31,1
 ee0d8563-131c-4445-9403-95353cdefa91,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,ZIPAQUIRA,150,574,NO APLICA,NO APLICA,NO APLICA,Por unidad,2106000.00,,2026-12-31,1
 79b56b02-619c-4341-aab6-f96d325f6e6c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CARTAGENA DE INDIAS,MARINILLA,150,69,NO APLICA,NO APLICA,NO APLICA,Por unidad,1242000.00,,2026-12-31,1
@@ -910,7 +910,7 @@ f29b4e9a-46d2-4be7-b01c-a9377f5f99f3,AVT_MOTO_ARMADA,Acompañante vehicular tota
 2c392b5e-4e33-4231-b013-412c1f9d824f,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,"BOGOTA, D.C.",780,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1317600.00,,2026-12-31,1
 f25a2c60-ce9c-470a-83f1-6d0f62b23081,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,CALI,780,1006,NO APLICA,NO APLICA,NO APLICA,Por unidad,1965600.00,,2026-12-31,1
 230f3174-ca21-441e-bdbf-7e631fea4f37,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,MEDELLIN,780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1393200.00,,2026-12-31,1
-cdcd65ed-0a3a-43ae-98b9-5eace485733c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,Medellin X Bta-Mzal,780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1890000.00,,2026-12-31,1
+cdcd65ed-0a3a-43ae-98b9-5eace485733c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,MEDELLIN (por Bogotá y Manizales),780,1,NO APLICA,NO APLICA,NO APLICA,Por unidad,1890000.00,,2026-12-31,1
 975483d7-bb63-4fef-80ae-bd18e8a00d9a,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,IPIALES,780,743,NO APLICA,NO APLICA,NO APLICA,Por unidad,3121200.00,,2026-12-31,1
 b35063ca-4d20-4b27-964d-d4f310ce5b39,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,PEREIRA,780,832,NO APLICA,NO APLICA,NO APLICA,Por unidad,1652400.00,,2026-12-31,1
 5a1481ae-e779-45f0-97c7-104b30951989,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,CUCUTA,VALLEDUPAR,780,404,NO APLICA,NO APLICA,NO APLICA,Por unidad,961200.00,,2026-12-31,1
@@ -994,7 +994,7 @@ c4fb02b6-3d04-4aa9-8129-6f1ed7fbf7dc,AVT_MOTO_ARMADA,Acompañante vehicular tota
 59dd2bbc-9fbc-4cd5-b4eb-360f81468706,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,BARRANQUILLA,1,126,NO APLICA,NO APLICA,NO APLICA,Por unidad,1350000.00,,2026-12-31,1
 62fcb6f5-82a8-4dd8-8e0d-7af78c9b49d4,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Bmangaxmzalesy Bta,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1566000.00,,2026-12-31,1
 d9a5c426-97d4-44a3-8808-5636e4e016f0,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,"BOGOTA, D.C.",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,993600.00,,2026-12-31,1
-28be81fb-e186-4171-8d26-695dfd1da42c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Bogota(Linea),1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1728000.00,,2026-12-31,1
+28be81fb-e186-4171-8d26-695dfd1da42c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,"BOGOTA, D.C. (por La Línea)",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1728000.00,,2026-12-31,1
 e9b24b0e-f287-4c3e-b525-71656f1f5287,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,BOSCONIA,1,409,NO APLICA,NO APLICA,NO APLICA,Por unidad,1026000.00,,2026-12-31,1
 06d65725-2cff-449f-a3fe-cd78f75ca64e,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,BUCARAMANGA,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1026000.00,,2026-12-31,1
 64021257-08cd-4182-84ac-fef9a2fa3d18,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Bucaramanga X Mzles Bta,1,846,NO APLICA,NO APLICA,NO APLICA,Por unidad,1674000.00,,2026-12-31,1
@@ -1006,9 +1006,9 @@ c281f126-fded-434a-9969-ad8bff069bdf,AVT_MOTO_ARMADA,Acompañante vehicular tota
 38438027-efc4-4d43-acef-a529a7b5cc9c,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,CARTAGO,1,1018,NO APLICA,NO APLICA,NO APLICA,Por unidad,594000.00,,2026-12-31,1
 9bddfca7-036d-4dce-95fe-4bbb21a098bc,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,CAUCASIA,1,35,NO APLICA,NO APLICA,NO APLICA,Por unidad,648000.00,,2026-12-31,1
 ec5b76d5-9a7f-4bba-af4c-1b983fe79f3a,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,CUCUTA,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1350000.00,,2026-12-31,1
-b99da6f7-5c0c-416c-afe5-4f154d4abf31,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Cucuta x Manizalez,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1782000.00,,2026-12-31,1
-bc25375a-a798-4069-b049-08173967ad7d,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Cucuta x La Linea Bogotá - Tunja,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,2116800.00,,2026-12-31,1
-da9417f2-1721-4413-b61e-d32fe3ab30b0,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Cucuta x Bogotá - Tunja,1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1944000.00,,2026-12-31,1
+b99da6f7-5c0c-416c-afe5-4f154d4abf31,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,CUCUTA (por Manizales),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1782000.00,,2026-12-31,1
+bc25375a-a798-4069-b049-08173967ad7d,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,CUCUTA (por La Línea y Bogotá - Tunja),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,2116800.00,,2026-12-31,1
+da9417f2-1721-4413-b61e-d32fe3ab30b0,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,CUCUTA (por Bogotá - Tunja),1,780,NO APLICA,NO APLICA,NO APLICA,Por unidad,1944000.00,,2026-12-31,1
 14ce4d2f-2297-47b1-82bb-6fda848738a0,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,PLANETA RICA,1,444,NO APLICA,NO APLICA,NO APLICA,Por unidad,594000.00,,2026-12-31,1
 0e4c631e-671e-4495-992e-c38102062d8f,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Puerto Belgica,1,25,NO APLICA,NO APLICA,NO APLICA,Por unidad,453600.00,,2026-12-31,1
 1932442c-5bea-4823-9712-3f7c65de9c95,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,HONDA,1,980,NO APLICA,NO APLICA,NO APLICA,Por unidad,702000.00,,2026-12-31,1
@@ -1024,7 +1024,7 @@ b683af47-05e7-4286-a290-975a2262e34c,AVT_MOTO_ARMADA,Acompañante vehicular tota
 2aea6f4a-6f98-4a64-9ed9-b1a57978b396,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,MAGANGUE,1,166,NO APLICA,NO APLICA,NO APLICA,Por unidad,712800.00,,2026-12-31,1
 1f85f05e-219c-461a-9c76-d87b2341d66f,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,MONTERIA,1,429,NO APLICA,NO APLICA,NO APLICA,Por unidad,745200.00,,2026-12-31,1
 d4f2385d-e1b0-4d6b-a5ba-48acb23fef14,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,NEIVA,1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1458000.00,,2026-12-31,1
-95851c79-5f56-41be-aa53-559a329f4551,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Neiva Als La Linea,1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1566000.00,,2026-12-31,1
+95851c79-5f56-41be-aa53-559a329f4551,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,NEIVA (por La Línea),1,605,NO APLICA,NO APLICA,NO APLICA,Por unidad,1566000.00,,2026-12-31,1
 8732fac5-88ab-42eb-99f2-bb0f91bcb039,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,PAILITAS,1,420,NO APLICA,NO APLICA,NO APLICA,Por unidad,950400.00,,2026-12-31,1
 bb80d8dd-3873-4e9c-bad1-01b1ffb96c5b,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,PARAGUACHON,1,3803,NO APLICA,NO APLICA,NO APLICA,Por unidad,1674000.00,,2026-12-31,1
 1f9ca992-50d1-4762-9d49-79ad57d17f3a,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,PASTO,1,716,NO APLICA,NO APLICA,NO APLICA,Por unidad,1717200.00,,2026-12-31,1
@@ -1034,7 +1034,7 @@ bb80d8dd-3873-4e9c-bad1-01b1ffb96c5b,AVT_MOTO_ARMADA,Acompañante vehicular tota
 ca8bd509-eb3c-44b9-acf5-5cc2f90d7e92,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,PUERTO BERRIO,1,80,NO APLICA,NO APLICA,NO APLICA,Por unidad,594000.00,,2026-12-31,1
 975cfa81-373b-4674-b82a-d00215991654,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,SANTA MARTA,1,657,NO APLICA,NO APLICA,NO APLICA,Por unidad,1458000.00,,2026-12-31,1
 43ce4bb5-e73f-46b2-925d-2dd11d65b745,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,SINCELEJO,1,933,NO APLICA,NO APLICA,NO APLICA,Por unidad,669600.00,,2026-12-31,1
-5628a422-6b50-4d5c-88af-a64e299f051b,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,Bogota X Mzales,1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1058400.00,,2026-12-31,1
+5628a422-6b50-4d5c-88af-a64e299f051b,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,MEDELLIN,"BOGOTA, D.C. (por Manizales)",1,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,1058400.00,,2026-12-31,1
 25114f1a-f353-46ec-bd57-699762fd70fe,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,NEIVA,CARTAGENA DE INDIAS,605,150,NO APLICA,NO APLICA,NO APLICA,Por unidad,2019600.00,,2026-12-31,1
 1076d6af-ce5e-495b-ae2f-d90d329d5570,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,PARAGUACHON,"BOGOTA, D.C.",3803,149,NO APLICA,NO APLICA,NO APLICA,Por unidad,2278800.00,,2026-12-31,1
 614856c5-cd0a-4b42-a1b4-88e9399971c8,AVT_MOTO_ARMADA,Acompañante vehicular total en moto armada,adicional,PARAGUACHON,IPIALES,3803,743,NO APLICA,NO APLICA,NO APLICA,Por unidad,3942000.00,,2026-12-31,1

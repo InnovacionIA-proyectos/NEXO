@@ -130,6 +130,13 @@ pero como el proyecto no usa migraciones, nunca se insertan solas.
   Tres tarifas que traían varias ciudades con el mismo precio quedaron como una fila por ciudad
   («Funza - Mosquera», «S. Mrta-B/Illa-Ctg» y «Maicao / Paraguachon»). «Cali -  B/Vtura» y
   «Manizales (Marmato)» se quitaron, porque ya existe la tarifa de cada ciudad y es la correcta.
+- Acompañamiento por otra vía (2026-12-24): cuando una ruta tiene varias tarifas porque el viaje
+  puede ir por vías distintas, el `Destino` se escribe «CIUDAD (por dónde pasa)», por ejemplo
+  «CUCUTA (por Manizales)» o «BOGOTA, D.C. (por La Línea)». Son 13 tarifas (39 filas); antes
+  decían «Cucuta x Manizalez» o «Bogota(Linea)». El municipio ligado no cambia y el texto sigue
+  siendo distinto en cada tarifa, que es lo que la Mesa necesita para escogerla. Se dejaron como
+  venían «Bucaramanga X Mzles Bta» y «Bmangaxmzalesy Bta» (misma vía, distinto precio) e
+  «Ipiales (Als)» (no se sabe qué es «Als»).
 - Una sola tabla con columnas de dimensión (`Origen`, `Destino`, `Puerto`, `Ruta`, `TipoMaquina`);
   la que no aplica a un servicio vale `NO APLICA`.
 - `CodigoServicio` es el código del Excel cuando existe (`PRE_BSAT`, `AVT_AUTO`...); si no, el
